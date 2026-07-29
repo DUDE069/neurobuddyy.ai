@@ -10897,5 +10897,613 @@ console.log(
   });
 </script>
 
+<!-- ============================================================
+     FEATURE BLOCK — All 5 features injected here
+     1. Patient-side call fix
+     2. Mobile white-box overlay fix
+     3. Image Upload + OCR + Chatbot Analysis (Tesseract.js)
+     4. Edit Profile (Patient + Doctor)
+     5. Patient End Session button
+============================================================ -->
+
+<!-- ── Tesseract.js OCR CDN ── -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<!-- ── IMAGE ANALYSIS MODAL ── -->
+<div id="imageAnalysisModal" style="display:none; position:fixed; inset:0; z-index:22000;
+  background:rgba(0,0,0,0.7); backdrop-filter:blur(8px);
+  display:none; justify-content:center; align-items:center; padding:16px;">
+  <div style="background:white; border-radius:20px; width:100%; max-width:500px;
+    max-height:90vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,0.3);
+    animation:glassSlideIn 0.35s cubic-bezier(0.34,1.56,0.64,1) both;">
+
+    <!-- Header -->
+    <div style="background:linear-gradient(135deg,#6366f1,#4f46e5); padding:20px 24px; border-radius:20px 20px 0 0; position:relative;">
+      <h2 style="color:white; margin:0; font-size:1.1rem; font-weight:700;">🔬 Medical Report Analyser</h2>
+      <p style="color:rgba(255,255,255,0.8); margin:4px 0 0; font-size:0.83rem;">Upload a photo of your report, prescription, or scan</p>
+      <button onclick="closeImageModal()" style="position:absolute;top:14px;right:16px;background:rgba(255,255,255,0.2);border:none;color:white;width:30px;height:30px;border-radius:50%;font-size:1rem;cursor:pointer;">✕</button>
+    </div>
+
+    <div style="padding:24px;">
+      <!-- Image Preview -->
+      <div id="imgPreviewWrap" style="display:none; margin-bottom:16px; text-align:center;">
+        <img id="imgPreview" src="" alt="Uploaded report" style="max-width:100%; max-height:220px; border-radius:12px; border:2px solid #e5e7eb; object-fit:contain;">
+      </div>
+
+      <!-- OCR Status -->
+      <div id="ocrStatus" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:14px; margin-bottom:16px; font-size:0.88rem; color:#1d4ed8; text-align:center;">
+        <div id="ocrSpinner" style="display:inline-block; width:18px; height:18px; border:3px solid #bfdbfe; border-top-color:#2563eb; border-radius:50%; animation:spinOCR 0.8s linear infinite; margin-right:8px; vertical-align:middle;"></div>
+        <span id="ocrStatusText">Extracting text from image…</span>
+      </div>
+
+      <!-- Extracted Text -->
+      <div id="ocrTextWrap" style="display:none; margin-bottom:16px;">
+        <label style="font-size:0.85rem; font-weight:600; color:#374151; display:block; margin-bottom:6px;">📄 Extracted Text (you can edit this):</label>
+        <textarea id="ocrExtractedText" rows="5" style="width:100%; padding:10px; border:1.5px solid #d1d5db; border-radius:10px; font-size:0.85rem; resize:vertical; box-sizing:border-box; outline:none; font-family:inherit; color:#1e293b;"></textarea>
+      </div>
+
+      <!-- Analyse Button -->
+      <button id="analyseReportBtn" onclick="analyseExtractedText()" style="display:none; width:100%; padding:13px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:white; border:none; border-radius:12px; font-size:1rem; font-weight:700; cursor:pointer; transition:0.2s; margin-bottom:12px;">
+        🧠 Analyse Report
+      </button>
+
+      <!-- Upload new button -->
+      <button onclick="document.getElementById('fileUploadInput').click()" style="width:100%; padding:11px; background:#f8fafc; color:#374151; border:1.5px dashed #cbd5e1; border-radius:12px; font-size:0.9rem; cursor:pointer; transition:0.2s;">
+        📎 Upload Different Image
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MOBILE PANEL OVERLAY (dark backdrop for mobile modals) ── -->
+<div id="mobilePanelOverlay" onclick="closeMobilePanels()" style="
+  display:none; position:fixed; inset:0; z-index:9990;
+  background:rgba(0,0,0,0.55); backdrop-filter:blur(4px);"></div>
+
+<!-- ── FEATURE CSS ── -->
+<style>
+@keyframes spinOCR {
+  to { transform:rotate(360deg); }
+}
+
+/* ── Fix: mobile white-box from panel CSS ── */
+@media (max-width:768px) {
+  /* Reset panel position when NOT active */
+  #galleryPanel:not(.active-modal),
+  #doctorListContainer:not(.active-modal),
+  .hospital-section:not(.active-modal),
+  #chatHistoryPanel:not(.active-modal) {
+    display: none !important;
+    position: static !important;
+    transform: none !important;
+  }
+  /* Show panels properly as centered overlay when active */
+  #galleryPanel.active-modal,
+  #doctorListContainer.active-modal,
+  .hospital-section.active-modal,
+  #chatHistoryPanel.active-modal {
+    display: flex !important;
+    flex-direction: column !important;
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: 90vw !important;
+    max-height: 85vh !important;
+    background: white !important;
+    border-radius: 16px !important;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3) !important;
+    z-index: 9999 !important;
+    overflow-y: auto !important;
+    border: none !important;
+    padding: 20px !important;
+  }
+}
+
+/* Image analysis modal hidden properly */
+#imageAnalysisModal { display:none !important; }
+#imageAnalysisModal.show { display:flex !important; }
+
+/* Upload btn hover */
+.upload-btn:hover { background:#e2e8f0 !important; transform:scale(1.08); }
+
+/* Profile edit inputs */
+.profile-edit-input {
+  width:60%; padding:5px 8px; border:1.5px solid #6366f1;
+  border-radius:6px; font-size:0.9rem; color:#1e293b; outline:none;
+}
+/* Patient end-session button */
+#patientEndSessionBtn {
+  padding:10px 14px; background:#dc2626; color:white; border:none;
+  border-radius:8px; font-weight:700; cursor:pointer; transition:0.2s; font-size:0.88rem;
+}
+#patientEndSessionBtn:hover { background:#b91c1c; transform:scale(1.03); }
+</style>
+
+<!-- ── FEATURE JAVASCRIPT ── -->
+<script>
+/* =====================================================
+   FEATURE 1 — PATIENT SIDE CALL (Request → Doctor calls)
+   Patient can't initiate WebRTC — they REQUEST the call
+   Doctor sees a system message and initiates from their end
+===================================================== */
+async function requestCallFromPatient(type) {
+  if (!window.activeConsultation || !window.activeConsultation.requestId) {
+    alert('❌ No active consultation. Please connect with a doctor first.');
+    return;
+  }
+  const emoji = type === 'voice' ? '📞' : '📹';
+  const label = type === 'voice' ? 'Voice' : 'Video';
+  try {
+    const { collection, addDoc, serverTimestamp } = window.firestoreFunctions;
+    await addDoc(collection(window.firebaseDB, 'conversations'), {
+      patientRequestId: window.activeConsultation.requestId,
+      patientName: window.activeConsultation.patientName || 'Patient',
+      sender: 'patient',
+      message: `${emoji} [System] Patient is requesting a ${label} Call — please initiate from your end.`,
+      timestamp: serverTimestamp(),
+      isSystemMessage: true
+    });
+    // Show feedback in chat
+    const cw = document.getElementById('chatWindow');
+    if (cw) {
+      cw.innerHTML += `<div class="bot-msg" style="background:#eff6ff;border-left:3px solid #3b82f6;font-style:italic;font-size:0.88rem;">
+        ${emoji} Your ${label} Call request has been sent to the doctor. Please wait…
+      </div>`;
+      cw.scrollTop = cw.scrollHeight;
+    }
+  } catch(e) {
+    alert('❌ Could not send call request: ' + e.message);
+  }
+}
+
+/* =====================================================
+   FEATURE 2 — MOBILE PANEL OVERLAY (white-box fix)
+===================================================== */
+function openMobilePanel(panelId) {
+  const panel = document.getElementById(panelId) || document.querySelector(panelId);
+  if (!panel) return;
+  panel.classList.add('active-modal');
+  document.getElementById('mobilePanelOverlay').style.display = 'block';
+  // Close sidebar
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('sidebarOverlay');
+  if (sb) sb.classList.remove('open');
+  if (ov) ov.style.display = 'none';
+}
+
+function closeMobilePanels() {
+  ['galleryPanel','doctorListContainer','chatHistoryPanel'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active-modal');
+  });
+  const hs = document.querySelector('.hospital-section');
+  if (hs) hs.classList.remove('active-modal');
+  document.getElementById('mobilePanelOverlay').style.display = 'none';
+}
+
+// Override the safe-toggle functions to use the overlay
+window.toggleGalleryMobileSafe = function() {
+  if (window.innerWidth <= 768) {
+    openMobilePanel('galleryPanel');
+  } else {
+    if (typeof toggleGallery === 'function') toggleGallery();
+  }
+};
+
+window.toggleDoctorModalMobileSafe = function() {
+  if (window.innerWidth <= 768) {
+    const panel = document.getElementById('doctorListContainer');
+    if (panel) {
+      openMobilePanel('doctorListContainer');
+      if (typeof loadRealDoctors === 'function') loadRealDoctors();
+    }
+  } else {
+    if (typeof togglePatientList === 'function') togglePatientList();
+  }
+};
+
+window.toggleHospitalModalMobileSafe = function() {
+  if (window.innerWidth <= 768) {
+    const panel = document.querySelector('.hospital-section');
+    if (panel) {
+      panel.classList.add('active-modal');
+      document.getElementById('mobilePanelOverlay').style.display = 'block';
+      const sb = document.getElementById('sidebar');
+      const ov = document.getElementById('sidebarOverlay');
+      if (sb) sb.classList.remove('open');
+      if (ov) ov.style.display = 'none';
+    }
+  }
+};
+
+/* =====================================================
+   FEATURE 3 — IMAGE UPLOAD + OCR + CHATBOT ANALYSIS
+===================================================== */
+let _ocrExtractedText = '';
+
+function handleFileUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  // Validate: image or pdf
+  if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+    alert('Please upload an image file (JPG, PNG, etc.) or PDF screenshot.');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const src = e.target.result;
+
+    // Show image preview in modal
+    const modal   = document.getElementById('imageAnalysisModal');
+    const preview = document.getElementById('imgPreview');
+    const preWrap = document.getElementById('imgPreviewWrap');
+    const status  = document.getElementById('ocrStatus');
+    const txtWrap = document.getElementById('ocrTextWrap');
+    const anaBtn  = document.getElementById('analyseReportBtn');
+    const statusTxt = document.getElementById('ocrStatusText');
+
+    preview.src = src;
+    preWrap.style.display = 'block';
+    status.style.display  = 'block';
+    txtWrap.style.display = 'none';
+    anaBtn.style.display  = 'none';
+    statusTxt.textContent = 'Extracting text from image…';
+
+    modal.classList.add('show');
+
+    // Run Tesseract OCR
+    if (typeof Tesseract !== 'undefined') {
+      Tesseract.recognize(src, 'eng', {
+        logger: m => {
+          if (m.status === 'recognizing text') {
+            const pct = Math.round((m.progress || 0) * 100);
+            statusTxt.textContent = `Reading image… ${pct}%`;
+          }
+        }
+      }).then(({ data: { text } }) => {
+        _ocrExtractedText = text.trim();
+        document.getElementById('ocrExtractedText').value = _ocrExtractedText;
+        status.style.display  = 'none';
+        txtWrap.style.display = 'block';
+        anaBtn.style.display  = 'block';
+
+        // Auto-analyse if text found
+        if (_ocrExtractedText.length > 10) {
+          setTimeout(() => analyseExtractedText(), 400);
+        }
+      }).catch(err => {
+        statusTxt.textContent = '⚠️ Could not read image text. You can type it manually below.';
+        txtWrap.style.display = 'block';
+        anaBtn.style.display  = 'block';
+        console.warn('Tesseract error:', err);
+      });
+    } else {
+      // Tesseract not loaded — allow manual entry
+      statusTxt.textContent = 'OCR library not loaded. Please type relevant text below manually.';
+      txtWrap.style.display = 'block';
+      anaBtn.style.display  = 'block';
+    }
+  };
+  reader.readAsDataURL(file);
+  // Reset input so same file can be re-selected
+  event.target.value = '';
+}
+
+function closeImageModal() {
+  document.getElementById('imageAnalysisModal').classList.remove('show');
+}
+
+function analyseExtractedText() {
+  // Use textarea value (user may have edited it)
+  const text = (document.getElementById('ocrExtractedText').value || _ocrExtractedText).trim();
+  if (!text) {
+    alert('No text found. Please type the relevant content from your report.');
+    return;
+  }
+
+  closeImageModal();
+
+  const chatWindow = document.getElementById('chatWindow');
+  if (!chatWindow) return;
+
+  // ── Bot opening message ──
+  chatWindow.innerHTML += `
+    <div class="bot-msg" style="border-left:3px solid #6366f1; background:#f5f3ff;">
+      🔬 <strong>Report Analysis</strong><br>
+      <span style="font-size:0.85rem; color:#555; display:block; margin:6px 0;">I've read your report. Here's what I found relevant:</span>
+      <div style="background:#ede9fe; border-radius:8px; padding:10px; font-size:0.82rem; color:#4c1d95; max-height:80px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+        📄 "${text.substring(0, 200)}${text.length > 200 ? '…' : ''}"
+      </div>
+    </div>`;
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+
+  // ── Search hardcoded questions ──
+  const input = document.getElementById('userInput');
+  let matchedQuestions = [];
+
+  // Pull keywords from OCR text (skip short words)
+  const keywords = text.toLowerCase().replace(/[^a-z\s]/g, ' ')
+    .split(/\s+/).filter(w => w.length > 4);
+  const uniqueKW = [...new Set(keywords)].slice(0, 12);
+
+  // Use existing searchQuestions if available (runs the fuzzy search)
+  if (typeof searchQuestions === 'function') {
+    // Try each keyword and collect unique matches
+    const seen = new Set();
+    for (const kw of uniqueKW) {
+      const results = searchQuestions(kw);
+      if (results && results.length) {
+        results.slice(0, 3).forEach(q => {
+          if (!seen.has(q)) { seen.add(q); matchedQuestions.push(q); }
+        });
+      }
+      if (matchedQuestions.length >= 6) break;
+    }
+  }
+
+  // ── Mode A: User typed something → populate suggestion box ──
+  if (input && input.value.trim().length > 0) {
+    // Keep user's text, trigger suggestions refresh
+    input.dispatchEvent(new Event('input'));
+    chatWindow.innerHTML += `
+      <div class="bot-msg" style="font-size:0.88rem; color:#4c1d95;">
+        💡 I've updated the suggestion box below based on your report and current question.
+      </div>`;
+  }
+
+  // ── Mode B: No user text → show suggestions inline in chat ──
+  if (!input || input.value.trim() === '') {
+    if (matchedQuestions.length > 0) {
+      const listHTML = matchedQuestions.slice(0, 6).map((q, i) => `
+        <button onclick="selectReportQuestion('${q.replace(/'/g,"\\'")}', this)"
+          style="display:block; width:100%; text-align:left; padding:9px 12px; margin:5px 0;
+          background:white; border:1.5px solid #c4b5fd; border-radius:9px; cursor:pointer;
+          font-size:0.88rem; color:#3730a3; transition:0.15s;"
+          onmouseover="this.style.background='#ede9fe'"
+          onmouseout="this.style.background='white'">
+          ${i+1}. ${q}
+        </button>`).join('');
+
+      chatWindow.innerHTML += `
+        <div class="bot-msg" style="background:#f5f3ff; border-left:3px solid #6366f1; padding:14px;">
+          <strong style="color:#4c1d95;">💡 Related Questions from your Report:</strong>
+          <p style="font-size:0.83rem; color:#6b7280; margin:4px 0 10px;">Tap a question to ask it, or type your own below:</p>
+          ${listHTML}
+        </div>`;
+    } else {
+      // No matches — give a general analysis response
+      chatWindow.innerHTML += `
+        <div class="bot-msg" style="background:#f5f3ff; border-left:3px solid #6366f1;">
+          <strong style="color:#4c1d95;">🧠 Report Summary:</strong><br>
+          <span style="font-size:0.88rem; color:#374151;">
+            Based on the text in your report, I couldn't find an exact match in my database.
+            Please describe your symptoms in the chat box below and I'll try to help you.
+          </span>
+        </div>`;
+    }
+
+    // Prefill the input with a starter question
+    if (input) {
+      input.value = 'Based on my report, ';
+      input.focus();
+    }
+  }
+
+  // Scroll to bottom
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+// User selects one of the inline report questions
+function selectReportQuestion(question, btn) {
+  // Highlight selection
+  btn.style.background = '#ede9fe';
+  btn.style.fontWeight = '700';
+
+  const input = document.getElementById('userInput');
+  if (input) {
+    input.value = question;
+    input.focus();
+    // Trigger suggestion box update
+    input.dispatchEvent(new Event('input'));
+    // Auto-send after brief delay so user can review
+    setTimeout(() => {
+      if (typeof sendMessage === 'function') sendMessage();
+    }, 600);
+  }
+}
+
+/* =====================================================
+   FEATURE 4 — EDIT PROFILE (Patient + Doctor)
+===================================================== */
+let _profileEditMode = false;
+
+function toggleEditProfile() {
+  _profileEditMode = !_profileEditMode;
+  const editBtn = document.getElementById('editProfileBtn');
+  const saveBtn = document.getElementById('saveProfileBtn');
+
+  const fields = ['FullName','Age','Gender'];
+  fields.forEach(f => {
+    const span  = document.getElementById('profile' + f);
+    const input = document.getElementById('edit' + f);
+    if (!span || !input) return;
+    if (_profileEditMode) {
+      // Prefill input from span
+      if (f === 'Age') {
+        input.value = parseInt(span.textContent) || '';
+      } else if (f === 'Gender') {
+        input.value = span.textContent.trim();
+      } else {
+        input.value = span.textContent.trim() === '-' ? '' : span.textContent.trim();
+      }
+      span.style.display  = 'none';
+      input.style.display = 'inline-block';
+      input.className = 'profile-edit-input';
+    } else {
+      span.style.display  = 'inline';
+      input.style.display = 'none';
+    }
+  });
+
+  if (editBtn) editBtn.style.display = _profileEditMode ? 'none'  : 'inline-block';
+  if (saveBtn) saveBtn.style.display = _profileEditMode ? 'inline-block' : 'none';
+}
+
+async function saveUserProfile() {
+  const userMode = localStorage.getItem('userMode');
+  const user = window.firebaseAuth && window.firebaseAuth.currentUser;
+
+  if (!user) { alert('Please log in to save profile.'); return; }
+
+  const newName   = (document.getElementById('editFullName')?.value || '').trim();
+  const newAge    = parseInt(document.getElementById('editAge')?.value) || null;
+  const newGender = document.getElementById('editGender')?.value || '';
+
+  if (!newName) { alert('Name cannot be empty.'); return; }
+
+  try {
+    const { collection, query, where, getDocs, updateDoc, doc } = window.firestoreFunctions;
+
+    if (userMode === 'patient' || userMode === 'guest') {
+      // Update patient Firestore record
+      const q = query(collection(window.firebaseDB,'patients'), where('userId','==',user.uid));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const docRef = snap.docs[0].ref;
+        await updateDoc(docRef, { name: newName, age: newAge, gender: newGender, updatedAt: new Date().toISOString() });
+      }
+    } else if (userMode === 'doctor') {
+      // Update doctor Firestore record using stored doctor ID
+      const doctorId = localStorage.getItem('doctorId') || localStorage.getItem('currentDoctorId');
+      if (doctorId) {
+        await updateDoc(doc(window.firebaseDB,'doctors',doctorId), {
+          name: newName, updatedAt: new Date().toISOString()
+        });
+      }
+    }
+
+    // Update display spans
+    const fn = document.getElementById('profileFullName');
+    const n  = document.getElementById('profileName');
+    const ag = document.getElementById('profileAge');
+    const gn = document.getElementById('profileGender');
+    const av = document.getElementById('profileAvatarInitial');
+    if (fn) fn.textContent = newName;
+    if (n)  n.textContent  = newName;
+    if (ag) ag.textContent = newAge ? `${newAge} years` : 'Not provided';
+    if (gn) gn.textContent = newGender || 'Not specified';
+    if (av) av.textContent = newName.charAt(0).toUpperCase();
+
+    // Exit edit mode
+    _profileEditMode = true;  // force toggle back
+    toggleEditProfile();
+
+    // Notify
+    const nb = document.createElement('div');
+    nb.style.cssText = 'position:fixed;top:20px;right:20px;z-index:99999;background:#059669;color:white;padding:12px 20px;border-radius:12px;font-weight:600;font-size:0.9rem;animation:glassSlideIn 0.3s ease both;box-shadow:0 4px 14px rgba(0,0,0,0.2);';
+    nb.textContent = '✅ Profile saved successfully!';
+    document.body.appendChild(nb);
+    setTimeout(() => nb.remove(), 3000);
+
+  } catch(e) {
+    alert('❌ Failed to save profile: ' + e.message);
+    console.error(e);
+  }
+}
+
+// Doctor profile: save name + specialty from profile section
+async function saveDoctorProfile() {
+  const user = window.firebaseAuth && window.firebaseAuth.currentUser;
+  if (!user) return;
+  const spec    = document.getElementById('profileSpecialty')?.value || '';
+  const doctorId = localStorage.getItem('doctorId') || localStorage.getItem('currentDoctorId');
+  if (!doctorId) return;
+  try {
+    const { doc, updateDoc } = window.firestoreFunctions;
+    await updateDoc(doc(window.firebaseDB,'doctors',doctorId), { specialization: spec, updatedAt: new Date().toISOString() });
+    console.log('[Profile] Doctor specialty updated:', spec);
+  } catch(e) { console.error(e); }
+}
+
+/* =====================================================
+   FEATURE 5 — PATIENT END SESSION BUTTON
+   Patients can now end the consultation just like doctors
+===================================================== */
+async function patientEndSession() {
+  if (!confirm('⚠️ End this consultation?\n\nThe doctor will be notified and the session will close.')) return;
+
+  try {
+    if (window.activeConsultation && window.activeConsultation.requestId && window.firebaseDB) {
+      const { doc, updateDoc, serverTimestamp } = window.firestoreFunctions;
+      await updateDoc(doc(window.firebaseDB,'patientRequests', window.activeConsultation.requestId), {
+        status: 'ended',
+        endedAt: serverTimestamp(),
+        endedBy: 'patient'
+      });
+      console.log('[Patient] Session ended by patient');
+    }
+  } catch(e) {
+    console.error('[Patient] Error ending session:', e);
+  }
+
+  // Stop listeners
+  if (window.messageListener)          { try { window.messageListener(); } catch(e){} window.messageListener = null; }
+  if (window.consultationEndListener)  { try { window.consultationEndListener(); } catch(e){} window.consultationEndListener = null; }
+
+  alert('✅ Consultation ended. Thank you for using NEUROBUDDYY.AI.');
+  location.reload();
+}
+
+/* ─── Patch patient consultation UI to inject correct buttons ─── */
+// Override convertToConsultationMode to use patient-safe call buttons + End Session
+const _origConvertToConsultation = typeof convertToConsultationMode === 'function' ? convertToConsultationMode : null;
+window.convertToConsultationMode = function(doctorName) {
+  // Run original if it exists
+  if (_origConvertToConsultation) _origConvertToConsultation(doctorName);
+
+  // Store consultation info
+  if (!window.activeConsultation) window.activeConsultation = {};
+  window.activeConsultation.doctorName = doctorName;
+
+  // Replace Voice/Video call buttons in BOTH known consultation control divs
+  setTimeout(() => {
+    ['consultationControls','patientConsultationControls'].forEach(id => {
+      const ctrl = document.getElementById(id);
+      if (!ctrl) return;
+
+      // Replace wrong startVoiceCall buttons
+      ctrl.querySelectorAll('button').forEach(btn => {
+        const txt = btn.textContent.trim();
+        if (txt.includes('Voice Call') || txt.includes('📞')) {
+          btn.textContent = '📞 Request Voice Call';
+          btn.onclick = () => requestCallFromPatient('voice');
+          btn.style.background = '#3b82f6';
+          btn.style.color = 'white';
+        }
+        if (txt.includes('Video Call') || txt.includes('📹')) {
+          btn.textContent = '📹 Request Video Call';
+          btn.onclick = () => requestCallFromPatient('video');
+          btn.style.background = '#10b981';
+          btn.style.color = 'white';
+        }
+      });
+
+      // Add End Session button if not already there
+      if (!ctrl.querySelector('#patientEndSessionBtn')) {
+        const endBtn = document.createElement('button');
+        endBtn.id = 'patientEndSessionBtn';
+        endBtn.textContent = '🔴 End Session';
+        endBtn.title = 'End this consultation';
+        endBtn.onclick = patientEndSession;
+        ctrl.appendChild(endBtn);
+      }
+    });
+  }, 500);
+};
+</script>
+
 </body>
 </html>
