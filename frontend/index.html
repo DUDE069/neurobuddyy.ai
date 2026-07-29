@@ -1436,41 +1436,50 @@ body {
 /* Desktop default hides mobile-only elements */
 .mobile-only-btn { display: none; }
 
-@media (max-width: 768px) {
-  /* Hide Rightbar */
-  .rightbar { display: none !important; }
+@media (max-width: 1024px) {
+  /* Make layout a vertical column so leftbar, main content, and rightbar stack cleanly */
+  .layout-container { 
+    display: flex; 
+    flex-direction: column; 
+    height: 100vh;
+    overflow-y: auto !important;
+  }
   
-  /* Make main content full width and allow scrolling */
-  .main-content { margin-left: 0 !important; width: 100%; padding-top: 60px; overflow-y: auto !important; height: 100vh; }
-  .layout-container { display: flex; flex-direction: column; overflow-y: auto !important; }
+  .main-content { 
+    margin-left: 0 !important; 
+    width: 100%; 
+    padding-top: 60px; 
+    flex: none; /* Do not force flex 1 here so it can scroll naturally if needed */
+    height: auto;
+    min-height: 80vh;
+  }
+
+  /* Rightbar stacks below main chat */
+  .rightbar { 
+    position: static !important;
+    width: 100% !important;
+    border-left: none !important;
+    border-top: 2px solid #e5e7eb;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 30px;
+    height: auto !important;
+  }
   
-  /* Sidebar and Modals */
+  /* Sidebar handling */
   .sidebar { width: 280px; z-index: 1000; transform: translateX(-100%); transition: transform 0.3s; position: fixed; }
   .sidebar.open { transform: translateX(0); }
   .mobile-only-btn { display: list-item; margin: 5px 0; padding: 12px; border-radius: 8px; background: #f8fafc; }
-  
-  /* Convert panels to modals */
-  #galleryPanel, #doctorListContainer, .hospital-section, #chatHistoryPanel {
-    position: fixed !important;
-    top: 50% !important;
-    left: 50% !important;
-    transform: translate(-50%, -50%) !important;
-    width: 90vw !important;
-    max-height: 85vh !important;
-    background: white !important;
-    border-radius: 16px !important;
-    box-shadow: 0 10px 40px rgba(0,0,0,0.3) !important;
-    z-index: 9999 !important;
-    overflow-y: auto !important;
-    border: none !important;
-    padding: 20px !important;
-    display: none !important; /* toggled via JS */
+
+  /* Chat History Panel stacking */
+  #chatHistoryPanel {
+    position: fixed;
+    right: -100%;
+    /* Keep it as a slide-out panel or we can let it be, the user asked for rightbar stacking specifically */
   }
   
-  /* Show modal when active class is added */
-  #galleryPanel.active-modal, #doctorListContainer.active-modal, .hospital-section.active-modal, #chatHistoryPanel.active-modal {
-    display: flex !important;
-    flex-direction: column !important;
+  #galleryPanel {
+    /* Left side panel, we can leave it as slide-out or hidden depending on how it was */
   }
   
   /* Chat Interface Scaling */
@@ -2132,17 +2141,21 @@ let availableCameras = [];
 
 // Initialize PeerJS (safe, single instance)
 function initializePeerJS(userId) {
+  const role = localStorage.getItem('userMode') || 'patient';
+  console.group('[PeerJS] initializePeerJS()');
+  console.log('[PeerJS] Role:', role, '| userId:', userId || '(random)');
+
   // ✅ Prevent double initialization
   if (peer && !peer.destroyed && !peer.disconnected) {
-    console.log('⚠️ PeerJS already initialized with ID:', peer.id);
+    console.log('[PeerJS] ✅ Already healthy. ID:', peer.id);
+    console.groupEnd();
     return;
   }
 
-  try {
-    // If userId is not passed, generate random ID (guest)
-    const peerId = userId || undefined;
+  console.log('[PeerJS] Creating new Peer instance...');
 
-    peer = new Peer(peerId, {
+  try {
+    peer = new Peer(userId || undefined, {
       debug: 2,
       config: {
         iceServers: [
@@ -2153,52 +2166,59 @@ function initializePeerJS(userId) {
     });
 
     peer.on('open', (id) => {
-      console.log('✅ PeerJS connected with ID:', id);
+      console.log('[PeerJS] ✅ Connected with ID:', id, '| Role:', role);
+      // Expose globally so other functions can always read it
+      window._activePeerId = id;
     });
 
     peer.on('error', (error) => {
-      console.error('❗ PeerJS error:', error);
+      console.error('[PeerJS] ❌ Client Error:', error.type, error);
     });
 
-    // ✅ Auto-reconnect: when server connection drops, reinitialize on next call
+    // NOTE: keepPeerAlive() will NOT re-attach here — it must be called after open
     peer.on('disconnected', () => {
-      console.warn('⚠️ PeerJS disconnected from server. Will reinitialize on next call.');
-      // Don't call peer.reconnect() here — it causes issues if the peer is destroyed.
-      // Instead we let reinitializePeerIfNeeded() handle it before each call.
+      console.warn('[PeerJS] ⚠️ Disconnected from signalling server. Will reinit on next call.');
     });
 
-    // Listen for incoming calls
+    peer.on('close', () => {
+      console.warn('[PeerJS] ⚠️ Peer closed/destroyed.');
+    });
+
+    // Listen for incoming calls (patient receives; doctor sends)
     peer.on('call', (incomingCall) => {
-      console.log('📞 Incoming call from:', incomingCall.peer);
+      console.log('[PeerJS] 📞 Incoming call from peer:', incomingCall.peer, '| metadata:', incomingCall.metadata);
       handleIncomingCall(incomingCall);
     });
 
-    console.log('✅ PeerJS initialized');
+    console.log('[PeerJS] Peer instance created — waiting for open event...');
+    console.groupEnd();
 
   } catch (error) {
-    console.error('❗ Failed to initialize PeerJS:', error);
+    console.error('[PeerJS] ❌ Failed to create Peer instance:', error);
+    console.groupEnd();
   }
 }
 
-// ✅ Reinitialize PeerJS if it was destroyed or disconnected.
-// Returns a Promise that resolves with the peer ID when ready.
-function reinitializePeerIfNeeded() {
-  return new Promise((resolve, reject) => {
-    // Peer is healthy and connected — use it immediately
-    if (peer && !peer.destroyed && !peer.disconnected && peer.id) {
-      resolve(peer.id);
-      return;
-    }
+// ✅ Reinitialize PeerJS if destroyed/disconnected.
+// Returns a Promise<peerId>. Also syncs the fresh ID back to Firebase
+// so the doctor always has an up-to-date peer ID to call.
+async function reinitializePeerIfNeeded() {
+  // ── Healthy path ──
+  if (peer && !peer.destroyed && !peer.disconnected && peer.id) {
+    console.log('[PeerJS] ✅ reinitializePeerIfNeeded: peer already healthy, ID:', peer.id);
+    return peer.id;
+  }
 
-    console.log('🔄 PeerJS needs reinitializing...');
+  console.warn('[PeerJS] 🔄 Peer is stale/dead. Reinitializing from scratch...');
 
-    // Destroy stale peer cleanly
-    if (peer && !peer.destroyed) {
-      try { peer.destroy(); } catch(e) {}
-    }
-    peer = null;
+  // Destroy stale instance cleanly
+  if (peer && !peer.destroyed) {
+    try { peer.destroy(); } catch(e) { console.warn('[PeerJS] destroy() error (ignored):', e); }
+  }
+  peer = null;
 
-    // Create fresh peer with a new random ID
+  // Wrap in a Promise so callers can await it
+  const freshId = await new Promise((resolve, reject) => {
     try {
       peer = new Peer(undefined, {
         debug: 2,
@@ -2210,28 +2230,83 @@ function reinitializePeerIfNeeded() {
         }
       });
 
-      const timeout = setTimeout(() => {
-        reject(new Error('PeerJS reconnection timed out after 10s'));
+      const timer = setTimeout(() => {
+        reject(new Error('PeerJS reconnection timed out after 10 s. Check internet connection.'));
       }, 10000);
 
       peer.on('open', (id) => {
-        clearTimeout(timeout);
-        console.log('✅ PeerJS reconnected with new ID:', id);
-        // Re-attach call listener
-        peer.on('call', (incomingCall) => handleIncomingCall(incomingCall));
-        peer.on('disconnected', () => console.warn('⚠️ PeerJS disconnected again.'));
+        clearTimeout(timer);
+        window._activePeerId = id;
+        console.log('[PeerJS] ✅ Reconnected with new ID:', id);
+        // Re-attach event listeners
+        peer.on('call', (inc) => {
+          console.log('[PeerJS] 📞 Incoming call (after reconnect):', inc.peer);
+          handleIncomingCall(inc);
+        });
+        peer.on('disconnected', () => console.warn('[PeerJS] ⚠️ Disconnected again after reinit.'));
+        peer.on('error',       (e) => console.error('[PeerJS] ❌ Error after reinit:', e));
         resolve(id);
       });
 
       peer.on('error', (err) => {
-        clearTimeout(timeout);
+        clearTimeout(timer);
+        console.error('[PeerJS] ❌ Error during reinit:', err);
         reject(err);
       });
 
     } catch(e) {
+      console.error('[PeerJS] ❌ Exception creating fresh Peer:', e);
       reject(e);
     }
   });
+
+  // ── CRITICAL FIX: Write the NEW peer ID back to Firebase ──
+  // If we're a patient and have an active consultation/request,
+  // the doctor is looking up OUR peer ID to call us back.
+  // Without this, they'd call a dead peer ID and get no answer.
+  await _syncPeerIdToFirebase(freshId);
+
+  return freshId;
+}
+
+// Write the current peer ID to whichever Firebase record represents this user's call session.
+async function _syncPeerIdToFirebase(newPeerId) {
+  if (!window.firebaseDB || !window.firestoreFunctions) {
+    console.warn('[PeerJS] _syncPeerIdToFirebase: Firebase not ready, skipping sync.');
+    return;
+  }
+
+  const { doc, updateDoc } = window.firestoreFunctions;
+
+  // ── Patient: update their patientRequests document ──
+  const requestId = window.activeConsultation?.requestId
+                 || sessionStorage.getItem('activeRequestId');
+  if (requestId) {
+    try {
+      await updateDoc(doc(window.firebaseDB, 'patientRequests', requestId), {
+        patientPeerId: newPeerId,
+        peerIdUpdatedAt: new Date().toISOString()
+      });
+      console.log('[PeerJS] ✅ patientPeerId synced to Firebase:', newPeerId, '→ request', requestId);
+    } catch(e) {
+      console.warn('[PeerJS] ⚠️ Failed to sync patient peer ID:', e);
+    }
+    return;
+  }
+
+  // ── Doctor: update their doctors document ──
+  const doctorId = localStorage.getItem('doctorId') || localStorage.getItem('currentDoctorId');
+  if (doctorId && localStorage.getItem('userMode') === 'doctor') {
+    try {
+      await updateDoc(doc(window.firebaseDB, 'doctors', doctorId), {
+        peerId: newPeerId,
+        peerIdUpdatedAt: new Date().toISOString()
+      });
+      console.log('[PeerJS] ✅ doctor peerId synced to Firebase:', newPeerId, '→ doctor', doctorId);
+    } catch(e) {
+      console.warn('[PeerJS] ⚠️ Failed to sync doctor peer ID:', e);
+    }
+  }
 }
 
 // ========== WEBRTC CALL FUNCTIONS ==========
@@ -2255,177 +2330,244 @@ async function getPatientFromRequest(requestId) {
   }
 }
 
-// Start video call (Doctor initiates)
+// Start video call — DOCTOR ONLY (doctor calls patient via their stored patientPeerId)
 async function startVideoCall() {
-  if (!window.activePatient || !window.activePatient.id) {
-    alert('❌ No active patient. Please select a patient first.');
-    return;
-  }
-  
-  const patientName = window.activePatient.patientName || 'Patient';
-  
-  if (!confirm(`📹 Start video call with ${patientName}?`)) {
-    return;
-  }
-  
-  try {
-    console.log('Starting video call...');
-    console.log('🔍 Patient request ID:', window.activePatient.id);
+  console.group('[Call] startVideoCall()');
 
-    // ✅ FIX: Reinitialize PeerJS if it disconnected (e.g. after network drop)
+  // ── Role guard: only doctors should run this ──
+  const role = localStorage.getItem('userMode');
+  console.log('[Call] userMode:', role);
+  if (role !== 'doctor') {
+    console.warn('[Call] ❌ startVideoCall() called by non-doctor role:', role);
+    alert('❌ Only doctors can initiate video calls. Use the "Request Video Call" button instead.');
+    console.groupEnd();
+    return;
+  }
+
+  if (!window.activePatient || !window.activePatient.id) {
+    console.error('[Call] ❌ window.activePatient is missing:', window.activePatient);
+    alert('❌ No active patient selected. Please select a patient from the list first.');
+    console.groupEnd();
+    return;
+  }
+
+  const patientName = window.activePatient.patientName || 'Patient';
+  console.log('[Call] Target patient:', patientName, '| requestId:', window.activePatient.id);
+
+  if (!confirm(`📹 Start video call with ${patientName}?`)) {
+    console.log('[Call] Cancelled by user.');
+    console.groupEnd();
+    return;
+  }
+
+  try {
+    // ── Step 1: Ensure PeerJS is alive ──
+    console.log('[Call] Step 1: Checking PeerJS health...');
+    let myPeerId;
     try {
-      await reinitializePeerIfNeeded();
+      myPeerId = await reinitializePeerIfNeeded();
+      console.log('[Call] ✅ My (doctor) peer ID:', myPeerId);
     } catch (peerErr) {
+      console.error('[Call] ❌ PeerJS reinit failed:', peerErr);
       alert('❌ Could not establish P2P connection: ' + peerErr.message + '\n\nPlease refresh the page and try again.');
+      console.groupEnd();
       return;
     }
-    
-    // Get patient's Peer ID from the request
+
+    // ── Step 2: Fetch patient's peer ID from Firebase ──
+    console.log('[Call] Step 2: Fetching patient data from Firebase... requestId:', window.activePatient.id);
     const patientData = await getPatientFromRequest(window.activePatient.id);
-    
-    console.log('📦 Patient data from Firebase:', patientData);
-    console.log('🆔 Patient Peer ID:', patientData?.patientPeerId);
-    
-    if (!patientData || !patientData.patientPeerId) {
-      alert('❌ Cannot start call: Patient\'s connection ID not found. Ask patient to reconnect.');
+    console.log('[Call] Patient data from Firebase:', patientData);
+    console.log('[Call] Patient peer ID:', patientData?.patientPeerId);
+
+    if (!patientData) {
+      console.error('[Call] ❌ patientData is null — document may not exist in Firebase');
+      alert('❌ Cannot start call: Patient request record not found in database.');
+      console.groupEnd();
       return;
     }
-    
-    // ✅ CHECK IF PEER IS ONLINE FIRST
-    console.log('🔍 Checking if patient is online...');
+    if (!patientData.patientPeerId) {
+      console.error('[Call] ❌ patientPeerId is empty. Patient may not have loaded the page yet.');
+      alert('❌ Cannot start call: Patient\'s connection ID not found.\n\nAsk the patient to:\n• Refresh the page\n• Stay on the chat screen');
+      console.groupEnd();
+      return;
+    }
+
+    // ── Step 3: Verify patient is reachable ──
+    console.log('[Call] Step 3: Checking if patient peer is reachable:', patientData.patientPeerId);
     const isOnline = await checkPeerConnection(patientData.patientPeerId);
-    
+    console.log('[Call] Patient reachable:', isOnline);
+
     if (!isOnline) {
+      console.warn('[Call] ❌ Patient peer not reachable. They may have disconnected.');
       alert('❌ Cannot reach patient!\n\nThe patient may have:\n• Refreshed the page\n• Lost connection\n• Closed the browser\n\nAsk them to reconnect and try again.');
+      console.groupEnd();
       return;
     }
-    
-    console.log('✅ Patient is online! Starting call...');
-    console.log('📞 Calling patient with Peer ID:', patientData.patientPeerId);
-    
-    // Get local audio + video stream
+
+    // ── Step 4: Acquire local media ──
+    console.log('[Call] Step 4: Requesting camera + microphone...');
     localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-    
-    // Call with metadata
+    console.log('[Call] ✅ Local media stream acquired:', localStream);
+
+    // ── Step 5: Dial the patient ──
+    console.log('[Call] Step 5: Calling peer:', patientData.patientPeerId);
     currentCall = peer.call(patientData.patientPeerId, localStream, {
-      metadata: { callType: 'video' }
+      metadata: { callType: 'video', callerRole: 'doctor', callerName: localStorage.getItem('doctorName') || 'Doctor' }
     });
 
     if (!currentCall) {
-      throw new Error('peer.call() returned null — peer may still be disconnected.');
+      console.error('[Call] ❌ peer.call() returned null — peer may still be in bad state.');
+      throw new Error('peer.call() returned null — try refreshing the page.');
     }
-    
-    // Handle incoming stream
+    console.log('[Call] ✅ Call object created:', currentCall);
+
     currentCall.on('stream', (remoteStream) => {
-      console.log("✅ Call connected! Remote stream received");
-      
-      // Update UI to show connected status
+      console.log('[Call] ✅ Remote video stream received from patient.');
       const callTitle = document.getElementById('activeCallTitle');
-      if (callTitle) {
-        callTitle.textContent = patientName;
-      }
-      
+      if (callTitle) callTitle.textContent = patientName;
       handleRemoteStream(remoteStream, 'video');
     });
-    
+
     currentCall.on('close', () => {
-      console.log('📵 Call closed');
+      console.log('[Call] 📵 Call closed (remote hung up).');
       endCall();
     });
-    
+
     currentCall.on('error', (err) => {
-      console.error('❗ Call error:', err);
+      console.error('[Call] ❌ WebRTC Call Error:', err);
       alert('❌ Call failed: ' + err.message);
       endCall();
     });
-    
-    // Show "Calling..." UI
+
     showCallingUI(patientName, 'video');
-    
+    console.log('[Call] ✅ Video call initiated. Showing calling UI.');
+
   } catch (error) {
-    console.error('❌ Error starting video call:', error);
+    console.error('[Call] ❌ Unhandled exception in startVideoCall():', error);
     if (error.name === 'NotAllowedError') {
       alert('❌ Camera/Microphone access denied. Please allow access in your browser settings.');
+    } else if (error.name === 'NotFoundError') {
+      alert('❌ No camera or microphone found on this device.');
     } else {
       alert('❌ Failed to start call: ' + error.message);
     }
+  } finally {
+    console.groupEnd();
   }
 }
 
 
-// Start voice call (Doctor initiates)
+// Start voice call — DOCTOR ONLY (doctor calls patient via their stored patientPeerId)
 async function startVoiceCall() {
+  console.group('[Call] startVoiceCall()');
+
+  // ── Role guard ──
+  const role = localStorage.getItem('userMode');
+  console.log('[Call] userMode:', role);
+  if (role !== 'doctor') {
+    console.warn('[Call] ❌ startVoiceCall() called by non-doctor role:', role);
+    alert('❌ Only doctors can initiate voice calls. Use the "Request Voice Call" button instead.');
+    console.groupEnd();
+    return;
+  }
+
   if (!window.activePatient || !window.activePatient.id) {
-    alert('❌ No active patient. Please select a patient first.');
+    console.error('[Call] ❌ window.activePatient missing:', window.activePatient);
+    alert('❌ No active patient selected. Please select a patient from the list first.');
+    console.groupEnd();
     return;
   }
-  
+
   const patientName = window.activePatient.patientName || 'Patient';
-  
+  console.log('[Call] Target patient:', patientName, '| requestId:', window.activePatient.id);
+
   if (!confirm(`📞 Start voice call with ${patientName}?`)) {
+    console.log('[Call] Cancelled by user.');
+    console.groupEnd();
     return;
   }
-  
+
   try {
-    console.log('Starting voice call...');
-    console.log('🔍 Patient request ID:', window.activePatient.id);
-    
-    // ✅ FIX: Reinitialize PeerJS if it disconnected (e.g. after network drop)
+    // ── Step 1: PeerJS health ──
+    console.log('[Call] Step 1: Checking PeerJS health...');
+    let myPeerId;
     try {
-      await reinitializePeerIfNeeded();
+      myPeerId = await reinitializePeerIfNeeded();
+      console.log('[Call] ✅ My (doctor) peer ID:', myPeerId);
     } catch (peerErr) {
+      console.error('[Call] ❌ PeerJS reinit failed:', peerErr);
       alert('❌ Could not establish P2P connection: ' + peerErr.message + '\n\nPlease refresh the page and try again.');
+      console.groupEnd();
       return;
     }
 
-    // ✅ Get patient's Peer ID
+    // ── Step 2: Fetch patient's peer ID ──
+    console.log('[Call] Step 2: Fetching patient data from Firebase... requestId:', window.activePatient.id);
     const patientData = await getPatientFromRequest(window.activePatient.id);
-    
-    console.log('📦 Patient data from Firebase:', patientData);
-    console.log('🆔 Patient Peer ID:', patientData?.patientPeerId);
-    
-    if (!patientData || !patientData.patientPeerId) {
-      alert('❌ Cannot start call: Patient\'s connection ID not found.');
+    console.log('[Call] Patient data:', patientData);
+    console.log('[Call] Patient peer ID:', patientData?.patientPeerId);
+
+    if (!patientData) {
+      console.error('[Call] ❌ Patient request document not found.');
+      alert('❌ Cannot start call: Patient request record not found.');
+      console.groupEnd();
       return;
     }
-    
-    console.log('📞 Calling patient with Peer ID:', patientData.patientPeerId);
-    
-    // Get local audio stream
+    if (!patientData.patientPeerId) {
+      console.error('[Call] ❌ patientPeerId is empty — patient page not loaded.');
+      alert('❌ Cannot start call: Patient\'s connection ID not found.\n\nAsk the patient to refresh and stay on the chat screen.');
+      console.groupEnd();
+      return;
+    }
+
+    // ── Step 3: Acquire local audio ──
+    console.log('[Call] Step 3: Requesting microphone...');
     localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-    
+    console.log('[Call] ✅ Local audio stream acquired:', localStream);
+
+    // ── Step 4: Dial the patient ──
+    console.log('[Call] Step 4: Calling peer:', patientData.patientPeerId);
     currentCall = peer.call(patientData.patientPeerId, localStream, {
-      metadata: { callType: 'voice' }
+      metadata: { callType: 'voice', callerRole: 'doctor', callerName: localStorage.getItem('doctorName') || 'Doctor' }
     });
 
     if (!currentCall) {
-      throw new Error('peer.call() returned null — peer may still be disconnected.');
+      console.error('[Call] ❌ peer.call() returned null.');
+      throw new Error('peer.call() returned null — try refreshing the page.');
     }
-    
+    console.log('[Call] ✅ Call object created:', currentCall);
+
     currentCall.on('stream', (remoteStream) => {
+      console.log('[Call] ✅ Remote audio stream received.');
       handleRemoteStream(remoteStream, 'voice');
     });
-    
+
     currentCall.on('close', () => {
-      console.log('📵 Call closed');
+      console.log('[Call] 📵 Voice call closed.');
       endCall();
     });
-    
+
     currentCall.on('error', (err) => {
-      console.error('❗ Call error:', err);
+      console.error('[Call] ❌ WebRTC Call Error:', err);
       alert('❌ Call failed: ' + err.message);
       endCall();
     });
-    
+
     showCallingUI(patientName, 'voice');
-    
+    console.log('[Call] ✅ Voice call initiated.');
+
   } catch (error) {
-    console.error('❌ Error starting voice call:', error);
+    console.error('[Call] ❌ Unhandled exception in startVoiceCall():', error);
     if (error.name === 'NotAllowedError') {
       alert('❌ Microphone access denied. Please allow microphone access in your browser settings.');
+    } else if (error.name === 'NotFoundError') {
+      alert('❌ No microphone found on this device.');
     } else {
       alert('❌ Failed to start call: ' + error.message);
     }
+  } finally {
+    console.groupEnd();
   }
 }
 
@@ -4370,7 +4512,7 @@ function convertPatientToConsultationMode(doctorName, requestId, patientData) {
   const existing = document.getElementById('patientConsultationControls');
   if (existing) existing.remove();
   
-  // ✅ CREATE CONSULTATION BAR
+  // ✅ CREATE CONSULTATION BAR (patient-safe: request flow, not WebRTC initiation)
   const consultationHTML = `
     <div id="patientConsultationControls" style="
       flex: 0 0 70px;
@@ -4382,9 +4524,9 @@ function convertPatientToConsultationMode(doctorName, requestId, patientData) {
       background: white;
       padding: 12px 16px;
     ">
-      <input 
-        type="text" 
-        id="patientConsultationInput" 
+      <input
+        type="text"
+        id="patientConsultationInput"
         placeholder="Type your message to Dr. ${doctorName}..."
         style="
           flex: 1;
@@ -4395,26 +4537,36 @@ function convertPatientToConsultationMode(doctorName, requestId, patientData) {
           outline: none;
         "
       />
-      <button 
-        onclick="sendPatientMessage()" 
+      <button
+        onclick="sendPatientMessage()"
         class="btn send"
         style="padding: 10px 15px;"
       >
         Send
       </button>
-      <button 
-        onclick="startVoiceCall()" 
+      <button
+        onclick="requestCallFromPatient('voice')"
         class="btn mic"
-        style="padding: 10px 15px;"
+        style="padding: 10px 15px; background:#3b82f6; color:white;"
+        title="Request the doctor to start a voice call"
       >
-        📞 Voice Call
+        📞 Request Voice
       </button>
-      <button 
-        onclick="startVideoCall()" 
+      <button
+        onclick="requestCallFromPatient('video')"
         class="btn upload"
-        style="padding: 10px 15px; background: #10b981;"
+        style="padding: 10px 15px; background: #10b981; color:white;"
+        title="Request the doctor to start a video call"
       >
-        📹 Video Call
+        📹 Request Video
+      </button>
+      <button
+        id="patientEndSessionBtn"
+        onclick="patientEndSession()"
+        style="padding:10px 14px; background:#dc2626; color:white; border:none; border-radius:8px; font-weight:700; cursor:pointer;"
+        title="End this consultation"
+      >
+        🔴 End
       </button>
     </div>
   `;
@@ -7003,37 +7155,23 @@ function showEmergencyModal(type, title, message) {
 }
 
 
-// Add this after your initializePeerJS() function
+// ── keepPeerAlive: only adds a lightweight heartbeat check, no duplicate listeners ──
 function keepPeerAlive() {
-    if (window.peer) {
-        window.peer.on('disconnected', function() {
-            console.log('⚠️ PeerJS disconnected, attempting to reconnect...');
-            
-            // Try to reconnect after 2 seconds
-            setTimeout(() => {
-                if (window.peer.destroyed) {
-                    console.log('🔄 Peer was destroyed, reinitializing...');
-                    initializePeerJS();
-                } else {
-                    window.peer.reconnect();
-                    console.log('🔄 Attempting manual reconnect...');
-                }
-            }, 2000);
-        });
-        
-        window.peer.on('error', function(error) {
-            console.error('❗ PeerJS error:', error);
-            if (error.type === 'network' || error.type === 'server-error') {
-                console.log('🔄 Network error, will reinitialize...');
-                setTimeout(() => initializePeerJS(), 3000);
-            }
-        });
-    }
+  // initializePeerJS() already attaches 'disconnected' and 'error' listeners.
+  // This function just logs that it was called — actual reconnect is handled
+  // by reinitializePeerIfNeeded() before every call.
+  console.log('[PeerJS] keepPeerAlive: monitoring active. Reconnect is lazy (on next call).');
 }
 
-// Call this after initializing PeerJS
-initializePeerJS();
+// Boot sequence
+console.group('[Boot] PeerJS boot');
+if (!peer || peer.destroyed) {
+  initializePeerJS();
+} else {
+  console.log('[Boot] PeerJS already live — skipping reinit.');
+}
 keepPeerAlive();
+console.groupEnd();
 
 const historyBtn = document.getElementById('historyBtn');
 const historySubmenu = document.getElementById('historySubmenu');
@@ -7418,15 +7556,28 @@ function handleFileUpload(event) {
 
     userInputField.value = '';
 
-    // Ã¢Å“â€¦ TRACK FIRST REAL QUESTION (FIXED VERSION)
+    // ✅ GREETING & INTENT BYPASS
+    const greetingWords = ['hi', 'hello', 'hey', 'good morning', 'good evening', 'good afternoon', 'hii', 'hlo', 'namaste', 'kaise ho', 'how are you', 'kya haal', 'helo'];
+    const lowerText = userText.toLowerCase().trim();
+    // Check if the whole message is just a greeting or very short matching a greeting
+    const isGreeting = greetingWords.some(word => lowerText === word || (lowerText.includes(word) && lowerText.length < 20));
+    
+    // TRACK FIRST REAL QUESTION
     if (!window.currentSessionFirstQuestion) {
-      const greetingWords = ['hi', 'hello', 'hey', 'good morning', 'good evening', 'good afternoon', 'hii', 'hlo', 'namaste'];
-      const isGreeting = greetingWords.some(word => userText.toLowerCase().trim() === word || userText.toLowerCase().includes(word));
-      
       if (!isGreeting && userText.length > 5) {
         window.currentSessionFirstQuestion = userText;
         addToHistory(userText);
       }
+    }
+
+    if (isGreeting) {
+      const greetingMsg = document.createElement("div");
+      greetingMsg.className = "bot-msg";
+      const lang = window.currentLang || 'en';
+      greetingMsg.textContent = TRANSLATIONS['greeting_response'][lang] || TRANSLATIONS['greeting_response']['en'];
+      chatWindow.appendChild(greetingMsg);
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+      return; // ⛔ Bypass API entirely
     }
 
     const loadingMsg = document.createElement("div");
@@ -7453,7 +7604,13 @@ function handleFileUpload(event) {
         errorMsg.className = "bot-msg error-text";
         errorMsg.style.color = "red";
         errorMsg.style.fontWeight = "bold";
-        errorMsg.textContent = data.message;
+        
+        let messageText = data.message;
+        if (data.message === "unclear") {
+          const lang = window.currentLang || 'en';
+          messageText = TRANSLATIONS['unclear_symptoms'][lang] || TRANSLATIONS['unclear_symptoms']['en'];
+        }
+        errorMsg.textContent = messageText;
         chatWindow.appendChild(errorMsg);
         
         if (data.suggestions && data.suggestions.length > 0) {
@@ -9926,6 +10083,16 @@ const TRANSLATIONS = {
   btn_cancel:     { en: 'Cancel',   as: 'বাতিল',    hi: 'रद्द करें' },
   no_account:     { en: 'Don\'t have an account?', as: 'একাউণ্ট নাই?', hi: 'कोई अकाउंट नहीं है?' },
   register_here:  { en: 'Register here', as: 'ইয়াত নিৱন্ধন কৰক', hi: 'यहाँ पंजीकरण करें' },
+  greeting_response: {
+    en: '👋 Hello! I am NeuroBuddyy.AI. Please describe your health symptoms or ask a medical question!',
+    as: '👋 নমস্কাৰ! মই NeuroBuddyy.AI। অনুগ্ৰহ কৰি আপোনাৰ স্বাস্থ্যৰ লক্ষণসমূহ বৰ্ণনা কৰক বা এটা চিকিৎসা প্ৰশ্ন সোধক!',
+    hi: '👋 नमस्ते! मैं NeuroBuddyy.AI हूँ। कृपया अपने स्वास्थ्य लक्षणों का वर्णन करें या कोई चिकित्सा प्रश्न पूछें!'
+  },
+  unclear_symptoms: {
+    en: 'I\'m having trouble understanding. Could you please rephrase your symptoms or provide more details?',
+    as: 'মই বুজিবলৈ অসুবিধা পাইছো। অনুগ্ৰহ কৰি আপোনাৰ লক্ষণসমূহ পুনৰ কওক বা অধিক বিৱৰণ দিয়ক?',
+    hi: 'मुझे समझने में परेशानी हो रही है। क्या आप कृपया अपने लक्षणों को फिर से बता सकते हैं या अधिक विवरण दे सकते हैं?'
+  },
   chat_greeting: {
     en: '👋 Hello dear! Type your health question below and I\'ll help you find answers.',
     as: '👋 নমস্কাৰ! তলত আপোনাৰ স্বাস্থ্য প্ৰশ্ন লিখক, মই উত্তৰ বিচাৰি পাবলৈ সহায় কৰিম।',

@@ -1465,16 +1465,35 @@ def get_answer():
                 if common:
                     normalized_score = len(common) / len(search_words)
                     ratio = difflib.SequenceMatcher(None, user_input_lower, q_clean).ratio()
-                    matches.append((normalized_score + (ratio * 0.1), q_orig.get('question')))
+                    final_score = normalized_score + (ratio * 0.1)
+                    # ✅ ENFORCE 60% MINIMUM MATCH THRESHOLD
+                    if final_score >= 0.6 or ratio >= 0.6:
+                        matches.append((final_score, q_orig.get('question')))
                     
         matches.sort(key=lambda x: x[0], reverse=True)
-        top_suggestions = [m[1] for m in matches[:5]]
+        
+        # ✅ DEDUPLICATE SUGGESTIONS
+        top_suggestions = []
+        seen_suggestions = set()
+        for m in matches:
+            sug = m[1]
+            if sug not in seen_suggestions:
+                seen_suggestions.add(sug)
+                top_suggestions.append(sug)
+                if len(top_suggestions) == 5:
+                    break
         
         if top_suggestions:
             return jsonify({
                 'error': True,
                 'message': 'Your typed words were wrong or unrecognized.',
                 'suggestions': top_suggestions
+            })
+        else:
+            return jsonify({
+                'error': True,
+                'message': 'unclear',
+                'suggestions': []
             })
         
         print("❌ NO MATCH FOUND")
