@@ -1423,6 +1423,32 @@ def get_answer():
         clean_question = question.lower().strip()
         clean_question = re.sub(r'[^\w\s]', '', clean_question)  # Remove punctuation
         
+        # ✅ HINGLISH TO ENGLISH PHONETIC MAPPING
+        hinglish_map = {
+            'tabiyat kharab': 'unwell',
+            'sir dard': 'headache',
+            'sirdard': 'headache',
+            'bukhar': 'fever',
+            'khasi': 'cough',
+            'khaanasi': 'cough',
+            'ulti': 'vomiting',
+            'thakawat': 'fatigue',
+            'pet dard': 'stomach ache',
+            'dard': 'pain',
+            'chakkar': 'dizziness'
+        }
+        for hinglish_term, eng_term in hinglish_map.items():
+            if hinglish_term in clean_question:
+                clean_question = clean_question.replace(hinglish_term, eng_term)
+                
+        # If input resolves purely to generic 'unwell', return localized follow-up trigger
+        if clean_question.strip() in ['unwell', 'not well', 'sick']:
+            return jsonify({
+                'error': True,
+                'message': 'generic_unwell',
+                'suggestions': []
+            })
+        
         print(f"🧹 Cleaned: '{clean_question}'")
         
         # Try exact match

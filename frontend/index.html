@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 
   <title>NEUROBUDDYY.AI — AI-Powered Neurological Health Assistant</title>
   <meta name="description" content="NEUROBUDDYY.AI is an intelligent, AI-powered healthcare platform for neurological conditions, brain health, and general medical inquiries. Available in English, Assamese, and Hindi.">
@@ -1442,16 +1442,18 @@ body {
     display: flex; 
     flex-direction: column; 
     height: 100vh;
-    overflow-y: auto !important;
+    height: var(--vvh, 100vh);
+    overflow: hidden;
   }
   
   .main-content { 
     margin-left: 0 !important; 
     width: 100%; 
     padding-top: 60px; 
-    flex: none; /* Do not force flex 1 here so it can scroll naturally if needed */
-    height: auto;
-    min-height: 80vh;
+    flex: 1; /* Allow it to take remaining space */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
 
   /* Rightbar stacks below main chat */
@@ -1505,6 +1507,21 @@ body {
 }
 
   </style>
+  <!-- visualViewport logic for precise mobile height handling -->
+  <script>
+    function setVVH() {
+      if (window.visualViewport) {
+        document.documentElement.style.setProperty('--vvh', `${window.visualViewport.height}px`);
+      } else {
+        document.documentElement.style.setProperty('--vvh', `${window.innerHeight}px`);
+      }
+    }
+    window.addEventListener('resize', setVVH);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', setVVH);
+    }
+    setVVH();
+  </script>
 </head>
 <body>
 
@@ -2713,9 +2730,54 @@ async function declineCall() {
 }
 
 // ============================================
+// NOTIFICATION LOGIC (Web Push & Audio)
+// ============================================
+let notificationsEnabled = false;
+async function initPushNotifications() {
+  if (!("Notification" in window)) return;
+  if (Notification.permission === "granted") {
+    notificationsEnabled = true;
+  } else if (Notification.permission !== "denied") {
+    const perm = await Notification.requestPermission();
+    notificationsEnabled = (perm === "granted");
+  }
+}
+
+function playNotificationAlert(title, body) {
+  // Play sound
+  try {
+    const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+    audio.play().catch(e => console.log('Audio autoplay blocked:', e));
+  } catch (e) {}
+  
+  // Show Web Push
+  if (notificationsEnabled && document.hidden) {
+    try {
+      new Notification(title, {
+        body: body,
+        icon: 'https://cdn-icons-png.flaticon.com/512/2966/2966327.png', // Heartbeat icon
+        requireInteraction: true,
+        vibrate: [200, 100, 200, 100, 200]
+      });
+    } catch (e) {
+      console.log('Notification error:', e);
+    }
+  }
+}
+
+// Initialize on first click to bypass autoplay restrictions
+document.addEventListener('click', () => {
+  if (!window.notifInitialized) {
+    initPushNotifications();
+    window.notifInitialized = true;
+  }
+}, { once: true });
+
+// ============================================
 // HANDLE INCOMING CALL - COMPLETE FIX
 // ============================================
 function handleIncomingCall(incomingCall) {
+  playNotificationAlert('Incoming Call', 'You have an incoming call from Neurobuddyy.');
   console.log("📞 Handling incoming call...");
   
   currentCall = incomingCall;
@@ -2857,7 +2919,10 @@ function showActiveCallUI(personName, callType) {
             </div>
             
             <!-- Call Controls -->
-            <div style="display: flex; gap: 15px; justify-content: center;">
+            <div id="callControls" style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
+              <button id="pipBtn" onclick="togglePIP()" style="padding: 10px 15px; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin-bottom: 10px;">
+                🗕 Minimize
+              </button>
               <button id="muteBtn" onclick="toggleMute()" style="padding: 15px 20px; background: #6b7280; color: white; border: none; border-radius: 50%; cursor: pointer; font-size: 1.2rem;">
                 🔊
               </button>
@@ -2874,6 +2939,24 @@ function showActiveCallUI(personName, callType) {
           </div>
         </div>
       </div>
+      <style>
+        #activeCallModal.pip-mode {
+          position: fixed; bottom: 20px; right: 20px; width: 200px; height: auto;
+          background: transparent; z-index: 10000; display: block !important;
+          align-items: flex-end; justify-content: flex-end; pointer-events: none;
+        }
+        #activeCallModal.pip-mode .modal-content {
+          max-width: 100%; margin: 0; padding: 0; border-radius: 12px;
+          background: rgba(31, 41, 55, 0.95); box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+          pointer-events: auto; overflow: hidden;
+        }
+        #activeCallModal.pip-mode h2, #activeCallModal.pip-mode #callDuration, 
+        #activeCallModal.pip-mode #audioOnlyIndicator { display: none !important; }
+        #activeCallModal.pip-mode #remoteVideo { border-radius: 12px 12px 0 0; }
+        #activeCallModal.pip-mode #localVideo { width: 50px; bottom: 5px; right: 5px; border-width: 1px; }
+        #activeCallModal.pip-mode #callControls { transform: scale(0.7); gap: 5px; margin-bottom: 5px; }
+        #activeCallModal.pip-mode #pipBtn { background: #10b981; }
+      </style>
     `;
     document.body.insertAdjacentHTML('beforeend', modalHTML);
     modal = document.getElementById('activeCallModal');
@@ -2991,16 +3074,13 @@ function closeChatHistory() {
 // Load and Display Chat History
 async function loadChatHistoryUI() {
   const historyList = document.getElementById('historyList');
+  if (!historyList) return;
   
-  if (!historyList) {
-    console.error('historyList element not found');
-    return;
-  }
-  
+  historyList.innerHTML = '<p style="color: #666; text-align: center;">Loading history...</p>';
   let history = [];
   
+  // 1. Load from Firebase if authenticated
   try {
-    // 1. Try Firebase if authenticated
     if (window.firebaseDB && window.firebaseAuth && window.firebaseAuth.currentUser) {
       const user = window.firebaseAuth.currentUser;
       const { collection, query, where, orderBy, limit, getDocs } = window.firestoreFunctions;
@@ -3009,10 +3089,14 @@ async function loadChatHistoryUI() {
       
       querySnapshot.forEach((doc) => {
         const data = doc.data();
+        let sessionData = {};
+        try { sessionData = JSON.parse(data.chatHistoryData); } catch(e){}
         history.push({
-          id: data.timestamp?.toMillis() || Date.now(),
+          id: doc.id,
           title: data.title,
-          timestamp: data.timestamp ? data.timestamp.toDate().toISOString() : new Date().toISOString()
+          timestamp: data.timestamp ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
+          isFirebase: true,
+          data: sessionData
         });
       });
     } else {
@@ -3170,6 +3254,88 @@ function toggleVideo() {
       btn.textContent = '📵';
       btn.style.background = '#dc2626';
     }
+  }
+}
+
+// ============================================
+// PIP / MINIMIZE MODE LOGIC
+// ============================================
+let isPipMode = false;
+function togglePIP() {
+  const modal = document.getElementById('activeCallModal');
+  const pipBtn = document.getElementById('pipBtn');
+  if (!modal) return;
+  
+  isPipMode = !isPipMode;
+  if (isPipMode) {
+    modal.classList.add('pip-mode');
+    pipBtn.textContent = '🗖 Expand';
+    makeDraggable(modal);
+  } else {
+    modal.classList.remove('pip-mode');
+    pipBtn.textContent = '🗕 Minimize';
+    // Reset position
+    modal.style.top = '';
+    modal.style.left = '';
+    modal.style.bottom = '20px';
+    modal.style.right = '20px';
+  }
+}
+
+function makeDraggable(elmnt) {
+  let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+  elmnt.onmousedown = dragMouseDown;
+  elmnt.ontouchstart = dragTouchStart;
+
+  function dragMouseDown(e) {
+    if(!isPipMode) return;
+    if(e.target.tagName === 'BUTTON') return; // Don't drag if clicking buttons
+    e = e || window.event;
+    e.preventDefault();
+    pos3 = e.clientX;
+    pos4 = e.clientY;
+    document.onmouseup = closeDragElement;
+    document.onmousemove = elementDrag;
+  }
+
+  function dragTouchStart(e) {
+    if(!isPipMode) return;
+    if(e.target.tagName === 'BUTTON') return;
+    pos3 = e.touches[0].clientX;
+    pos4 = e.touches[0].clientY;
+    document.ontouchend = closeDragElement;
+    document.ontouchmove = elementTouchDrag;
+  }
+
+  function elementDrag(e) {
+    e = e || window.event;
+    e.preventDefault();
+    pos1 = pos3 - e.clientX;
+    pos2 = pos4 - e.clientY;
+    pos3 = e.clientX;
+    pos4 = e.clientY;
+    elmnt.style.top = (elmnt.offsetTop - pos2) + "px";
+    elmnt.style.left = (elmnt.offsetLeft - pos1) + "px";
+    elmnt.style.bottom = 'auto';
+    elmnt.style.right = 'auto';
+  }
+
+  function elementTouchDrag(e) {
+    pos1 = pos3 - e.touches[0].clientX;
+    pos2 = pos4 - e.touches[0].clientY;
+    pos3 = e.touches[0].clientX;
+    pos4 = e.touches[0].clientY;
+    elmnt.style.top = (elmnt.offsetTop - pos2) + "px";
+    elmnt.style.left = (elmnt.offsetLeft - pos1) + "px";
+    elmnt.style.bottom = 'auto';
+    elmnt.style.right = 'auto';
+  }
+
+  function closeDragElement() {
+    document.onmouseup = null;
+    document.onmousemove = null;
+    document.ontouchend = null;
+    document.ontouchmove = null;
   }
 }
 
@@ -7095,64 +7261,97 @@ function showEmergencyModal(type, title, message) {
 }
 
 
-  // ========== CHAT HISTORY FEATURE ==========
-
-  let chatHistory = [];
+  // ========== CHAT HISTORY FEATURE (MODULAR & FUTURE-PROOF) ==========
+  window.currentSessionId = null;
 
   function loadChatHistory() {
-    const saved = localStorage.getItem('chatHistory');
-    if (saved) {
-      chatHistory = JSON.parse(saved);
+    // legacy compat
+  }
+  
+  function saveCurrentSession() {
+    if (!window.currentSessionId) return;
+    
+    const messages = [];
+    document.querySelectorAll('#chatBox > div').forEach(div => {
+      if (div.classList.contains('user-msg')) {
+        messages.push({ sender: 'user', text: div.textContent });
+      } else if (div.classList.contains('bot-msg')) {
+        messages.push({ sender: 'bot', text: div.textContent });
+      }
+    });
+    
+    if (messages.length === 0) return;
+    
+    const saved = localStorage.getItem('neurobuddy_sessions') || '{}';
+    const sessions = JSON.parse(saved);
+    
+    if (!sessions[window.currentSessionId]) {
+      sessions[window.currentSessionId] = {
+        id: window.currentSessionId,
+        title: messages[0].text.substring(0, 50) + '...',
+        timestamp: new Date().toISOString(),
+        messages: []
+      };
+    }
+    
+    sessions[window.currentSessionId].messages = messages;
+    localStorage.setItem('neurobuddy_sessions', JSON.stringify(sessions));
+    
+    // Sync to Firebase if authenticated
+    try {
+      if (window.firebaseDB && window.firebaseAuth && window.firebaseAuth.currentUser) {
+        const { doc, setDoc } = window.firestoreFunctions;
+        const user = window.firebaseAuth.currentUser;
+        setDoc(doc(window.firebaseDB, 'userChats', window.currentSessionId), {
+          userId: user.uid,
+          title: sessions[window.currentSessionId].title,
+          chatHistoryData: JSON.stringify(sessions[window.currentSessionId]),
+          timestamp: new Date().toISOString()
+        }, { merge: true });
+      }
+    } catch (e) {
+      console.error('Firebase sync failed', e);
     }
   }
 
-  function saveChatHistory() {
-    localStorage.setItem('chatHistory', JSON.stringify(chatHistory));
-  }
-
- async function addToHistory(firstQuestion) {
-  const greetingWords = ['hi', 'hello', 'hey', 'good morning', 'good evening', 'good afternoon'];
-  const isGreeting = greetingWords.some(word => firstQuestion.toLowerCase().includes(word));
-  
-  if (!firstQuestion || isGreeting) {
-    return;
+  // Hook into addToHistory for backwards compatibility when creating new sessions
+  async function addToHistory(firstQuestion) {
+    if (!window.currentSessionId) {
+      window.currentSessionId = 'session_' + Date.now();
+    }
+    // Saving is now handled automatically by observing or just calling saveCurrentSession
+    saveCurrentSession();
   }
   
-  const historyItem = {
-    id: Date.now(),
-    title: firstQuestion,
-    timestamp: new Date().toISOString(),
-    date: new Date()
+  // Call this after any message is added to chatBox
+  const originalAppend = chatWindow.appendChild.bind(chatWindow);
+  chatWindow.appendChild = function(node) {
+    const res = originalAppend(node);
+    if (!window.currentSessionId && node.classList.contains('user-msg')) {
+      window.currentSessionId = 'session_' + Date.now();
+    }
+    setTimeout(saveCurrentSession, 100);
+    return res;
   };
-  
-  chatHistory.unshift(historyItem);
-  
-  if (chatHistory.length > 20) {
-    chatHistory = chatHistory.slice(0, 20);
-  }
-  
-  saveChatHistory();
-  
-  // ✅ NEW: Sync to Firebase for cross-device access
-  try {
-    if (window.firebaseDB && window.firebaseAuth && window.firebaseAuth.currentUser) {
-      const { collection, addDoc, serverTimestamp } = window.firestoreFunctions;
-      const user = window.firebaseAuth.currentUser;
-      
-      await addDoc(collection(window.firebaseDB, 'userChats'), {
-        userId: user.uid,
-        title: firstQuestion,
-        chatHistoryData: JSON.stringify(chatHistory),
-        timestamp: serverTimestamp()
-      });
-      
-      console.log('✅ Chat history synced to Firebase globally');
-    }
-  } catch (error) {
-    console.error('❗ Failed to sync chat history:', error);
-    // Continue anyway - localStorage backup exists
-  }
-}
+
+  window.loadSession = function(sessionId) {
+    const saved = localStorage.getItem('neurobuddy_sessions') || '{}';
+    const sessions = JSON.parse(saved);
+    const session = sessions[sessionId];
+    if (!session) return;
+    
+    window.currentSessionId = sessionId;
+    chatWindow.innerHTML = ''; // Clear chat
+    
+    session.messages.forEach(msg => {
+      const div = document.createElement('div');
+      div.className = msg.sender === 'user' ? 'user-msg' : 'bot-msg';
+      div.textContent = msg.text;
+      chatWindow.appendChild(div);
+    });
+    
+    closeChatHistory();
+  };
 
 
 // ── keepPeerAlive: only adds a lightweight heartbeat check, no duplicate listeners ──
@@ -7609,6 +7808,9 @@ function handleFileUpload(event) {
         if (data.message === "unclear") {
           const lang = window.currentLang || 'en';
           messageText = TRANSLATIONS['unclear_symptoms'][lang] || TRANSLATIONS['unclear_symptoms']['en'];
+        } else if (data.message === "generic_unwell") {
+          const lang = window.currentLang || 'en';
+          messageText = TRANSLATIONS['generic_unwell'][lang] || TRANSLATIONS['generic_unwell']['en'];
         }
         errorMsg.textContent = messageText;
         chatWindow.appendChild(errorMsg);
@@ -10092,6 +10294,11 @@ const TRANSLATIONS = {
     en: 'I\'m having trouble understanding. Could you please rephrase your symptoms or provide more details?',
     as: 'মই বুজিবলৈ অসুবিধা পাইছো। অনুগ্ৰহ কৰি আপোনাৰ লক্ষণসমূহ পুনৰ কওক বা অধিক বিৱৰণ দিয়ক?',
     hi: 'मुझे समझने में परेशानी हो रही है। क्या आप कृपया अपने लक्षणों को फिर से बता सकते हैं या अधिक विवरण दे सकते हैं?'
+  },
+  generic_unwell: {
+    en: 'Where are you feeling unwell? Are you experiencing a headache, fever, or any other specific pain?',
+    as: 'আপুনি ক’ত অসুবিধা অনুভৱ কৰিছে? আপোনাৰ মূৰৰ বিষ, জ্বৰ নে আন কোনো নিৰ্দিষ্ট বিষ হৈছে নেকি?',
+    hi: 'आपको कहाँ तकलीफ हो रही है? क्या आपको सिर दर्द, बुखार, या कोई अन्य विशिष्ट दर्द हो रहा है?'
   },
   chat_greeting: {
     en: '👋 Hello dear! Type your health question below and I\'ll help you find answers.',
