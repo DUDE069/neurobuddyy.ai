@@ -1300,65 +1300,85 @@ body {
 @media (max-width: 768px) {
   .container {
     flex-direction: column;
-    height: auto;
-    min-height: calc(100vh - 60px);
+    height: 100vh;
+    overflow: hidden;
   }
-  .rightbar {
-    width: 100% !important;
-    border-left: none !important;
-    border-top: 3px solid #e5e7eb;
-    padding: 12px 14px !important;
-    max-height: 42vh;
-    overflow-y: auto;
-    order: 2;
-  }
-  .chat-section {
-    order: 1;
-    min-height: 55vh;
-    max-height: 58vh;
-  }
-  .chat-window { max-height: 38vh; }
-  .leftbar.open {
+  
+  /* Left sidebar behaves as an off-canvas drawer */
+  .leftbar {
     position: fixed !important;
     top: 0;
-    left: 0;
-    width: 78vw !important;
-    max-width: 300px !important;
+    left: -100%;
+    width: 80vw !important;
+    max-width: 320px !important;
     height: 100vh;
     z-index: 9000;
+    transition: left 0.3s ease;
     box-shadow: 4px 0 30px rgba(0,0,0,0.35);
-    overflow-y: auto;
     padding: 20px 15px !important;
-  }
-  #doctorListContainer.expanded {
-    max-height: 180px !important;
-    height: 180px !important;
-  }
-  .emergency {
-    padding: 16px !important;
-    font-size: 1.1rem !important;
-  }
-  .modal-content {
-    width: 96% !important;
-    max-height: 95vh;
     overflow-y: auto;
-    margin: 10px;
   }
+  .leftbar.open {
+    left: 0;
+  }
+
+  /* Right sidebar completely hidden on mobile (features moved to leftbar) */
+  .rightbar {
+    display: none !important;
+  }
+
+  /* Chat section takes up full remaining height */
+  .chat-section {
+    order: 1;
+    height: calc(100vh - 60px);
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .chat-window {
+    flex-grow: 1;
+    max-height: none !important;
+    overflow-y: auto;
+  }
+
+  /* Modal standardization */
+  .modal-content {
+    width: 95% !important;
+    max-height: 90vh !important;
+    overflow-y: auto;
+    margin: 5% auto !important;
+  }
+  
+  /* Fixed close buttons on all modals */
+  .modal-close, .close-modal-btn {
+    position: sticky !important;
+    top: 10px;
+    right: 10px;
+    float: right;
+    z-index: 9999;
+    background: white;
+    border-radius: 50%;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+  }
+
   #activeCallModal .modal-content {
     max-width: 100% !important;
+    max-height: 100vh !important;
+    height: 100vh !important;
     margin: 0 !important;
     border-radius: 0 !important;
   }
-  #remoteVideo { max-height: 38vh !important; width: 100% !important; }
+  #remoteVideo { max-height: 40vh !important; width: 100% !important; }
   #localVideo {
-    width: 90px !important;
-    height: 72px !important;
+    width: 100px !important;
+    height: 80px !important;
     top: 10px !important;
     right: 10px !important;
   }
   .search-bar { flex-wrap: wrap; padding: 8px; }
   .search-bar input { flex: 1 1 100%; margin-bottom: 6px; }
   #langSelect { font-size: 0.75rem; padding: 4px 7px; right: 10px; }
+  
   #galleryPanel.open {
     position: fixed !important;
     top: 0; left: 0;
@@ -2304,7 +2324,7 @@ async function _syncPeerIdToFirebase(newPeerId) {
         patientPeerId: newPeerId,
         peerIdUpdatedAt: new Date().toISOString()
       });
-      console.log('[PeerJS] ✅ patientPeerId synced to Firebase:', newPeerId, '→ request', requestId);
+      console.log('[PeerJS] ✅ patientPeerId synced to Firebase: [REDACTED] → request [REDACTED]');
     } catch(e) {
       console.warn('[PeerJS] ⚠️ Failed to sync patient peer ID:', e);
     }
@@ -2319,7 +2339,7 @@ async function _syncPeerIdToFirebase(newPeerId) {
         peerId: newPeerId,
         peerIdUpdatedAt: new Date().toISOString()
       });
-      console.log('[PeerJS] ✅ doctor peerId synced to Firebase:', newPeerId, '→ doctor', doctorId);
+      console.log('[PeerJS] ✅ doctor peerId synced to Firebase: [REDACTED] → doctor [REDACTED]');
     } catch(e) {
       console.warn('[PeerJS] ⚠️ Failed to sync doctor peer ID:', e);
     }
@@ -2369,7 +2389,7 @@ async function startVideoCall() {
   }
 
   const patientName = window.activePatient.patientName || 'Patient';
-  console.log('[Call] Target patient:', patientName, '| requestId:', window.activePatient.id);
+  console.log('[Call] Target patient: [REDACTED] | requestId: [REDACTED]');
 
   if (!confirm(`📹 Start video call with ${patientName}?`)) {
     console.log('[Call] Cancelled by user.');
@@ -2394,8 +2414,8 @@ async function startVideoCall() {
     // ── Step 2: Fetch patient's peer ID from Firebase ──
     console.log('[Call] Step 2: Fetching patient data from Firebase... requestId:', window.activePatient.id);
     const patientData = await getPatientFromRequest(window.activePatient.id);
-    console.log('[Call] Patient data from Firebase:', patientData);
-    console.log('[Call] Patient peer ID:', patientData?.patientPeerId);
+    console.log('[Call] Patient data from Firebase: [REDACTED]');
+    console.log('[Call] Patient peer ID: [REDACTED]');
 
     if (!patientData) {
       console.error('[Call] ❌ patientData is null — document may not exist in Firebase');
@@ -2411,7 +2431,7 @@ async function startVideoCall() {
     }
 
     // ── Step 3: Verify patient is reachable ──
-    console.log('[Call] Step 3: Checking if patient peer is reachable:', patientData.patientPeerId);
+    console.log('[Call] Step 3: Checking if patient peer is reachable');
     const isOnline = await checkPeerConnection(patientData.patientPeerId);
     console.log('[Call] Patient reachable:', isOnline);
 
@@ -2428,7 +2448,7 @@ async function startVideoCall() {
     console.log('[Call] ✅ Local media stream acquired:', localStream);
 
     // ── Step 5: Dial the patient ──
-    console.log('[Call] Step 5: Calling peer:', patientData.patientPeerId);
+    console.log('[Call] Step 5: Calling peer: [REDACTED]');
     currentCall = peer.call(patientData.patientPeerId, localStream, {
       metadata: { callType: 'video', callerRole: 'doctor', callerName: localStorage.getItem('doctorName') || 'Doctor' }
     });
@@ -2497,7 +2517,7 @@ async function startVoiceCall() {
   }
 
   const patientName = window.activePatient.patientName || 'Patient';
-  console.log('[Call] Target patient:', patientName, '| requestId:', window.activePatient.id);
+  console.log('[Call] Target patient: [REDACTED] | requestId: [REDACTED]');
 
   if (!confirm(`📞 Start voice call with ${patientName}?`)) {
     console.log('[Call] Cancelled by user.');
@@ -2522,8 +2542,8 @@ async function startVoiceCall() {
     // ── Step 2: Fetch patient's peer ID ──
     console.log('[Call] Step 2: Fetching patient data from Firebase... requestId:', window.activePatient.id);
     const patientData = await getPatientFromRequest(window.activePatient.id);
-    console.log('[Call] Patient data:', patientData);
-    console.log('[Call] Patient peer ID:', patientData?.patientPeerId);
+    console.log('[Call] Patient data: [REDACTED]');
+    console.log('[Call] Patient peer ID: [REDACTED]');
 
     if (!patientData) {
       console.error('[Call] ❌ Patient request document not found.');
@@ -2544,7 +2564,7 @@ async function startVoiceCall() {
     console.log('[Call] ✅ Local audio stream acquired:', localStream);
 
     // ── Step 4: Dial the patient ──
-    console.log('[Call] Step 4: Calling peer:', patientData.patientPeerId);
+    console.log('[Call] Step 4: Calling peer: [REDACTED]');
     currentCall = peer.call(patientData.patientPeerId, localStream, {
       metadata: { callType: 'voice', callerRole: 'doctor', callerName: localStorage.getItem('doctorName') || 'Doctor' }
     });
@@ -2651,7 +2671,7 @@ function listenForCallInvitations() {
 
 // Show incoming call notification
 function showIncomingCallNotification(invitation) {
-  console.log('📞 Incoming call from:', invitation.callerName);
+  console.log('📞 Incoming call from: [REDACTED]');
   
   // Store invitation data
   window.currentCallInvitation = invitation;
@@ -3108,6 +3128,26 @@ async function loadChatHistoryUI() {
     }
     
     if (history.length === 0) {
+      // 2. Fallback to localStorage if Firebase is empty or skipped
+      const saved = localStorage.getItem('chatHistory') || localStorage.getItem('neurobuddy_sessions');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          history = parsed;
+        } else {
+          // Object format (neurobuddy_sessions)
+          history = Object.values(parsed).map(s => ({
+            id: s.id || Math.random().toString(),
+            title: s.title || 'Chat',
+            timestamp: s.timestamp || new Date().toISOString(),
+            isFirebase: false,
+            data: s
+          }));
+        }
+      }
+    }
+    
+    if (history.length === 0) {
       historyList.innerHTML = '<div class="no-history">No chat history yet</div>';
       return;
     }
@@ -3117,11 +3157,11 @@ async function loadChatHistoryUI() {
     history.forEach(item => {
       const date = new Date(item.timestamp);
       const timeAgo = getTimeAgo(date);
-      const safeTitle = item.title.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      const safeTitle = item.title ? item.title.replace(/'/g, "\\'").replace(/"/g, '&quot;') : 'Chat';
       
       html += `
         <div class="history-item" onclick="loadHistoryItem('${safeTitle}')">
-          <div class="history-title">${item.title}</div>
+          <div class="history-title">${item.title || 'Chat'}</div>
           <div class="history-time">${timeAgo}</div>
         </div>
       `;
@@ -3130,7 +3170,44 @@ async function loadChatHistoryUI() {
     historyList.innerHTML = html;
   } catch (error) {
     console.error('Error loading chat history:', error);
-    historyList.innerHTML = '<div class="no-history">Error loading history</div>';
+    // Fallback to localStorage if Firebase failed (e.g. permission error)
+    try {
+      const saved = localStorage.getItem('chatHistory') || localStorage.getItem('neurobuddy_sessions');
+      if (saved) {
+        let history = [];
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          history = parsed;
+        } else {
+          history = Object.values(parsed).map(s => ({
+            id: s.id || Math.random().toString(),
+            title: s.title || 'Chat',
+            timestamp: s.timestamp || new Date().toISOString(),
+            isFirebase: false,
+            data: s
+          }));
+        }
+        if (history.length > 0) {
+          let html = '';
+          history.forEach(item => {
+            const date = new Date(item.timestamp);
+            const timeAgo = getTimeAgo(date);
+            const safeTitle = item.title ? item.title.replace(/'/g, "\\'").replace(/"/g, '&quot;') : 'Chat';
+            html += `
+              <div class="history-item" onclick="loadHistoryItem('${safeTitle}')">
+                <div class="history-title">${item.title || 'Chat'}</div>
+                <div class="history-time">${timeAgo}</div>
+              </div>
+            `;
+          });
+          historyList.innerHTML = html;
+          return;
+        }
+      }
+    } catch (e) {
+      console.error('Error in localStorage fallback:', e);
+    }
+    historyList.innerHTML = '<div class="no-history">Error loading history (Check Firebase rules)</div>';
   }
 }
 
@@ -5964,27 +6041,27 @@ async function requestResetCode() {
   
   <!-- TOP ITEMS -->
   <li class="has-submenu">
-    <button id="historyBtn" class="history-main-btn" onclick="toggleMobileAccordion('historySubmenu')">🕒 History ▾</button>
+    <button id="historyBtn" class="history-main-btn" onclick="toggleMobileAccordion('historySubmenu')" data-i18n="menu_history">🕒 History ▾</button>
     <div id="historySubmenu" class="submenu">
-      <button id="chatHistoryBtn">💬 Chat History</button>
-      <button id="patientHistoryBtn">👥 Patient History</button>
-      <button id="neuroHistoryBtn">🧠 NeuroScore History</button>
+      <button id="chatHistoryBtn" data-i18n="menu_chat_history">💬 Chat History</button>
+      <button id="patientHistoryBtn" data-i18n="menu_patient_history">👥 Patient History</button>
+      <button id="neuroHistoryBtn" data-i18n="menu_neuro_history">🧠 NeuroScore History</button>
     </div>
   </li>
-  <li onclick="toggleGalleryMobileSafe()">🖼️ Symptoms Gallery</li>
-  <li onclick="openNeuroScore()">🧠 NeuroScore Assessment</li>
+  <li onclick="toggleGalleryMobileSafe()" data-i18n="menu_symptoms">🖼️ Symptoms Gallery</li>
+  <li onclick="openNeuroScore()" data-i18n="menu_neuroscore">🧠 NeuroScore Assessment</li>
 
   <!-- MOBILE ONLY ITEMS (Hidden on desktop via CSS) -->
-  <li class="mobile-only-btn" onclick="showEmergencyConfirmation()" style="color: #ef4444; font-weight: bold;">🚨 Emergency SOS</li>
-  <li class="mobile-only-btn" onclick="toggleDoctorModalMobileSafe()">👤 Connect Doctor</li>
-  <li class="mobile-only-btn" onclick="toggleHospitalModalMobileSafe()">🏥 Hospital Locator</li>
+  <li class="mobile-only-btn" onclick="showEmergencyConfirmation()" style="color: #ef4444; font-weight: bold;" data-i18n="menu_emergency">🚨 Emergency SOS</li>
+  <li class="mobile-only-btn" onclick="toggleDoctorModalMobileSafe()" data-i18n="menu_connect_doctor">👤 Connect Doctor</li>
+  <li class="mobile-only-btn" onclick="toggleHospitalModalMobileSafe()" data-i18n="menu_hospital_locator">🏥 Hospital Locator</li>
 
   
   <!-- SPACER (This pushes everything below it to the bottom) -->
   <div style="flex-grow: 1;"></div>
   
   <!-- SETTINGS GROUP (Now at the bottom!) -->
-  <li onclick="toggleSettingsMenu()" style="background: #eef2ff; font-weight: bold; margin-top: auto;">
+  <li onclick="toggleSettingsMenu()" style="background: #eef2ff; font-weight: bold; margin-top: auto;" data-i18n="menu_settings">
     ⚙️ Settings ▼
   </li>
   
@@ -5992,22 +6069,22 @@ async function requestResetCode() {
   <div id="settingsSubMenu" style="display: none; padding-left: 10px; padding-bottom: 20px;">
     
     <!-- 1. ABOUT -->
-    <li onclick="showAboutModal()" style="font-size: 0.9rem;">ℹ️ About</li>
+    <li onclick="showAboutModal()" style="font-size: 0.9rem;" data-i18n="menu_about">ℹ️ About</li>
     
     <!-- 2. MY PROFILE -->
-    <li id="myProfileBtn" onclick="openUserProfile()" style="display: none; font-size: 0.9rem; color: #2563eb; font-weight: bold;">
+    <li id="myProfileBtn" onclick="openUserProfile()" style="display: none; font-size: 0.9rem; color: #2563eb; font-weight: bold;" data-i18n="menu_profile">
       👤 My Profile
     </li>
     
     <!-- 3. LOGIN / LOGOUT -->
-    <li id="authBtn" onclick="handleAuthClick()" style="font-size: 0.9rem;">
+    <li id="authBtn" onclick="handleAuthClick()" style="font-size: 0.9rem;" data-i18n="menu_login">
       🔐 Login
     </li>
 
     <!-- 4. INSTALL APP (Mobile only — hidden on desktop via JS) -->
     <li id="installAppBtn"
         onclick="triggerPWAInstall()"
-        style="display: none; font-size: 0.9rem; color: #059669; font-weight: bold; border-top: 1px solid #e5e7eb; margin-top: 6px; padding-top: 10px;">
+        style="display: none; font-size: 0.9rem; color: #059669; font-weight: bold; border-top: 1px solid #e5e7eb; margin-top: 6px; padding-top: 10px;" data-i18n="menu_install">
       📲 Install App
     </li>
     
@@ -6019,7 +6096,7 @@ async function requestResetCode() {
    <!-- CHAT HISTORY PANEL -->
 <aside id="chatHistoryPanel">
   <div class="history-header">
-    📜 Chat History
+    <span data-i18n="panel_chat_history">📜 Chat History</span>
     <button onclick="closeChatHistory()" style="float: right; background: none; border: none; color: #2563eb; font-size: 1.5rem; cursor: pointer; padding: 0; margin-left: 10px;">✖️</button>
   </div>
   <div id="historyList"></div>
@@ -6136,14 +6213,14 @@ async function requestResetCode() {
 
       
       <button class="connect-doctor" onclick="togglePatientList()" id="connectDoctorBtn" style="position: relative;">
-  <span id="patientBtnText">👤 Patient List</span>
+  <span id="patientBtnText" data-i18n="menu_patient_list">👤 Patient List</span>
   <span id="patientCountBadge" class="patient-count-badge" style="display: none;">0</span>
 </button>
 
       
       <div id="doctorListContainer">
         <div id="doctorList">
-          <p class="loading-doctors">Loading doctors...</p>
+          <p class="loading-doctors" data-i18n="loading_doctors">Loading doctors...</p>
         </div>
       </div>
 
@@ -7324,15 +7401,18 @@ function showEmergencyModal(type, title, message) {
   }
   
   // Call this after any message is added to chatBox
-  const originalAppend = chatWindow.appendChild.bind(chatWindow);
-  chatWindow.appendChild = function(node) {
-    const res = originalAppend(node);
-    if (!window.currentSessionId && node.classList.contains('user-msg')) {
-      window.currentSessionId = 'session_' + Date.now();
-    }
-    setTimeout(saveCurrentSession, 100);
-    return res;
-  };
+  const _chatWindowEl = document.getElementById('chatWindow');
+  if (_chatWindowEl) {
+    const originalAppend = _chatWindowEl.appendChild.bind(_chatWindowEl);
+    _chatWindowEl.appendChild = function(node) {
+      const res = originalAppend(node);
+      if (!window.currentSessionId && node.classList.contains('user-msg')) {
+        window.currentSessionId = 'session_' + Date.now();
+      }
+      setTimeout(saveCurrentSession, 100);
+      return res;
+    };
+  }
 
   window.loadSession = function(sessionId) {
     const saved = localStorage.getItem('neurobuddy_sessions') || '{}';
@@ -7628,7 +7708,9 @@ async function resetPassword(email, resetCode, newPassword) {
       
       suggestionsBox.classList.add('active');
     } else {
-      suggestionsList.innerHTML = '<div class="no-suggestions">No matching questions found.</div>';
+      const lang = window.currentLang || 'en';
+      const noFoundMsg = TRANSLATIONS['no_matching_questions'] ? (TRANSLATIONS['no_matching_questions'][lang] || TRANSLATIONS['no_matching_questions']['en']) : 'No matching questions found.';
+      suggestionsList.innerHTML = `<div class="no-suggestions">${noFoundMsg}</div>`;
       suggestionsBox.classList.add('active');
     }
   }
@@ -7825,7 +7907,9 @@ function handleFileUpload(event) {
            suggestionBox.style.backgroundColor = "#fff5f5";
            
            const suggestionText = document.createElement("p");
-           suggestionText.textContent = "Did you mean:";
+           const lang = window.currentLang || 'en';
+           const didYouMeanMsg = TRANSLATIONS['did_you_mean'] ? (TRANSLATIONS['did_you_mean'][lang] || TRANSLATIONS['did_you_mean']['en']) : 'Did you mean:';
+           suggestionText.textContent = didYouMeanMsg;
            suggestionText.style.margin = "0 0 10px 0";
            suggestionText.style.fontWeight = "bold";
            suggestionText.style.color = "#d32f2f";
@@ -10330,6 +10414,106 @@ const TRANSLATIONS = {
     en: '💾 Save Location',
     as: '💾 স্থান সংৰক্ষণ কৰক',
     hi: '💾 स्थान सहेजें'
+  },
+  menu_history: {
+    en: '🕒 History ▾',
+    as: '🕒 ইতিহাস ▾',
+    hi: '🕒 इतिहास ▾'
+  },
+  menu_chat_history: {
+    en: '💬 Chat History',
+    as: '💬 চেট ইতিহাস',
+    hi: '💬 चैट इतिहास'
+  },
+  menu_patient_history: {
+    en: '👥 Patient History',
+    as: '👥 ৰোগীৰ ইতিহাস',
+    hi: '👥 मरीज का इतिहास'
+  },
+  menu_neuro_history: {
+    en: '🧠 NeuroScore History',
+    as: '🧠 নিউৰোস্কোৰ ইতিহাস',
+    hi: '🧠 न्यूरोस्कोर इतिहास'
+  },
+  menu_symptoms: {
+    en: '🖼️ Symptoms Gallery',
+    as: '🖼️ লক্ষণসমূহৰ গেলেৰী',
+    hi: '🖼️ लक्षणों की गैलरी'
+  },
+  menu_neuroscore: {
+    en: '🧠 NeuroScore Assessment',
+    as: '🧠 নিউৰোস্কোৰ মূল্যায়ন',
+    hi: '🧠 न्यूरोस्कोर मूल्यांकन'
+  },
+  menu_emergency: {
+    en: '🚨 Emergency SOS',
+    as: '🚨 জৰুৰীকালীন SOS',
+    hi: '🚨 आपातकालीन SOS'
+  },
+  menu_connect_doctor: {
+    en: '👤 Connect Doctor',
+    as: '👤 চিকিৎসকৰ সৈতে সংযোগ কৰক',
+    hi: '👤 डॉक्टर से जुड़ें'
+  },
+  menu_hospital_locator: {
+    en: '🏥 Hospital Locator',
+    as: '🏥 চিকিৎসালয় সন্ধান কৰক',
+    hi: '🏥 अस्पताल लोकेटर'
+  },
+  menu_settings: {
+    en: '⚙️ Settings ▼',
+    as: '⚙️ ছেটিংছ ▼',
+    hi: '⚙️ सेटिंग्स ▼'
+  },
+  menu_about: {
+    en: 'ℹ️ About',
+    as: 'ℹ️ আমাৰ বিষয়ে',
+    hi: 'ℹ️ हमारे बारे में'
+  },
+  menu_profile: {
+    en: '👤 My Profile',
+    as: '👤 মোৰ প্ৰফাইল',
+    hi: '👤 मेरी प्रोफ़ाइल'
+  },
+  menu_login: {
+    en: '🔐 Login',
+    as: '🔐 লগইন',
+    hi: '🔐 लॉगिन'
+  },
+  menu_install: {
+    en: '📲 Install App',
+    as: '📲 এপ ইনষ্টল কৰক',
+    hi: '📲 ऐप इंस्टॉल करें'
+  },
+  panel_chat_history: {
+    en: '📜 Chat History',
+    as: '📜 চেট ইতিহাস',
+    hi: '📜 चैट इतिहास'
+  },
+  menu_patient_list: {
+    en: '👤 Patient List',
+    as: '👤 ৰোগীৰ তালিকা',
+    hi: '👤 मरीज की सूची'
+  },
+  loading_doctors: {
+    en: 'Loading doctors...',
+    as: 'চিকিৎসকসকলক ল’ড কৰা হৈছে...',
+    hi: 'डॉक्टरों को लोड किया जा रहा है...'
+  },
+  connection_error: {
+    en: 'Connection error...',
+    as: 'সংযোগ ত্ৰুটি...',
+    hi: 'कनेक्शन त्रुटि...'
+  },
+  no_matching_questions: {
+    en: 'No matching questions found.',
+    as: 'কোনো মিল থকা প্ৰশ্ন পোৱা নগ’ল।',
+    hi: 'कोई मेल खाने वाला प्रश्न नहीं मिला।'
+  },
+  did_you_mean: {
+    en: 'Did you mean:',
+    as: 'আপুনি বুজাব বিচাৰিছে নেকি:',
+    hi: 'क्या आपका मतलब था:'
   }
 };
 
@@ -11877,6 +12061,29 @@ window.convertToConsultationMode = function(doctorName) {
     });
   }, 500);
 };
+</script>
+
+<!-- Add mobile layout diagnostic logging -->
+<script>
+(function() {
+  let isMobileLayout = window.innerWidth <= 768;
+  
+  function checkLayout() {
+    const currentlyMobile = window.innerWidth <= 768;
+    if (currentlyMobile !== isMobileLayout) {
+      isMobileLayout = currentlyMobile;
+      if (isMobileLayout) {
+        console.log("📱 [Layout] Switched to MOBILE view (<= 768px). Sidebar hidden, layout condensed.");
+      } else {
+        console.log("💻 [Layout] Switched to DESKTOP view (> 768px). Standard layout active.");
+      }
+    }
+  }
+  
+  window.addEventListener('resize', checkLayout);
+  // Initial check
+  checkLayout();
+})();
 </script>
 
 </body>
