@@ -4,6 +4,8 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 import json
 import random
+import re
+import logging
 from datetime import datetime
 import smtplib
 from email.mime.text import MIMEText
@@ -36,10 +38,132 @@ limiter = Limiter(
 # ========================================
 # EMAIL & SMS CONFIGURATION — FROM .ENV
 # ========================================
-GMAIL_SENDER      = os.getenv("GMAIL_SENDER", "")
+GMAIL_SENDER       = os.getenv("GMAIL_SENDER", "")
 GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD", "")
-FAST2SMS_API_KEY  = os.getenv("FAST2SMS_API_KEY", "YOUR_API_KEY_HERE")
-ENABLE_SMS        = os.getenv("ENABLE_SMS", "False").lower() == "true"
+FAST2SMS_API_KEY   = os.getenv("FAST2SMS_API_KEY", "YOUR_API_KEY_HERE")
+ENABLE_SMS         = os.getenv("ENABLE_SMS", "False").lower() == "true"
+
+# ========================================
+# INFERMEDICA API — TRIAGE INTEGRATION
+# Get free keys at: https://developer.infermedica.com/
+# ========================================
+INFERMEDICA_APP_ID  = os.getenv("INFERMEDICA_APP_ID", "")
+INFERMEDICA_APP_KEY = os.getenv("INFERMEDICA_APP_KEY", "")
+INFERMEDICA_BASE    = "https://api.infermedica.com/v3"
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("neurobuddyy.triage")
+
+
+# ========================================
+# KEYWORD-SEVERITY FALLBACK TABLE
+# Pure Python — zero extra dependencies.
+# Used when Infermedica is unreachable / rate-limited.
+# ========================================
+_TRIAGE_FALLBACK = [
+    # (level, advice, frozenset-of-keywords)
+    (
+        "EMERGENCY",
+        "Call emergency services (112 / 108) immediately. Do NOT drive yourself. "
+        "Keep the patient still, monitor breathing, and stay on the line with dispatch.",
+        frozenset([
+            "chest pain", "heart attack", "stroke", "unconscious", "unresponsive",
+            "not breathing", "stopped breathing", "seizure", "convulsion",
+            "severe bleeding", "heavy bleeding", "coughing blood", "vomiting blood",
+            "severe headache", "worst headache", "sudden vision loss", "can't see",
+            "can't speak", "slurred speech", "face drooping", "arm weakness",
+            "anaphylaxis", "allergic reaction", "throat swelling", "can't breathe",
+            "difficulty breathing", "shortness of breath", "blue lips", "suicide",
+            "overdose", "poisoning", "drug overdose", "high fever", "104", "105",
+            "meningitis", "sepsis", "diabetic coma", "low sugar", "hypoglycemia",
+            "severe abdominal pain", "appendicitis", "electric shock", "burn",
+            "fracture", "broken bone", "severe injury", "head injury", "trauma",
+            "loss of consciousness", "passed out", "fainted", "drowning",
+        ])
+    ),
+    (
+        "CONSULTATION",
+        "Schedule an appointment with your doctor within 24-48 hours. "
+        "Monitor your symptoms and seek emergency care if they worsen significantly.",
+        frozenset([
+            "fever", "high temperature", "persistent cough", "cough",
+            "sore throat", "ear pain", "earache", "pink eye", "eye infection",
+            "skin rash", "rash", "diarrhea", "vomiting", "nausea",
+            "urinary tract", "uti", "painful urination", "burning urination",
+            "back pain", "joint pain", "muscle pain", "swelling", "inflammation",
+            "headache", "migraine", "dizziness", "vertigo", "fatigue",
+            "weakness", "numbness", "tingling", "confusion", "anxiety",
+            "depression", "mood", "sleep problem", "insomnia", "blood pressure",
+            "hypertension", "blood sugar", "diabetes", "cholesterol",
+            "infection", "inflammation", "abdominal pain", "stomach pain",
+            "constipation", "bloating", "acid reflux", "heartburn", "indigestion",
+            "thyroid", "weight loss", "weight gain", "hair loss",
+        ])
+    ),
+    (
+        "SELF_CARE",
+        "Rest, stay hydrated, and monitor your symptoms. "
+        "Use over-the-counter remedies if appropriate. "
+        "If symptoms persist for more than 48 hours or worsen, consult a doctor.",
+        frozenset([
+            "mild cold", "runny nose", "sneezing", "mild headache", "stuffy nose",
+            "minor cut", "scrape", "bruise", "muscle soreness", "minor sprain",
+            "mild stomach upset", "mild nausea", "mild fever", "low fever",
+            "dry skin", "chapped lips", "sunburn", "mild allergy", "hay fever",
+            "stress", "tired", "sleepy", "minor sore throat", "minor cough",
+            "hiccups", "mild bloating", "gas", "minor toothache",
+        ])
+    ),
+]
+
+
+def _keyword_triage(text: str) -> dict:
+    """
+    Fast keyword-based triage fallback.
+    Scans the text against _TRIAGE_FALLBACK in priority order
+    (EMERGENCY checked first) and returns the first match.
+    Returns a structured dict identical to the Infermedica path.
+    """
+    text_lower = text.lower()
+    # Extract words for rough symptom list
+    words = re.findall(r'[a-zA-Z]+', text_lower)
+    detected: list[str] = []
+
+    for level, advice, keywords in _TRIAGE_FALLBACK:
+        for kw in keywords:
+            if kw in text_lower:
+                detected.append(kw.title())
+                # First matching EMERGENCY keyword wins immediately
+                if level == "EMERGENCY":
+                    return {
+                        "triage_level": level,
+                        "label": "Critical / Emergency",
+                        "advice": advice,
+                        "symptoms_detected": list(set(detected)),
+                        "source": "keyword_fallback"
+                    }
+
+    # Score each level
+    best_level, best_advice, best_score = "SELF_CARE", _TRIAGE_FALLBACK[2][1], 0
+    for level, advice, keywords in _TRIAGE_FALLBACK:
+        score = sum(1 for kw in keywords if kw in text_lower)
+        if score > best_score:
+            best_score = score
+            best_level = level
+            best_advice = advice
+
+    label_map = {
+        "EMERGENCY": "Critical / Emergency",
+        "CONSULTATION": "Consult a Doctor",
+        "SELF_CARE": "Minor / Self-Care",
+    }
+    return {
+        "triage_level": best_level,
+        "label": label_map[best_level],
+        "advice": best_advice,
+        "symptoms_detected": list(set(detected)) or ["(no specific symptom matched)"],
+        "source": "keyword_fallback"
+    }
 
 
 # ========================================
@@ -690,8 +814,172 @@ def health_check():
         'rate_limiting': 'Active (5/min on /api/emergency-alert)',
         'fuzzy_search': 'Active (Levenshtein threshold=2)',
         'email_configured': bool(GMAIL_SENDER and GMAIL_APP_PASSWORD),
-        'sms_enabled': ENABLE_SMS
+        'sms_enabled': ENABLE_SMS,
+        'triage_system': 'Active',
+        'infermedica_configured': bool(INFERMEDICA_APP_ID and INFERMEDICA_APP_KEY),
+        'triage_fallback': 'Keyword-Severity (built-in, always available)'
     })
+
+
+# ========================================
+# TRIAGE ROUTE — POST /api/triage
+# ========================================
+@app.route('/api/triage', methods=['POST'])
+@limiter.limit("30 per minute")
+def triage():
+    """
+    Analyses free-text user input and returns a triage classification.
+
+    Request JSON:
+        { "text": "I have chest pain and shortness of breath" }
+
+    Response JSON (success):
+        {
+            "ok": true,
+            "triage_level":      "EMERGENCY" | "CONSULTATION" | "SELF_CARE",
+            "label":             "Critical / Emergency" | "Consult a Doctor" | "Minor / Self-Care",
+            "advice":            "<actionable string>",
+            "symptoms_detected": ["Chest Pain", ...],
+            "source":            "infermedica" | "keyword_fallback"
+        }
+    """
+    data = request.get_json(silent=True) or {}
+    text = (data.get("text") or "").strip()
+
+    if not text:
+        return jsonify({"ok": False, "error": "'text' field is required"}), 400
+
+    logger.info("[Triage] Input: %s", text[:120])
+
+    # ── PATH A: Infermedica API ──────────────────────────────────────────────
+    if INFERMEDICA_APP_ID and INFERMEDICA_APP_KEY:
+        headers = {
+            "App-Id":       INFERMEDICA_APP_ID,
+            "App-Key":      INFERMEDICA_APP_KEY,
+            "Content-Type": "application/json"
+        }
+        try:
+            # Step 1 — /parse: extract symptoms from free text
+            parse_payload = {
+                "text":     text,
+                "context":  [],
+                "include_tokens": True
+            }
+            logger.info("[Triage] Calling Infermedica /parse...")
+            parse_resp = requests.post(
+                f"{INFERMEDICA_BASE}/parse",
+                json=parse_payload,
+                headers=headers,
+                timeout=6
+            )
+            parse_resp.raise_for_status()
+            parse_data = parse_resp.json()
+            logger.info("[Triage] /parse response: %s", parse_data)
+
+            mentions = parse_data.get("mentions", [])
+            symptoms_detected = [
+                m.get("name", m.get("id", "")).title()
+                for m in mentions
+                if m.get("type") == "symptom"
+            ]
+
+            # Step 2 — /triage: classify severity
+            # Build evidence list from parsed mentions
+            evidence = [
+                {
+                    "id":     m["id"],
+                    "choice_id": "present" if m.get("choice_id") != "absent" else "absent"
+                }
+                for m in mentions
+                if "id" in m
+            ]
+
+            if not evidence:
+                logger.warning("[Triage] No symptoms extracted by Infermedica; falling back.")
+                raise ValueError("No evidence extracted")
+
+            triage_payload = {
+                "sex":      data.get("sex", "male"),
+                "age":      {"value": int(data.get("age", 30))},
+                "evidence": evidence
+            }
+            logger.info("[Triage] Calling Infermedica /triage...")
+            triage_resp = requests.post(
+                f"{INFERMEDICA_BASE}/triage",
+                json=triage_payload,
+                headers=headers,
+                timeout=6
+            )
+            triage_resp.raise_for_status()
+            triage_data = triage_resp.json()
+            logger.info("[Triage] /triage response: %s", triage_data)
+
+            # Map Infermedica triage_level to our standard levels
+            level_raw = triage_data.get("triage_level", "self_care").upper()
+            level_map = {
+                "EMERGENCY_AMBULANCE": "EMERGENCY",
+                "EMERGENCY":           "EMERGENCY",
+                "CONSULTATION_24":     "CONSULTATION",
+                "CONSULTATION":        "CONSULTATION",
+                "SELF_CARE":           "SELF_CARE",
+            }
+            label_map = {
+                "EMERGENCY":    "Critical / Emergency",
+                "CONSULTATION": "Consult a Doctor",
+                "SELF_CARE":    "Minor / Self-Care",
+            }
+            advice_map = {
+                "EMERGENCY":    (
+                    "Call emergency services (112 / 108) immediately. "
+                    "Do NOT drive yourself. Monitor breathing and stay calm."
+                ),
+                "CONSULTATION": (
+                    "Schedule a doctor's appointment within 24-48 hours. "
+                    "Monitor symptoms and go to A&E if they worsen suddenly."
+                ),
+                "SELF_CARE":    (
+                    "Rest, stay hydrated, and use OTC remedies where appropriate. "
+                    "If symptoms persist beyond 48 hours, consult a doctor."
+                ),
+            }
+
+            level     = level_map.get(level_raw, "CONSULTATION")
+            label     = label_map[level]
+            advice    = triage_data.get("serious") or advice_map[level]
+            if isinstance(advice, list):          # some responses return a list
+                advice = advice[0] if advice else advice_map[level]
+
+            return jsonify({
+                "ok":                True,
+                "triage_level":      level,
+                "label":             label,
+                "advice":            advice_map[level],  # always use our plain-English string
+                "symptoms_detected": symptoms_detected or ["(see extracted mentions)"],
+                "raw_infermedica":   {
+                    "triage_level": triage_data.get("triage_level"),
+                    "serious":      triage_data.get("serious"),
+                    "teleconsultation_applicable": triage_data.get("teleconsultation_applicable")
+                },
+                "source": "infermedica"
+            })
+
+        except requests.exceptions.Timeout:
+            logger.warning("[Triage] Infermedica timed out — using keyword fallback.")
+        except requests.exceptions.HTTPError as e:
+            status = e.response.status_code if e.response else 0
+            logger.warning("[Triage] Infermedica HTTP %s — using keyword fallback.", status)
+        except ValueError as e:
+            logger.warning("[Triage] Infermedica parse issue (%s) — using keyword fallback.", e)
+        except Exception as e:
+            logger.error("[Triage] Unexpected Infermedica error: %s", e, exc_info=True)
+
+    else:
+        logger.info("[Triage] No Infermedica keys configured — using keyword fallback.")
+
+    # ── PATH B: Keyword Fallback (always available) ──────────────────────────
+    result = _keyword_triage(text)
+    logger.info("[Triage] Fallback result: %s", result["triage_level"])
+    return jsonify({"ok": True, **result})
 
 
 if __name__ == '__main__':
