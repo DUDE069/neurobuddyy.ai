@@ -655,26 +655,206 @@ def check_greeting(user_input):
 
 
 # ========================================
-# GET SUGGESTIONS — WITH FUZZY SEARCH
-# Two-pass: exact matches first (sorted by length),
-# then fuzzy matches (sorted by aggregate Levenshtein distance).
-# Rate limited to 30 requests/minute to prevent abuse.
+# NLP SYMPTOM EXTRACTION — EXTRACTION-FIRST PIPELINE
+# Step 1: Try Infermedica /parse for clinical-grade extraction.
+# Step 2: Fallback: strip conversational fillers + match medical terms.
+# Returns a list of clean symptom keywords, e.g. ['fever', 'headache']
+# ========================================
+
+# Common English filler words that are NOT medical terms
+_FILLER_WORDS = frozenset([
+    "i", "am", "feel", "feeling", "having", "have", "got", "getting",
+    "suffer", "suffering", "experiencing", "noticed", "notice",
+    "seems", "seem", "look", "looks", "think", "thought",
+    "today", "yesterday", "lately", "recently", "since", "for",
+    "a", "an", "the", "and", "or", "but", "very", "really", "quite",
+    "bit", "little", "some", "any", "my", "me", "myself",
+    "it", "in", "on", "at", "of", "with", "from", "to",
+    "is", "are", "was", "were", "be", "been",
+    "bad", "worse", "horrible", "terrible", "awful", "bit",
+    "so", "too", "much", "lot", "lots", "little",
+    "please", "help", "can", "could", "would", "should",
+    "what", "when", "why", "how", "who", "where",
+    "do", "does", "did", "has", "had", "will", "may",
+    "body", "myself", "self", "person", "something", "nothing",
+    "thing", "going", "happen", "happened", "happening",
+])
+
+# High-value medical bigrams (checked before single-word pass)
+_MEDICAL_BIGRAMS = [
+    "chest pain", "chest tightness", "shortness of breath", "difficulty breathing",
+    "high fever", "low fever", "sore throat", "runny nose", "stuffy nose",
+    "back pain", "joint pain", "muscle pain", "muscle weakness", "muscle cramps",
+    "stomach pain", "abdominal pain", "pelvic pain", "chest pressure",
+    "head pain", "neck pain", "knee pain", "ear pain", "eye pain",
+    "loss of appetite", "loss of consciousness", "blurred vision", "double vision",
+    "night sweats", "cold sweats", "skin rash", "hair loss", "weight gain",
+    "weight loss", "mood swings", "memory loss", "brain fog", "panic attack",
+    "allergic reaction", "blood pressure", "blood sugar", "heart palpitations",
+    "irregular heartbeat", "rapid heartbeat", "urinary tract", "burning urination",
+    "painful urination", "frequent urination", "acid reflux", "sleep apnea",
+]
+
+# Core medical vocabulary for single-word extraction
+_MEDICAL_TERMS = frozenset([
+    # symptoms
+    "fever", "headache", "cough", "cold", "flu", "nausea", "vomiting", "diarrhea",
+    "fatigue", "weakness", "dizziness", "vertigo", "fainting", "sweating",
+    "chills", "tremor", "numbness", "tingling", "paralysis", "seizure",
+    "convulsion", "cramp", "spasm", "bloating", "constipation", "indigestion",
+    "heartburn", "reflux", "jaundice", "swelling", "inflammation", "bleeding",
+    "bruising", "itching", "rash", "hives", "acne", "eczema", "psoriasis",
+    "pain", "ache", "sore", "stiffness", "tenderness",
+    # body parts (context carriers)
+    "head", "neck", "throat", "chest", "back", "stomach", "abdomen",
+    "shoulder", "arm", "elbow", "wrist", "hand", "finger", "leg", "knee",
+    "ankle", "foot", "toe", "ear", "eye", "nose", "mouth", "tongue", "skin",
+    "joint", "muscle", "bone", "nerve", "spine", "hip", "pelvis",
+    # conditions
+    "migraine", "anxiety", "depression", "insomnia", "stress", "trauma",
+    "infection", "inflammation", "allergy", "asthma", "diabetes", "hypertension",
+    "cholesterol", "thyroid", "anemia", "arthritis", "bronchitis", "pneumonia",
+    "tuberculosis", "malaria", "dengue", "typhoid", "covid", "flu", "cold",
+    "stroke", "seizure", "epilepsy", "parkinson", "alzheimer", "dementia",
+    "cancer", "tumor", "cyst", "ulcer", "hernia", "appendicitis", "sepsis",
+    "overdose", "poisoning", "fracture",
+    # subjective states that map to conditions
+    "hot", "cold", "shivering", "sweaty", "dizzy", "nauseous", "tired",
+    "breathless", "breathe", "breathing", "unconscious", "bleed",
+    "vomit", "sneeze", "sneezing",
+])
+
+# Map colloquial words → clinical equivalents for better DB matching
+_COLLOQUIAL_MAP = {
+    "hot":        "fever",
+    "burning up": "fever",
+    "feverish":   "fever",
+    "throwing up": "vomiting",
+    "sick":       "nausea",
+    "dizzy":      "dizziness",
+    "breathless": "shortness of breath",
+    "breathe":    "shortness of breath",
+    "breathing":  "difficulty breathing",
+    "unconscious": "loss of consciousness",
+    "bleed":      "bleeding",
+    "sneeze":     "sneezing",
+    "tired":      "fatigue",
+    "shivering":  "chills",
+    "sweaty":     "sweating",
+    "nauseous":   "nausea",
+    "vomit":      "vomiting",
+}
+
+
+def extract_medical_keywords(raw_text: str) -> list[str]:
+    """
+    Extracts a list of clean medical symptom keywords from conversational text.
+
+    Pipeline:
+      1. Try Infermedica /parse (if keys configured) — returns clinical terms.
+      2. Fallback: regex tokenisation → filler removal → colloquial mapping
+         → medical vocabulary matching + bigram detection.
+
+    Returns: list of lowercase symptom strings, deduplicated.
+             Empty list means no medical content was found.
+    """
+    text_lower = raw_text.strip().lower()
+    extracted: list[str] = []
+
+    # ── Step 1: Try Infermedica /parse ──────────────────────────────────────
+    if INFERMEDICA_APP_ID and INFERMEDICA_APP_KEY:
+        try:
+            headers = {
+                "App-Id":       INFERMEDICA_APP_ID,
+                "App-Key":      INFERMEDICA_APP_KEY,
+                "Content-Type": "application/json"
+            }
+            resp = requests.post(
+                f"{INFERMEDICA_BASE}/parse",
+                json={"text": raw_text, "context": []},
+                headers=headers,
+                timeout=4
+            )
+            resp.raise_for_status()
+            mentions = resp.json().get("mentions", [])
+            for m in mentions:
+                if m.get("type") == "symptom" and m.get("name"):
+                    extracted.append(m["name"].lower())
+            if extracted:
+                logger.info("[NLP] Infermedica extracted: %s", extracted)
+                return list(dict.fromkeys(extracted))  # deduplicate preserving order
+        except Exception as e:
+            logger.warning("[NLP] Infermedica /parse failed (%s), using local fallback.", e)
+
+    # ── Step 2: Local keyword fallback ──────────────────────────────────────
+    # 2a. Bigram detection (multi-word medical phrases)
+    for bigram in _MEDICAL_BIGRAMS:
+        if bigram in text_lower:
+            extracted.append(bigram)
+
+    # 2b. Tokenise and filter
+    tokens = re.findall(r'[a-zA-Z]+', text_lower)
+    for token in tokens:
+        # Map colloquial → clinical
+        mapped = _COLLOQUIAL_MAP.get(token)
+        if mapped:
+            extracted.append(mapped)
+            continue
+        # Skip fillers and very short words
+        if token in _FILLER_WORDS or len(token) < 3:
+            continue
+        # Match against medical vocabulary
+        if token in _MEDICAL_TERMS:
+            extracted.append(token)
+
+    # Deduplicate, preserve order
+    seen = set()
+    result = []
+    for kw in extracted:
+        if kw not in seen:
+            seen.add(kw)
+            result.append(kw)
+
+    logger.info("[NLP] Local fallback extracted: %s", result)
+    return result
+
+
+# ========================================
+# GET SUGGESTIONS — WITH NLP EXTRACTION + FUZZY SEARCH
 # ========================================
 @app.route('/api/get-suggestions', methods=['POST'])
 @limiter.limit("30 per minute")
 def get_suggestions():
     try:
         import difflib
-        user_input  = request.json['text'].lower().strip()
+        raw_input   = (request.json.get('text') or '').strip()
+        user_input  = raw_input.lower()
         user_input_clean = re.sub(r'[^\w\s]', '', user_input)
-        search_words = user_input_clean.split()
 
-        if not search_words:
+        if not user_input_clean:
             return jsonify({'suggestions': []})
 
         # Greeting check — no suggestions for greetings
         greeting_response = check_greeting(user_input)
         if greeting_response:
+            return jsonify({'suggestions': []})
+
+        # ── NLP EXTRACTION: strip conversational filler first ──────────────
+        extracted_keywords = extract_medical_keywords(raw_input)
+        logger.info("[Suggestions] raw='%s' → keywords=%s", raw_input[:80], extracted_keywords)
+
+        if extracted_keywords:
+            # Use extracted keywords as the effective search string
+            search_text = ' '.join(extracted_keywords)
+        else:
+            # No medical content detected — fall through to raw input
+            # (handles cases like 'epilepsy treatment' where DB words dominate)
+            search_text = user_input_clean
+
+        search_clean = re.sub(r'[^\w\s]', '', search_text.lower())
+        search_words = search_clean.split()
+
+        if not search_words:
             return jsonify({'suggestions': []})
 
         # Precompute typo corrections for the query
@@ -696,23 +876,23 @@ def get_suggestions():
             q_clean = q_dict['clean']
             q_words_set = q_dict['words_set']
             
-            if user_input_clean in q_clean:
+            if search_clean in q_clean:
                 fuzzy_matches.append((q_orig['question'], 100.0))
                 continue
                 
             common = corrected_words.intersection(q_words_set)
             if common:
-                normalized_score = len(common) / len(search_words)
-                ratio = difflib.SequenceMatcher(None, user_input_clean, q_clean).ratio()
+                normalized_score = len(common) / max(len(search_words), 1)
+                ratio = difflib.SequenceMatcher(None, search_clean, q_clean).ratio()
                 fuzzy_matches.append((q_orig['question'], normalized_score + (ratio * 0.1)))
 
         # Sort: highest score first
         fuzzy_matches.sort(key=lambda x: x[1], reverse=True)
         top_10 = [q for q, _ in fuzzy_matches[:10]]
 
-        print(
-            f"User: '{user_input}' | Words: {search_words} | "
-            f"Matches: {len(fuzzy_matches)} | Showing: {len(top_10)}"
+        logger.info(
+            "[Suggestions] '%s' → extracted=%s | matches=%d",
+            raw_input[:60], extracted_keywords, len(fuzzy_matches)
         )
 
         return jsonify({'suggestions': top_10})
@@ -728,27 +908,48 @@ def get_suggestions():
 @app.route('/api/get-answer', methods=['POST'])
 def get_answer():
     try:
-        selected_question = request.json['question']
+        selected_question = (request.json.get('question') or '').strip()
 
+        # ── Greeting check ──────────────────────────────────────────────────
         greeting_response = check_greeting(selected_question)
         if greeting_response:
-            print(f"✓ Greeting detected: {selected_question}")
+            logger.info("[Answer] Greeting: %s", selected_question)
             return jsonify({'answer': greeting_response})
 
+        # ── Exact match in DB ───────────────────────────────────────────────
         for q in questions_database:
             if q['question'] == selected_question:
-                print(f"✓ Found answer for: {selected_question}")
+                logger.info("[Answer] Exact match: %s", selected_question)
                 return jsonify({'answer': q['answer']})
 
-        print(f"✗ No exact match for: {selected_question}. Trying fuzzy search.")
-        
-        # Fuzzy search logic
+        # ── NLP EXTRACTION: resolve conversational sentences ────────────────
+        extracted_keywords = extract_medical_keywords(selected_question)
+        logger.info("[Answer] No exact match. Extracted keywords: %s", extracted_keywords)
+
+        # Graceful fallback: 0 medical keywords detected
+        if not extracted_keywords:
+            logger.warning("[Answer] Zero medical keywords found for: '%s'", selected_question)
+            return jsonify({
+                'error': True,
+                'message': (
+                    "I'm having trouble understanding your symptoms. "
+                    "Could you please rephrase? For example: 'What causes fever?' "
+                    "or 'I have chest pain and shortness of breath'."
+                ),
+                'suggestions': []
+            })
+
+        # Build effective search string from extracted keywords
         import difflib
-        user_input = selected_question.lower().strip()
-        user_input_clean = re.sub(r'[^\w\s]', '', user_input)
-        search_words = user_input_clean.split()
-        
-        # Precompute typo corrections for the query
+        search_text  = ' '.join(extracted_keywords)
+        search_clean = re.sub(r'[^\w\s]', '', search_text.lower())
+        search_words = search_clean.split()
+        # Human-readable label for the extracted topic (used in error messages)
+        symptom_label = ', '.join(extracted_keywords[:3])
+
+        logger.info("[Answer] Fuzzy search on: '%s'", search_clean)
+
+        # ── Fuzzy / Levenshtein search on extracted keywords ─────────────────
         corrected_words = set()
         for w in search_words:
             if w in unique_words:
@@ -757,43 +958,55 @@ def get_answer():
                 best = difflib.get_close_matches(w, unique_words, n=1, cutoff=0.7)
                 if best:
                     corrected_words.add(best[0])
-                    
+
         fuzzy_matches = []
         if corrected_words:
             for q_dict in questions_cleaned:
-                q_orig = q_dict['orig']
-                q_clean = q_dict['clean']
+                q_orig      = q_dict['orig']
+                q_clean     = q_dict['clean']
                 q_words_set = q_dict['words_set']
-                
-                if user_input_clean in q_clean:
-                    fuzzy_matches.append((q_orig['question'], 100.0))
+
+                if search_clean in q_clean:
+                    fuzzy_matches.append((q_orig['question'], 100.0, q_orig['answer']))
                     continue
-                    
+
                 common = corrected_words.intersection(q_words_set)
                 if common:
-                    normalized_score = len(common) / len(search_words)
-                    ratio = difflib.SequenceMatcher(None, user_input_clean, q_clean).ratio()
-                    fuzzy_matches.append((q_orig['question'], normalized_score + (ratio * 0.1)))
-                    
+                    normalized_score = len(common) / max(len(search_words), 1)
+                    ratio = difflib.SequenceMatcher(None, search_clean, q_clean).ratio()
+                    fuzzy_matches.append((q_orig['question'], normalized_score + (ratio * 0.1), q_orig['answer']))
+
         fuzzy_matches.sort(key=lambda x: x[1], reverse=True)
-        top_suggestions = [q for q, _ in fuzzy_matches[:5]]
-        
+
+        # If top match is very high confidence, return the answer directly
+        if fuzzy_matches and fuzzy_matches[0][1] >= 1.0:
+            logger.info("[Answer] High-confidence fuzzy match: %s", fuzzy_matches[0][0])
+            return jsonify({'answer': fuzzy_matches[0][2]})
+
+        top_suggestions = [q for q, _, _ in fuzzy_matches[:5]]
+
         if top_suggestions:
+            logger.info("[Answer] Returning %d suggestions for '%s'", len(top_suggestions), symptom_label)
             return jsonify({
                 'error': True,
-                'message': 'Your typed words were wrong or unrecognized.',
+                'message': f"I found some related topics about '{symptom_label}'. Did you mean one of these?",
                 'suggestions': top_suggestions
             })
         else:
+            logger.warning("[Answer] No matches found for extracted keywords: %s", extracted_keywords)
             return jsonify({
                 'error': True,
-                'message': 'I am not able to identify your question. Please try asking about health issues, neurology, or brain-related problems.',
+                'message': (
+                    f"I couldn't find specific information about '{symptom_label}'. "
+                    "Please try asking about neurology, brain health, or other medical conditions."
+                ),
                 'suggestions': []
             })
 
     except Exception as e:
-        print(f"Error in get-answer: {e}")
+        logger.error("[Answer] Error: %s", e, exc_info=True)
         return jsonify({'answer': 'Error processing request', 'error': True, 'message': 'Internal Server Error'})
+
 
 
 # ========================================
