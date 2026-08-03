@@ -6187,9 +6187,17 @@ async function requestResetCode() {
   <!-- Multi-modal input buttons -->
   <div id="patientActionBtn" style="display: flex; gap: 8px;">
     <!-- Mic Button -->
-    <button class="btn mic-btn" id="micBtn" onclick="toggleMicrophone()" style="background: #f1f5f9; color: #475569; border: none; border-radius: 50%; width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s;">
+    <button class="btn mic-btn" id="micBtn" onclick="toggleMicrophone()" title="Voice input" style="background: #f1f5f9; color: #475569; border: none; border-radius: 50%; width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s;">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
     </button>
+
+    <!-- Language Selector for Voice/Triage -->
+    <select id="speechLangSelect" title="Select your language for voice input"
+      style="border: 1px solid #e2e8f0; border-radius: 20px; padding: 6px 10px; font-size: 0.8rem; background: #f8fafc; color: #334155; cursor: pointer; outline: none; max-width: 110px;">
+      <option value="en-IN">🇬🇧 English</option>
+      <option value="hi-IN">🇮🇳 Hindi</option>
+      <option value="as-IN">🏔️ Assamese</option>
+    </select>
     
     <!-- File Upload Button -->
     <button class="btn upload-btn" onclick="document.getElementById('fileUploadInput').click()" style="background: #f1f5f9; color: #475569; border: none; border-radius: 50%; width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s;">
@@ -7720,53 +7728,67 @@ let recognition;
 let isRecording = false;
 
 function toggleMicrophone() {
-  const micBtn = document.getElementById('micBtn');
-  
+  const micBtn   = document.getElementById('micBtn');
+  const langSel  = document.getElementById('speechLangSelect');
+  const selectedLang = langSel ? langSel.value : 'en-IN';
+
   if (isRecording) {
     recognition.stop();
     return;
   }
-  
-  if (!('webkitSpeechRecognition' in window)) {
-    alert("Speech recognition is not supported in this browser. Please use Chrome.");
+
+  const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognitionAPI) {
+    alert('Speech recognition is not supported in this browser. Please use Chrome or Edge.');
     return;
   }
-  
-  recognition = new webkitSpeechRecognition();
-  recognition.continuous = false;
-  recognition.interimResults = true;
-  
+
+  recognition = new SpeechRecognitionAPI();
+  // WHY lang: tells the browser which acoustic model to use.
+  // as-IN = Assamese, hi-IN = Hindi, en-IN = Indian English.
+  recognition.lang            = selectedLang;
+  recognition.continuous      = false;
+  recognition.interimResults  = true;
+
   recognition.onstart = function() {
     isRecording = true;
     micBtn.style.background = '#ef4444';
-    micBtn.style.color = 'white';
-    micBtn.style.animation = 'pulse 1.5s infinite';
-    userInputField.placeholder = "Listening...";
+    micBtn.style.color      = 'white';
+    micBtn.style.animation  = 'pulse 1.5s infinite';
+    userInputField.placeholder = `🎙️ Listening (${selectedLang})...`;
   };
-  
+
   recognition.onresult = function(event) {
-    let interimTranscript = '';
-    let finalTranscript = '';
-    
+    let interim = '', final = '';
     for (let i = event.resultIndex; i < event.results.length; ++i) {
-      if (event.results[i].isFinal) {
-        finalTranscript += event.results[i][0].transcript;
-      } else {
-        interimTranscript += event.results[i][0].transcript;
-      }
+      if (event.results[i].isFinal) final   += event.results[i][0].transcript;
+      else                           interim += event.results[i][0].transcript;
     }
-    
-    userInputField.value = finalTranscript || interimTranscript;
+    userInputField.value = final || interim;
   };
-  
+
   recognition.onend = function() {
+    isRecording = true;
+    micBtn.style.background = '#f1f5f9';
+    micBtn.style.color      = '#475569';
+    micBtn.style.animation  = 'none';
+    userInputField.placeholder = 'Type your health question here...';
+    isRecording = false;
+    // Auto-send if we have transcribed text
+    if (userInputField.value.trim()) {
+      sendMessage();
+    }
+  };
+
+  recognition.onerror = function(e) {
+    console.warn('[Mic] Speech error:', e.error);
     isRecording = false;
     micBtn.style.background = '#f1f5f9';
-    micBtn.style.color = '#475569';
-    micBtn.style.animation = 'none';
-    userInputField.placeholder = "Type your health question here...";
+    micBtn.style.color      = '#475569';
+    micBtn.style.animation  = 'none';
+    userInputField.placeholder = 'Type your health question here...';
   };
-  
+
   recognition.start();
 }
 
@@ -12083,6 +12105,356 @@ window.convertToConsultationMode = function(doctorName) {
   window.addEventListener('resize', checkLayout);
   // Initial check
   checkLayout();
+})();
+
+<!-- ================================================================
+     SOS EMERGENCY MODAL — Step 4: Human-in-the-loop Failsafe
+     WHY: Prevents automatic ambulance calls without user confirmation.
+     The 10-second countdown gives enough time to cancel false alarms
+     while still urgently prompting real emergency action.
+================================================================ -->
+<div id="sosEmergencyModal" style="
+  display: none;
+  position: fixed; inset: 0; z-index: 99999;
+  background: rgba(0,0,0,0.85);
+  align-items: center; justify-content: center;
+  animation: sosFadeIn 0.3s ease;
+">
+  <div style="
+    background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 50%, #b91c1c 100%);
+    border: 3px solid #fca5a5;
+    border-radius: 20px;
+    padding: 40px 35px;
+    max-width: 440px; width: 92%;
+    text-align: center;
+    box-shadow: 0 0 60px rgba(239,68,68,0.8), 0 0 120px rgba(239,68,68,0.3);
+    animation: sosPulseBox 1.5s infinite;
+  ">
+    <!-- Flashing siren icon -->
+    <div style="font-size: 4rem; animation: sosBlink 0.8s infinite;">🚨</div>
+    <h1 style="color:#fff; font-size:1.8rem; margin:12px 0 6px; letter-spacing:2px;">CRITICAL EMERGENCY</h1>
+    <p id="sosSymptomLabel" style="color:#fca5a5; font-size:0.95rem; margin-bottom:20px; line-height:1.5;"></p>
+
+    <!-- Countdown ring -->
+    <div style="position:relative; width:120px; height:120px; margin:0 auto 24px;">
+      <svg width="120" height="120" style="transform:rotate(-90deg);">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="8"/>
+        <circle id="sosCountdownRing" cx="60" cy="60" r="52" fill="none" stroke="#fca5a5"
+          stroke-width="8" stroke-dasharray="326.7" stroke-dashoffset="0"
+          style="transition: stroke-dashoffset 1s linear;"/>
+      </svg>
+      <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column;">
+        <span id="sosCountdownNumber" style="color:#fff; font-size:2.8rem; font-weight:900; line-height:1;">10</span>
+        <span style="color:#fca5a5; font-size:0.7rem; letter-spacing:1px;">SECONDS</span>
+      </div>
+    </div>
+
+    <p style="color:#fecaca; font-size:0.88rem; margin-bottom:24px;">
+      Ambulance dialler will open automatically when timer reaches 0.<br>
+      <strong>Press CANCEL immediately if this is a false alarm.</strong>
+    </p>
+
+    <!-- Action buttons -->
+    <div style="display:flex; gap:14px; justify-content:center; flex-wrap:wrap;">
+      <!-- CANCEL — most prominent, stops everything -->
+      <button id="sosCancelBtn" onclick="cancelSOS()"
+        style="
+          background:#fff; color:#991b1b;
+          border:none; border-radius:12px;
+          padding:14px 28px; font-size:1rem;
+          font-weight:700; cursor:pointer;
+          flex:1; min-width:120px;
+          box-shadow:0 4px 15px rgba(0,0,0,0.3);
+          transition:transform 0.15s;
+        "
+        onmouseover="this.style.transform='scale(1.05)'"
+        onmouseout="this.style.transform='scale(1)'"
+      >✋ CANCEL</button>
+
+      <!-- CALL NOW — skips countdown and opens dialler immediately -->
+      <button onclick="callAmbulanceNow()"
+        style="
+          background:#ef4444; color:#fff;
+          border:2px solid #fca5a5; border-radius:12px;
+          padding:14px 28px; font-size:1rem;
+          font-weight:700; cursor:pointer;
+          flex:1; min-width:120px;
+          box-shadow:0 4px 15px rgba(239,68,68,0.5);
+          animation:sosBlink 1.2s infinite;
+          transition:transform 0.15s;
+        "
+        onmouseover="this.style.transform='scale(1.05)'"
+        onmouseout="this.style.transform='scale(1)'"
+      >📞 Call 108 NOW</button>
+    </div>
+  </div>
+</div>
+
+<style>
+@keyframes sosFadeIn  { from{opacity:0; transform:scale(0.92)} to{opacity:1; transform:scale(1)} }
+@keyframes sosPulseBox{ 0%,100%{box-shadow:0 0 60px rgba(239,68,68,0.8),0 0 120px rgba(239,68,68,0.3)} 50%{box-shadow:0 0 80px rgba(239,68,68,1),0 0 160px rgba(239,68,68,0.5)} }
+@keyframes sosBlink   { 0%,100%{opacity:1} 50%{opacity:0.4} }
+</style>
+
+<script>
+// ================================================================
+// MULTILINGUAL TRIAGE SYSTEM — Steps 2, 3, 4
+// ================================================================
+
+// ── Step 2: Translation helper ─────────────────────────────────────────────
+// WHY MyMemory: it's completely free (up to 5,000 chars/day per IP),
+// requires no API key, and supports Assamese (as) and Hindi (hi).
+async function translateText(text, fromLang, toLang) {
+  // If already English, skip the API call entirely
+  if (fromLang === 'en' || fromLang === 'en-IN') return text;
+  if (!text || !text.trim()) return text;
+  try {
+    // MyMemory free translation API
+    // Format: langpair=hi|en  (strip the -IN suffix MyMemory doesn't need)
+    const from = fromLang.split('-')[0];  // 'hi-IN' → 'hi'
+    const to   = toLang.split('-')[0];    // 'en-IN' → 'en'
+    const url  = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${from}|${to}`;
+    const resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    const data = await resp.json();
+    if (data.responseStatus === 200 && data.responseData?.translatedText) {
+      console.log(`[Translate] ${from}→${to}:`, data.responseData.translatedText);
+      return data.responseData.translatedText;
+    }
+  } catch (err) {
+    console.warn('[Translate] MyMemory failed, using original text:', err.message);
+  }
+  return text;  // Fallback: pass original text if translation fails
+}
+
+// ── SOS State ──────────────────────────────────────────────────────────────
+let _sosTimer        = null;  // setInterval handle
+let _sosSecondsLeft  = 10;
+const SOS_DURATION   = 10;    // seconds for the countdown
+
+// ── Step 4: Open the SOS modal ─────────────────────────────────────────────
+// WHY a modal + countdown: We must NEVER auto-dial 108 silently.
+// The 10-second window gives the user time to cancel if it was a
+// false alarm (e.g. speech recognition misheard a word).
+function triggerSOSModal(symptomAdvice) {
+  const modal     = document.getElementById('sosEmergencyModal');
+  const label     = document.getElementById('sosSymptomLabel');
+  const counter   = document.getElementById('sosCountdownNumber');
+  const ring      = document.getElementById('sosCountdownRing');
+  const ringCirc  = 326.7;  // 2π × 52 (radius)
+
+  if (!modal) return;
+
+  // Populate the advice text
+  label.textContent = symptomAdvice || 'A critical emergency symptom was detected. Please confirm.';
+
+  // Reset countdown
+  _sosSecondsLeft = SOS_DURATION;
+  counter.textContent = SOS_DURATION;
+  ring.style.strokeDashoffset = '0';
+
+  // Show modal
+  modal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';  // prevent scroll behind modal
+
+  // Countdown tick
+  _sosTimer = setInterval(() => {
+    _sosSecondsLeft--;
+    counter.textContent = _sosSecondsLeft;
+    // Animate the SVG ring: offset goes from 0 → full circle as time runs out
+    const progress = (_sosSecondsLeft / SOS_DURATION);
+    ring.style.strokeDashoffset = String(ringCirc * (1 - progress));
+
+    if (_sosSecondsLeft <= 0) {
+      clearInterval(_sosTimer);
+      // Auto-action: open phone dialler (does NOT place call automatically)
+      callAmbulanceNow();
+    }
+  }, 1000);
+}
+
+// ── Cancel button ─────────────────────────────────────────────────────────
+function cancelSOS() {
+  clearInterval(_sosTimer);
+  const modal = document.getElementById('sosEmergencyModal');
+  if (modal) {
+    modal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+  console.log('[SOS] Cancelled by user — no call placed.');
+}
+
+// ── Call 108 NOW button + auto-action at 0 ─────────────────────────────────
+// WHY window.location.href = "tel:108":
+//   This opens the device's native phone dialler pre-filled with 108.
+//   The USER must still press the green call button.
+//   We never initiate a call programmatically — that is impossible
+//   from a browser for security reasons.
+function callAmbulanceNow() {
+  clearInterval(_sosTimer);
+  const modal = document.getElementById('sosEmergencyModal');
+  if (modal) {
+    modal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+  console.log('[SOS] Opening phone dialler for 108...');
+  window.location.href = 'tel:108';
+}
+
+// ── Step 3: Upgraded sendMessage() — uses /api/chat with translation ───────
+// WHY we shadow the existing sendMessage:
+//   The existing function calls /api/get-answer (question DB lookup).
+//   We wrap it so that:
+//     (a) Non-English text is translated → English before the API call.
+//     (b) /api/chat returns triage level + is_emergency.
+//     (c) Chat bubble is colour-coded by severity.
+//     (d) is_emergency=true triggers the SOS modal.
+//     (e) The English response is translated back to the user's language.
+(function patchSendMessage() {
+  // Wait for the original sendMessage to be defined, then wrap it.
+  // We override the global so all callers get the new version.
+  const _originalSendMessage = window.sendMessage;
+
+  window.sendMessage = async function sendMessage() {
+    const userInputField = document.getElementById('userInput');
+    const chatWindow     = document.getElementById('chatWindow');
+    const langSel        = document.getElementById('speechLangSelect');
+    const BACKEND_URL    = 'https://neurobuddyy-ai.onrender.com';
+
+    if (!userInputField || !chatWindow) {
+      // Fallback to original if DOM not ready
+      if (_originalSendMessage) return _originalSendMessage();
+      return;
+    }
+
+    const rawText = userInputField.value.trim();
+    if (!rawText) return;
+
+    // ── If doctor/patient conversation mode, delegate to original ──────────
+    const mode = localStorage.getItem('userMode');
+    const activePatientId  = window.activePatientId;
+    const activePatientConv = window.activePatientConversation;
+    if ((mode === 'doctor' && activePatientId) || activePatientConv) {
+      if (_originalSendMessage) return _originalSendMessage();
+      return;
+    }
+
+    // ── UI: show user bubble immediately ──────────────────────────────────
+    const topTypingBox  = document.getElementById('topTypingBox');
+    const suggestionsBox = document.getElementById('suggestionsBox');
+    if (topTypingBox)   topTypingBox.classList.remove('active');
+    if (suggestionsBox) suggestionsBox.classList.remove('active');
+
+    const userMsg = document.createElement('div');
+    userMsg.className   = 'user-msg';
+    userMsg.textContent = rawText;
+    chatWindow.appendChild(userMsg);
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+    userInputField.value = '';
+
+    // ── Detect selected language ──────────────────────────────────────────
+    const selectedLangCode = langSel ? langSel.value : 'en-IN';  // e.g. 'hi-IN'
+
+    // ── Greeting bypass (client-side, no API needed) ──────────────────────
+    const greetingWords = ['hi','hello','hey','good morning','good evening','good afternoon',
+                           'hii','hlo','namaste','kaise ho','how are you','kya haal','helo',
+                           'namaskar','jai hind'];
+    const lowerText = rawText.toLowerCase().trim();
+    if (greetingWords.some(g => lowerText === g || (lowerText.includes(g) && lowerText.length < 20))) {
+      const greetMsg = document.createElement('div');
+      greetMsg.className   = 'bot-msg';
+      greetMsg.textContent = '👋 Hello! I am Neurobuddyy. Describe your symptoms and I will help you understand the severity and what to do. You can speak in English, Hindi, or Assamese using the 🎙️ button.';
+      chatWindow.appendChild(greetMsg);
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+      return;
+    }
+
+    // ── Loading bubble ────────────────────────────────────────────────────
+    const loadingMsg = document.createElement('div');
+    loadingMsg.className   = 'bot-msg';
+    loadingMsg.textContent = '⌛ Analysing symptoms...';
+    loadingMsg.id          = 'triage-loading-msg';
+    chatWindow.appendChild(loadingMsg);
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+
+    try {
+      // ── STEP 2A: Translate user input → English if needed ──────────────
+      let englishText = rawText;
+      if (!selectedLangCode.startsWith('en')) {
+        loadingMsg.textContent = '🌐 Translating...';
+        englishText = await translateText(rawText, selectedLangCode, 'en');
+        console.log('[Chat] Translated to English:', englishText);
+      }
+
+      // ── STEP 3: Call /api/chat with English text ──────────────────────
+      loadingMsg.textContent = '⌛ Analysing symptoms...';
+      const resp = await fetch(`${BACKEND_URL}/api/chat`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ text: englishText })
+      });
+
+      const data = await resp.json();
+      const loading = document.getElementById('triage-loading-msg');
+      if (loading) loading.remove();
+
+      if (!data.ok) throw new Error(data.error || 'Backend error');
+
+      // ── STEP 2B: Translate response back to user's language ───────────
+      let displayResponse = data.response;
+      if (!selectedLangCode.startsWith('en')) {
+        try {
+          displayResponse = await translateText(data.response, 'en', selectedLangCode);
+        } catch(_) { /* keep English if back-translation fails */ }
+      }
+
+      // ── Colour-coded bot bubble by severity ──────────────────────────
+      const botMsg = document.createElement('div');
+      botMsg.className = 'bot-msg';
+
+      const severityStyle = {
+        critical: 'border-left: 4px solid #ef4444; background: #fff5f5; color: #7f1d1d;',
+        moderate: 'border-left: 4px solid #f59e0b; background: #fffbeb; color: #78350f;',
+        mild:     'border-left: 4px solid #10b981; background: #f0fdf4; color: #064e3b;',
+        unknown:  'border-left: 4px solid #94a3b8; background: #f8fafc; color: #334155;',
+        none:     '',
+      };
+      const sty = severityStyle[data.triage_level] || '';
+      if (sty) botMsg.style.cssText += sty + ' padding: 12px 14px; border-radius: 10px; margin-top: 4px;';
+
+      // Severity badge
+      const badgeColor = { critical:'#ef4444', moderate:'#f59e0b', mild:'#10b981', unknown:'#94a3b8', none:'transparent' };
+      const badgeTxt   = data.triage_level === 'none' ? '' :
+        `<span style="display:inline-block; background:${badgeColor[data.triage_level]||'#94a3b8'};
+          color:white; font-size:0.7rem; padding:2px 8px; border-radius:99px;
+          margin-bottom:8px; letter-spacing:0.5px; font-weight:700;
+        ">${data.label}</span><br>`;
+
+      botMsg.innerHTML = badgeTxt + displayResponse.replace(/\n/g, '<br>');
+      chatWindow.appendChild(botMsg);
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+
+      // ── STEP 4: Trigger SOS modal if is_emergency ─────────────────────
+      if (data.is_emergency) {
+        console.warn('[SOS] Emergency detected! Triggering countdown modal.');
+        // Small delay so user reads the bot response first
+        setTimeout(() => triggerSOSModal(data.response), 600);
+      }
+
+    } catch (err) {
+      console.error('[Chat] Error:', err);
+      const loading = document.getElementById('triage-loading-msg');
+      if (loading) loading.remove();
+
+      const errMsg = document.createElement('div');
+      errMsg.className   = 'bot-msg';
+      errMsg.style.color = '#ef4444';
+      errMsg.textContent = '⚠️ Server error. Please check your connection and try again.';
+      chatWindow.appendChild(errMsg);
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+  };
+
+  console.log('[Triage] ✅ sendMessage() patched — multilingual triage active.');
 })();
 </script>
 

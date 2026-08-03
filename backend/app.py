@@ -1195,6 +1195,486 @@ def triage():
     return jsonify({"ok": True, **result})
 
 
+# ============================================================
+# /api/chat  —  The Hardcoded "AI Engine"
+# ============================================================
+# WHY THIS ROUTE EXISTS:
+#   The existing /api/get-answer route searches a JSON question
+#   database by exact/fuzzy match.  This route is the *triage layer*:
+#   it maps any conversational English sentence onto a canonical
+#   symptom, classifies severity, and returns a structured JSON
+#   payload that the JS frontend can act on (including triggering
+#   the SOS modal when is_emergency=True).
+#
+# KNOWLEDGE BASE DESIGN:
+#   _SYNONYM_MAP  : raw phrase → canonical symptom key
+#   _SYMPTOM_INFO : canonical key → (triage_level, response text)
+#
+#   Severity levels used:
+#     "critical"  → is_emergency=True  (SOS modal fires)
+#     "moderate"  → see a doctor within 24 h
+#     "mild"      → self-care advice
+#
+# HOW TO EXTEND:
+#   1. Add a new phrase to _SYNONYM_MAP → map it to a key.
+#   2. Add the key to _SYMPTOM_INFO with its severity + response.
+#   3. If critical, add the key to _CRITICAL_SYMPTOMS.
+# ============================================================
+
+# ── Synonym → canonical symptom key ────────────────────────────────────────
+_SYNONYM_MAP: dict[str, str] = {
+    # Head / Neuro
+    "head hurts":          "headache",
+    "head pain":           "headache",
+    "my head is paining":  "headache",
+    "sir dard":            "headache",
+    "headache":            "headache",
+    "worst headache":      "thunderclap_headache",
+    "thunderclap headache":"thunderclap_headache",
+    "sudden severe headache":"thunderclap_headache",
+    "brain ache":          "headache",
+
+    # Stroke / neurological emergency
+    "face drooping":       "stroke_sign",
+    "mouth drooping":      "stroke_sign",
+    "face twisted":        "stroke_sign",
+    "arm weakness":        "stroke_sign",
+    "arm numb":            "stroke_sign",
+    "sudden weakness":     "stroke_sign",
+    "can't speak":         "stroke_sign",
+    "speech problem":      "stroke_sign",
+    "slurred speech":      "stroke_sign",
+    "confusion sudden":    "stroke_sign",
+    "sudden confusion":    "stroke_sign",
+
+    # Bleeding / trauma
+    "blood from ear":      "ear_bleeding",
+    "ear bleeding":        "ear_bleeding",
+    "bleeding ear":        "ear_bleeding",
+    "blood in ear":        "ear_bleeding",
+    "bleeding from head":  "head_trauma_bleed",
+    "head is bleeding":    "head_trauma_bleed",
+    "head wound":          "head_trauma_bleed",
+    "blood from nose":     "nosebleed",
+    "nose bleed":          "nosebleed",
+    "nosebleed":           "nosebleed",
+
+    # Seizure
+    "seizure":             "seizure",
+    "convulsion":          "seizure",
+    "fit":                 "seizure",
+    "miri":                "seizure",   # Assamese colloquial
+    "jhatkhe aana":        "seizure",   # Hindi colloquial
+    "shaking uncontrollably": "seizure",
+    "body shaking":        "seizure",
+
+    # Loss of consciousness
+    "unconscious":         "loss_of_consciousness",
+    "passed out":          "loss_of_consciousness",
+    "fainted":             "loss_of_consciousness",
+    "not responding":      "loss_of_consciousness",
+    "unresponsive":        "loss_of_consciousness",
+
+    # Chest / cardiac
+    "chest pain":          "chest_pain",
+    "chest tightness":     "chest_pain",
+    "heart pain":          "chest_pain",
+    "chest pressure":      "chest_pain",
+    "heart attack":        "chest_pain",
+
+    # Breathing
+    "can't breathe":       "breathing_difficulty",
+    "shortness of breath": "breathing_difficulty",
+    "difficulty breathing":"breathing_difficulty",
+    "breathless":          "breathing_difficulty",
+    "not breathing":       "not_breathing",
+    "stopped breathing":   "not_breathing",
+    "no breath":           "not_breathing",
+
+    # Fever / temperature
+    "feeling hot":         "fever",
+    "body hot":            "fever",
+    "running temperature": "fever",
+    "high temperature":    "fever",
+    "fever":               "fever",
+    "bukhar":              "fever",     # Hindi
+    "jor":                 "fever",     # Assamese
+
+    # Nausea / vomiting
+    "vomiting":            "vomiting",
+    "throwing up":         "vomiting",
+    "nausea":              "nausea",
+    "feel sick":           "nausea",
+    "ulti":                "vomiting",  # Hindi
+
+    # Dizziness
+    "dizzy":               "dizziness",
+    "dizziness":           "dizziness",
+    "spinning":            "dizziness",
+    "vertigo":             "dizziness",
+
+    # General
+    "fatigue":             "fatigue",
+    "tired":               "fatigue",
+    "weakness":            "weakness",
+    "cough":               "cough",
+    "cold":                "cold",
+    "runny nose":          "cold",
+    "sore throat":         "sore_throat",
+    "throat pain":         "sore_throat",
+    "eye pain":            "eye_pain",
+    "eye redness":         "eye_pain",
+    "back pain":           "back_pain",
+    "joint pain":          "joint_pain",
+    "body pain":           "body_pain",
+    "skin rash":           "skin_rash",
+    "rash":                "skin_rash",
+    "itching":             "skin_rash",
+    "stomach pain":        "abdominal_pain",
+    "abdominal pain":      "abdominal_pain",
+    "diarrhea":            "diarrhea",
+    "loose motions":       "diarrhea",
+    "constipation":        "constipation",
+}
+
+# ── Canonical symptom → (severity, response) ───────────────────────────────
+_SYMPTOM_INFO: dict[str, tuple[str, str]] = {
+    # ── CRITICAL ────────────────────────────────────────────────────────────
+    "stroke_sign": (
+        "critical",
+        "🚨 CRITICAL: The symptoms you described (face drooping, arm weakness, slurred speech) "
+        "are classic warning signs of a STROKE. This is a medical emergency. "
+        "Call 108 immediately. Do not drive. Note the exact time symptoms started."
+    ),
+    "thunderclap_headache": (
+        "critical",
+        "🚨 CRITICAL: A sudden, extremely severe headache (called a 'thunderclap headache') can "
+        "indicate a brain bleed or aneurysm. This requires IMMEDIATE emergency care. "
+        "Call 108 right now. Do not take pain relievers and wait."
+    ),
+    "ear_bleeding": (
+        "critical",
+        "🚨 CRITICAL: Bleeding from the ear after a head injury can indicate a skull fracture "
+        "or serious brain trauma. This is a neurological emergency. "
+        "Keep the patient still, do NOT insert anything in the ear, and call 108 immediately."
+    ),
+    "head_trauma_bleed": (
+        "critical",
+        "🚨 CRITICAL: Bleeding from the head indicates trauma that may involve internal injury. "
+        "Apply gentle pressure to the wound with a clean cloth. "
+        "Keep the patient calm and still. Call 108 immediately."
+    ),
+    "seizure": (
+        "critical",
+        "🚨 CRITICAL: Seizure detected. Place the person on their side to prevent choking. "
+        "Clear the area of hard objects. Do NOT put anything in their mouth. "
+        "Time the seizure. If it lasts more than 5 minutes, call 108 immediately."
+    ),
+    "loss_of_consciousness": (
+        "critical",
+        "🚨 CRITICAL: The patient is unconscious or unresponsive. Check breathing immediately. "
+        "If not breathing, begin CPR if trained. Call 108 immediately and stay on the line."
+    ),
+    "not_breathing": (
+        "critical",
+        "🚨 CRITICAL: The patient is not breathing. Begin CPR immediately if trained: "
+        "30 chest compressions + 2 rescue breaths. Call 108 NOW — keep the line open."
+    ),
+    "chest_pain": (
+        "critical",
+        "🚨 CRITICAL: Chest pain can indicate a heart attack or other life-threatening condition. "
+        "Have the person sit or lie down in a comfortable position. "
+        "If prescribed, give aspirin (325mg) to chew. Call 108 immediately."
+    ),
+    "breathing_difficulty": (
+        "critical",
+        "🚨 CRITICAL: Severe difficulty breathing requires immediate attention. "
+        "Sit the person upright to ease breathing. Loosen tight clothing. "
+        "Call 108 immediately if the condition does not improve within 1-2 minutes."
+    ),
+
+    # ── MODERATE ────────────────────────────────────────────────────────────
+    "headache": (
+        "moderate",
+        "⚠️ MODERATE: You have a headache. Rest in a quiet, dark room and drink plenty of water. "
+        "You may take paracetamol (as directed on the label). "
+        "If the headache is very severe, worsens rapidly, or you have a fever/stiff neck, "
+        "please see a doctor within 24 hours."
+    ),
+    "fever": (
+        "moderate",
+        "⚠️ MODERATE: You appear to have a fever. Rest and drink plenty of fluids. "
+        "Take paracetamol to reduce temperature. Sponge with lukewarm water if needed. "
+        "If the temperature exceeds 103°F (39.4°C) or persists beyond 3 days, consult a doctor."
+    ),
+    "vomiting": (
+        "moderate",
+        "⚠️ MODERATE: Vomiting can lead to dehydration. Sip small amounts of water or ORS frequently. "
+        "Avoid solid food for a few hours. If vomiting is blood-stained or lasts over 24 hours, "
+        "see a doctor promptly."
+    ),
+    "dizziness": (
+        "moderate",
+        "⚠️ MODERATE: Dizziness can be caused by dehydration, inner-ear issues, or low blood pressure. "
+        "Sit or lie down immediately to prevent a fall. Drink water. "
+        "If dizziness is severe, sudden, or accompanied by chest pain or speech difficulty, "
+        "seek emergency care immediately."
+    ),
+    "abdominal_pain": (
+        "moderate",
+        "⚠️ MODERATE: Abdominal pain can have many causes. Avoid eating for 1-2 hours and sip water. "
+        "Apply a warm compress gently on the abdomen. "
+        "If pain is severe, concentrated on the right side, or accompanied by fever, see a doctor today."
+    ),
+    "sore_throat": (
+        "moderate",
+        "⚠️ MODERATE: A sore throat is often viral. Gargle with warm salt water 3x daily. "
+        "Drink warm fluids and rest your voice. "
+        "If you cannot swallow, have a high fever, or white patches in the throat, see a doctor."
+    ),
+    "nausea": (
+        "moderate",
+        "⚠️ MODERATE: Nausea can be caused by many factors. Sit upright or lie propped up. "
+        "Sip ginger tea or cold water. Avoid strong smells and fatty foods. "
+        "If persistent, consult a doctor."
+    ),
+
+    # ── MILD ────────────────────────────────────────────────────────────────
+    "nosebleed": (
+        "mild",
+        "ℹ️ MILD: For a nosebleed, sit upright and tilt your head slightly forward (NOT backward). "
+        "Pinch the soft part of your nose firmly for 10-15 minutes. "
+        "Apply a cold compress to the bridge of the nose. "
+        "If bleeding does not stop after 20 minutes, seek medical care."
+    ),
+    "fatigue": (
+        "mild",
+        "ℹ️ MILD: Fatigue often results from lack of sleep, dehydration, or stress. "
+        "Get 7-9 hours of sleep, drink 2-3 litres of water daily, and eat a balanced diet. "
+        "If fatigue persists more than 2 weeks or is sudden and severe, consult a doctor."
+    ),
+    "weakness": (
+        "mild",
+        "ℹ️ MILD: General weakness may be due to dehydration, poor nutrition, or lack of rest. "
+        "Rest, eat nutritious food, and drink plenty of water. "
+        "If weakness affects one side of the body or is sudden, seek emergency care immediately."
+    ),
+    "cold": (
+        "mild",
+        "ℹ️ MILD: A common cold typically resolves in 7-10 days. Rest, stay hydrated, and use "
+        "saline nasal drops to relieve congestion. Honey and lemon in warm water can help soothe symptoms. "
+        "See a doctor if symptoms worsen or you develop a high fever."
+    ),
+    "cough": (
+        "mild",
+        "ℹ️ MILD: For a cough, stay hydrated and breathe steam to loosen mucus. "
+        "Honey (for adults) can help soothe the throat. Avoid cold drinks and dusty environments. "
+        "See a doctor if the cough persists over 2 weeks or produces blood-tinged sputum."
+    ),
+    "eye_pain": (
+        "mild",
+        "ℹ️ MILD: Eye pain or redness may indicate irritation, infection, or strain. "
+        "Wash your eye gently with clean water. Avoid rubbing. "
+        "If pain is severe, vision is affected, or there is discharge, see a doctor or eye specialist today."
+    ),
+    "back_pain": (
+        "mild",
+        "ℹ️ MILD: Most back pain improves with rest and gentle movement. "
+        "Apply a warm compress and try gentle stretches. Avoid heavy lifting. "
+        "If pain radiates down the leg, is very severe, or follows an injury, see a doctor."
+    ),
+    "joint_pain": (
+        "mild",
+        "ℹ️ MILD: Joint pain may be caused by inflammation, injury, or arthritis. "
+        "Rest the affected joint and apply ice for 20 minutes. "
+        "If swelling, redness, or fever accompanies the pain, consult a doctor."
+    ),
+    "body_pain": (
+        "mild",
+        "ℹ️ MILD: Generalised body aches are often associated with viral illness or exertion. "
+        "Rest, drink fluids, and take paracetamol as directed. "
+        "If body pain is severe or accompanied by high fever, consult a doctor."
+    ),
+    "skin_rash": (
+        "mild",
+        "ℹ️ MILD: Avoid scratching the rash. Apply a fragrance-free moisturiser or calamine lotion. "
+        "If the rash is spreading rapidly, blistering, or accompanied by facial swelling or difficulty breathing, "
+        "seek emergency care immediately as it may indicate a severe allergic reaction."
+    ),
+    "diarrhea": (
+        "mild",
+        "ℹ️ MILD: Drink plenty of ORS (oral rehydration solution) or electrolyte fluids to prevent dehydration. "
+        "Eat bland foods (rice, bananas, toast). Avoid dairy and fatty foods. "
+        "See a doctor if diarrhea contains blood, lasts over 48 hours, or is accompanied by high fever."
+    ),
+    "constipation": (
+        "mild",
+        "ℹ️ MILD: Increase water intake (8-10 glasses/day), eat more fibre-rich foods (fruits, vegetables, whole grains), "
+        "and exercise regularly. Prune juice may help. "
+        "See a doctor if constipation lasts more than 2 weeks or is accompanied by severe pain or bleeding."
+    ),
+}
+
+# Keywords that always trigger emergency, regardless of extracted canonical key
+_CRITICAL_SYMPTOMS: frozenset[str] = frozenset([
+    "stroke_sign", "thunderclap_headache", "ear_bleeding", "head_trauma_bleed",
+    "seizure", "loss_of_consciousness", "not_breathing", "chest_pain", "breathing_difficulty"
+])
+
+
+def _extract_symptom_from_text(text: str) -> tuple[str | None, str | None]:
+    """
+    Scans the cleaned English text for known synonym phrases and
+    returns (canonical_key, matched_phrase) for the highest-priority
+    (longest) match, or (None, None) if nothing found.
+    Longer phrases are checked first to prefer specific matches
+    (e.g. "worst headache" over "headache").
+    """
+    text_lower = text.lower().strip()
+    # Sort by phrase length descending so multi-word phrases win
+    sorted_synonyms = sorted(_SYNONYM_MAP.keys(), key=len, reverse=True)
+    for phrase in sorted_synonyms:
+        if phrase in text_lower:
+            return _SYNONYM_MAP[phrase], phrase
+    return None, None
+
+
+@app.route('/api/chat', methods=['POST'])
+@limiter.limit("60 per minute")
+def chat():
+    """
+    The hardcoded AI-engine chat endpoint.
+
+    Request JSON:
+        {
+            "text": "<English text from user>",
+            "age":  30,           (optional, default 30)
+            "sex":  "male"        (optional, default "male")
+        }
+
+    Response JSON:
+        {
+            "ok":            true,
+            "is_emergency":  true | false,
+            "triage_level":  "critical" | "moderate" | "mild" | "unknown",
+            "label":         "Critical / Emergency" | "Consult a Doctor" | "Minor / Self-Care" | "Unknown",
+            "response":      "<advice string>",
+            "symptom_key":   "<canonical key>",
+            "matched_phrase":"<phrase that triggered the match>",
+            "source":        "knowledge_base" | "triage_fallback" | "greeting" | "unclear"
+        }
+
+    WHY STRUCTURED:
+        The JS frontend reads `is_emergency` to decide whether to show
+        the SOS countdown modal.  The `triage_level` is used to colour-code
+        the chat bubble.  The `response` field is the human-readable advice.
+    """
+    data  = request.get_json(silent=True) or {}
+    text  = (data.get("text") or "").strip()
+
+    if not text:
+        return jsonify({"ok": False, "error": "'text' field is required"}), 400
+
+    logger.info("[Chat] Input: %s", text[:120])
+
+    # ── Step 0: Greeting passthrough ────────────────────────────────────────
+    greeting_resp = check_greeting(text.lower())
+    if greeting_resp:
+        return jsonify({
+            "ok":            True,
+            "is_emergency":  False,
+            "triage_level":  "none",
+            "label":         "Greeting",
+            "response":      greeting_resp,
+            "symptom_key":   None,
+            "matched_phrase": None,
+            "source":        "greeting"
+        })
+
+    # ── Step 1: Synonym → canonical key extraction ──────────────────────────
+    symptom_key, matched_phrase = _extract_symptom_from_text(text)
+    logger.info("[Chat] Extracted key='%s' phrase='%s'", symptom_key, matched_phrase)
+
+    if symptom_key and symptom_key in _SYMPTOM_INFO:
+        severity, response_text = _SYMPTOM_INFO[symptom_key]
+        is_emergency = symptom_key in _CRITICAL_SYMPTOMS
+
+        label_map = {
+            "critical": "Critical / Emergency",
+            "moderate": "Consult a Doctor",
+            "mild":     "Minor / Self-Care",
+        }
+        return jsonify({
+            "ok":            True,
+            "is_emergency":  is_emergency,
+            "triage_level":  severity,
+            "label":         label_map.get(severity, severity.title()),
+            "response":      response_text,
+            "symptom_key":   symptom_key,
+            "matched_phrase": matched_phrase,
+            "source":        "knowledge_base"
+        })
+
+    # ── Step 2: NLP keyword extraction → triage fallback ────────────────────
+    extracted_kws = extract_medical_keywords(text)
+    logger.info("[Chat] NLP keywords: %s", extracted_kws)
+
+    if extracted_kws:
+        # Try each extracted keyword against synonym map
+        for kw in extracted_kws:
+            sym_key, phrase = _extract_symptom_from_text(kw)
+            if sym_key and sym_key in _SYMPTOM_INFO:
+                severity, response_text = _SYMPTOM_INFO[sym_key]
+                is_emergency = sym_key in _CRITICAL_SYMPTOMS
+                label_map = {"critical":"Critical / Emergency","moderate":"Consult a Doctor","mild":"Minor / Self-Care"}
+                return jsonify({
+                    "ok":            True,
+                    "is_emergency":  is_emergency,
+                    "triage_level":  severity,
+                    "label":         label_map.get(severity, severity.title()),
+                    "response":      response_text,
+                    "symptom_key":   sym_key,
+                    "matched_phrase": phrase,
+                    "source":        "knowledge_base"
+                })
+
+        # Keywords found but no knowledge-base match → use _keyword_triage
+        triage = _keyword_triage(text)
+        level_to_triage = {
+            "EMERGENCY":    ("critical", True,  "Critical / Emergency"),
+            "CONSULTATION": ("moderate", False, "Consult a Doctor"),
+            "SELF_CARE":    ("mild",     False, "Minor / Self-Care"),
+        }
+        sev, emer, lbl = level_to_triage.get(triage["triage_level"], ("mild", False, "Minor / Self-Care"))
+        return jsonify({
+            "ok":            True,
+            "is_emergency":  emer,
+            "triage_level":  sev,
+            "label":         lbl,
+            "response":      triage["advice"],
+            "symptom_key":   None,
+            "matched_phrase": None,
+            "source":        "triage_fallback"
+        })
+
+    # ── Step 3: Nothing detected ─────────────────────────────────────────────
+    logger.warning("[Chat] No symptoms detected in: '%s'", text[:80])
+    return jsonify({
+        "ok":            True,
+        "is_emergency":  False,
+        "triage_level":  "unknown",
+        "label":         "Unknown",
+        "response": (
+            "I'm having trouble understanding your symptoms. "
+            "Could you please rephrase? For example: "
+            "'I have chest pain and shortness of breath' or "
+            "'My head hurts badly and my face is drooping'."
+        ),
+        "symptom_key":   None,
+        "matched_phrase": None,
+        "source":        "unclear"
+    })
+
 if __name__ == '__main__':
     print("\n" + "="*70)
     print("🚀 NEUROBUDDYY.AI BACKEND SERVER - ZERO DAY CODERS")
