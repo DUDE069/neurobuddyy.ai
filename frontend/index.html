@@ -8260,34 +8260,6 @@ if (!peer || peer.destroyed) {
 keepPeerAlive();
 console.groupEnd();
 
-const historyBtn = document.getElementById('historyBtn');
-const historySubmenu = document.getElementById('historySubmenu');
-
-if (historyBtn && historySubmenu) {
-  historyBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    historySubmenu.style.display =
-      historySubmenu.style.display === 'block' ? 'none' : 'block';
-  });
-
-  document.addEventListener('click', () => {
-    historySubmenu.style.display = 'none';
-  });
-}
-
-document.getElementById('chatHistoryBtn')?.addEventListener('click', () => {
-  toggleChatHistory();
-});
-
-document.getElementById('patientHistoryBtn')?.addEventListener('click', () => {
-  alert('Patient/Doctor history view will be added later.');
-});
-
-document.getElementById('neuroHistoryBtn')?.addEventListener('click', () => {
-  // will open NeuroScore side panel in next step
-  openNeuroHistoryPanel();
-});
-
 
 // NeuroScore History Panel
 const neuroHistoryPanel = document.getElementById('neuroHistoryPanel');
