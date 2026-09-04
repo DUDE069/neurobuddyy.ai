@@ -3847,6 +3847,8 @@ function closeChatHistory() {
   const panel = document.getElementById('chatHistoryPanel');
   if (panel) {
     panel.classList.remove('open');
+    panel.classList.remove('active-modal');
+    if (typeof closeMobilePanels === 'function') closeMobilePanels();
     console.log('Chat history panel closed');
   }
 }
@@ -6226,8 +6228,10 @@ function closeGallery() {
   const panel = document.getElementById('galleryPanel');
   const content = document.getElementById('galleryContent');
   panel.classList.remove('open');
+  panel.classList.remove('active-modal');
   panel.style.width = '0';
   content.style.display = 'none';
+  if (typeof closeMobilePanels === 'function') closeMobilePanels();
 }
 
 // updated showImageInfo uses new modal directly
