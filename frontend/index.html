@@ -34,7 +34,7 @@
   <script type="module">
     // Import Firebase modules
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
-    import { getFirestore, collection, addDoc, getDocs,getDoc, query, where, updateDoc, doc, serverTimestamp, orderBy, limit, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import { getFirestore, collection, addDoc, getDocs, getDoc, setDoc, query, where, updateDoc, doc, serverTimestamp, orderBy, limit, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
     // ✅ Firebase Authentication — includes GoogleAuthProvider for one-click Google Sign-In
     import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, updatePassword, EmailAuthProvider, reauthenticateWithCredential, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
@@ -56,7 +56,7 @@
     window.firebaseDB = db;
     window.firebaseApp = app;
     window.firebaseAuth = auth;
-    window.firestoreFunctions = { collection, addDoc, getDocs,getDoc, query, where, updateDoc, doc, serverTimestamp, orderBy, limit, deleteDoc, onSnapshot };
+    window.firestoreFunctions = { collection, addDoc, getDocs, getDoc, setDoc, query, where, updateDoc, doc, serverTimestamp, orderBy, limit, deleteDoc, onSnapshot };
     window.authFunctions = {
       createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged,
       sendPasswordResetEmail, updatePassword, EmailAuthProvider, reauthenticateWithCredential,
@@ -1526,7 +1526,745 @@ body {
   #historySubmenu button { display: block; width: 100%; text-align: left; padding: 10px; border: none; background: transparent; }
 }
 
+
+/* ═══════════════════════════════════════════════════════════════════
+   🎨 NEUROBUDDYY DESIGN SYSTEM — Liquid Glass + Dark/Light Theme
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── Theme Tokens (Light Mode — Default) ── */
+:root {
+  /* Core palette */
+  --nb-bg-primary: #f0f4f8;
+  --nb-bg-secondary: #ffffff;
+  --nb-bg-tertiary: #f9fafb;
+  --nb-text-primary: #1e293b;
+  --nb-text-secondary: #475569;
+  --nb-text-muted: #94a3b8;
+  --nb-accent: #2563eb;
+  --nb-accent-glow: rgba(37, 99, 235, 0.25);
+  --nb-accent-light: #dbeafe;
+  --nb-border: rgba(0, 0, 0, 0.08);
+  --nb-border-strong: rgba(0, 0, 0, 0.15);
+
+  /* Glass tokens */
+  --nb-glass-bg: rgba(255, 255, 255, 0.72);
+  --nb-glass-border: rgba(255, 255, 255, 0.5);
+  --nb-glass-blur: 16px;
+  --nb-glass-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+  --nb-glass-shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.1);
+
+  /* Topbar */
+  --nb-topbar-bg: rgba(6, 0, 0, 0.88);
+  --nb-topbar-blur: 20px;
+  --nb-topbar-text: #ffffff;
+
+  /* Sidebar */
+  --nb-sidebar-bg: rgba(212, 250, 255, 0.75);
+  --nb-sidebar-border: rgba(168, 235, 249, 0.6);
+
+  /* Chat bubbles */
+  --nb-bot-bg: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  --nb-bot-text: #ffffff;
+  --nb-user-bg: linear-gradient(135deg, #e0f2fe 0%, #d1fae5 100%);
+  --nb-user-text: #1e293b;
+
+  /* Input */
+  --nb-input-bg: rgba(248, 250, 252, 0.9);
+  --nb-input-border: rgba(148, 163, 184, 0.4);
+  --nb-input-focus-border: #3b82f6;
+  --nb-input-focus-glow: rgba(59, 130, 246, 0.25);
+
+  /* Modal */
+  --nb-modal-bg: rgba(255, 255, 255, 0.92);
+  --nb-modal-overlay: rgba(0, 0, 0, 0.5);
+
+  /* Right bar */
+  --nb-rightbar-bg: rgba(255, 255, 255, 0.8);
+
+  /* Transition speed */
+  --nb-transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* History panel */
+  --nb-history-bg: rgba(255, 255, 255, 0.85);
+  --nb-history-item-bg: rgba(249, 250, 251, 0.9);
+  --nb-history-item-hover: rgba(224, 242, 254, 0.9);
+}
+
+/* ── Dark Mode ── */
+[data-theme="dark"] {
+  --nb-bg-primary: #0a0e1a;
+  --nb-bg-secondary: #111827;
+  --nb-bg-tertiary: #1e293b;
+  --nb-text-primary: #e2e8f0;
+  --nb-text-secondary: #94a3b8;
+  --nb-text-muted: #64748b;
+  --nb-accent: #60a5fa;
+  --nb-accent-glow: rgba(96, 165, 250, 0.3);
+  --nb-accent-light: rgba(37, 99, 235, 0.2);
+  --nb-border: rgba(255, 255, 255, 0.08);
+  --nb-border-strong: rgba(255, 255, 255, 0.15);
+
+  --nb-glass-bg: rgba(17, 24, 39, 0.65);
+  --nb-glass-border: rgba(255, 255, 255, 0.1);
+  --nb-glass-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+  --nb-glass-shadow-hover: 0 8px 40px rgba(0, 0, 0, 0.4);
+
+  --nb-topbar-bg: rgba(6, 0, 0, 0.75);
+  --nb-topbar-blur: 24px;
+
+  --nb-sidebar-bg: rgba(17, 24, 39, 0.8);
+  --nb-sidebar-border: rgba(55, 65, 81, 0.5);
+
+  --nb-bot-bg: linear-gradient(135deg, #1e40af 0%, #1d4ed8 100%);
+  --nb-user-bg: linear-gradient(135deg, rgba(30, 64, 175, 0.3) 0%, rgba(6, 95, 70, 0.3) 100%);
+  --nb-user-text: #e2e8f0;
+
+  --nb-input-bg: rgba(30, 41, 59, 0.8);
+  --nb-input-border: rgba(100, 116, 139, 0.4);
+  --nb-input-focus-border: #60a5fa;
+  --nb-input-focus-glow: rgba(96, 165, 250, 0.3);
+
+  --nb-modal-bg: rgba(17, 24, 39, 0.92);
+  --nb-modal-overlay: rgba(0, 0, 0, 0.75);
+
+  --nb-rightbar-bg: rgba(17, 24, 39, 0.8);
+
+  --nb-history-bg: rgba(17, 24, 39, 0.88);
+  --nb-history-item-bg: rgba(30, 41, 59, 0.7);
+  --nb-history-item-hover: rgba(37, 99, 235, 0.2);
+}
+
+/* ── Global Theme Application ── */
+body {
+  background: var(--nb-bg-primary) !important;
+  color: var(--nb-text-primary) !important;
+  font-family: 'Noto Sans', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+  transition: background var(--nb-transition), color var(--nb-transition) !important;
+}
+
+/* Dark mode subtle gradient background */
+[data-theme="dark"] body {
+  background: linear-gradient(135deg, #0a0e1a 0%, #1a1040 50%, #0f172a 100%) !important;
+}
+
+/* ── Topbar Glass ── */
+.topbar {
+  background: var(--nb-topbar-bg) !important;
+  backdrop-filter: blur(var(--nb-topbar-blur)) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(var(--nb-topbar-blur)) saturate(180%) !important;
+  border-bottom: 1px solid var(--nb-border) !important;
+  transition: background var(--nb-transition) !important;
+}
+
+/* ── Sidebar Glass ── */
+.leftbar {
+  background: var(--nb-sidebar-bg) !important;
+  backdrop-filter: blur(var(--nb-glass-blur)) !important;
+  -webkit-backdrop-filter: blur(var(--nb-glass-blur)) !important;
+  border-right-color: var(--nb-sidebar-border) !important;
+  transition: background var(--nb-transition), border-color var(--nb-transition) !important;
+}
+
+.leftbar .menu li {
+  background: var(--nb-glass-bg) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  border: 1px solid var(--nb-glass-border) !important;
+  color: var(--nb-text-primary) !important;
+  transition: all var(--nb-transition) !important;
+}
+
+.leftbar .menu li:hover {
+  background: var(--nb-accent) !important;
+  color: #fff !important;
+  transform: translateX(4px) !important;
+  box-shadow: 0 4px 16px var(--nb-accent-glow) !important;
+}
+
+/* ── Chat Section Glass ── */
+.chat-section {
+  background: var(--nb-bg-tertiary) !important;
+  transition: background var(--nb-transition) !important;
+}
+
+[data-theme="dark"] .chat-section {
+  background: rgba(15, 23, 42, 0.5) !important;
+}
+
+.chat-window {
+  background: transparent !important;
+}
+
+/* ── Chat Bubbles ── */
+.bot-msg {
+  background: var(--nb-bot-bg) !important;
+  color: var(--nb-bot-text) !important;
+  border-radius: 18px 18px 18px 4px !important;
+  box-shadow: 0 2px 12px rgba(37, 99, 235, 0.15) !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+  animation: nb-msg-in 0.35s ease-out !important;
+}
+
+.bot-msg:hover {
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 20px rgba(37, 99, 235, 0.2) !important;
+}
+
+.user-msg {
+  background: var(--nb-user-bg) !important;
+  color: var(--nb-user-text) !important;
+  border-radius: 18px 18px 4px 18px !important;
+  border: 1px solid var(--nb-glass-border) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06) !important;
+  transition: transform 0.2s ease !important;
+  animation: nb-msg-in 0.35s ease-out !important;
+}
+
+@keyframes nb-msg-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ── Search Bar / Input Capsule — PHASE 2 FIX ── */
+.search-bar {
+  background: var(--nb-glass-bg) !important;
+  backdrop-filter: blur(var(--nb-glass-blur)) !important;
+  -webkit-backdrop-filter: blur(var(--nb-glass-blur)) !important;
+  border: 1.5px solid var(--nb-border-strong) !important;
+  border-top: 1.5px solid var(--nb-border-strong) !important;
+  box-shadow: var(--nb-glass-shadow) !important;
+  border-radius: 30px !important;
+  padding: 8px 12px !important;
+  margin: 8px 12px 12px !important;
+  transition: all var(--nb-transition) !important;
+}
+
+.search-bar:focus-within {
+  border-color: var(--nb-input-focus-border) !important;
+  box-shadow: 0 0 0 3px var(--nb-input-focus-glow), var(--nb-glass-shadow) !important;
+}
+
+/* ── Chat Input — PHASE 2 VISIBILITY FIX ── */
+.search-bar input,
+#userInput {
+  background: var(--nb-input-bg) !important;
+  border: 2px solid var(--nb-input-border) !important;
+  border-radius: 20px !important;
+  padding: 10px 16px !important;
+  font-size: 0.95rem !important;
+  color: var(--nb-text-primary) !important;
+  transition: all var(--nb-transition) !important;
+  min-height: 20px !important;
+}
+
+.search-bar input:focus,
+#userInput:focus {
+  border-color: var(--nb-input-focus-border) !important;
+  box-shadow: 0 0 0 3px var(--nb-input-focus-glow), inset 0 1px 4px rgba(0,0,0,0.06) !important;
+  background: var(--nb-bg-secondary) !important;
+  outline: none !important;
+}
+
+.search-bar input::placeholder,
+#userInput::placeholder {
+  color: var(--nb-text-muted) !important;
+  opacity: 0.8 !important;
+}
+
+/* ── Right Bar Glass ── */
+.rightbar {
+  background: var(--nb-rightbar-bg) !important;
+  backdrop-filter: blur(var(--nb-glass-blur)) !important;
+  -webkit-backdrop-filter: blur(var(--nb-glass-blur)) !important;
+  border-left: 1px solid var(--nb-border) !important;
+  transition: background var(--nb-transition), border-color var(--nb-transition) !important;
+}
+
+[data-theme="dark"] .rightbar {
+  color: var(--nb-text-primary) !important;
+}
+
+/* ── Modal Glass ── */
+.modal-overlay {
+  background: var(--nb-modal-overlay) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+.modal-content {
+  background: var(--nb-modal-bg) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border: 1px solid var(--nb-glass-border) !important;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255,255,255,0.1) !important;
+  transition: background var(--nb-transition) !important;
+}
+
+[data-theme="dark"] .modal-content {
+  color: var(--nb-text-primary) !important;
+}
+
+[data-theme="dark"] .modal-content h2,
+[data-theme="dark"] .modal-content h3 {
+  color: var(--nb-text-primary) !important;
+}
+
+[data-theme="dark"] .modal-content p,
+[data-theme="dark"] .modal-content label {
+  color: var(--nb-text-secondary) !important;
+}
+
+[data-theme="dark"] .form-group input,
+[data-theme="dark"] .form-group select {
+  background: var(--nb-input-bg) !important;
+  color: var(--nb-text-primary) !important;
+  border-color: var(--nb-border-strong) !important;
+}
+
+/* ── Chat History Panel Glass ── */
+#chatHistoryPanel {
+  background: var(--nb-history-bg) !important;
+  backdrop-filter: blur(var(--nb-glass-blur)) !important;
+  -webkit-backdrop-filter: blur(var(--nb-glass-blur)) !important;
+  border-right-color: var(--nb-border) !important;
+  transition: background var(--nb-transition), width 0.3s ease !important;
+}
+
+.history-header {
+  color: var(--nb-accent) !important;
+  border-bottom-color: var(--nb-border) !important;
+}
+
+.history-item {
+  background: var(--nb-history-item-bg) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  border: 1px solid var(--nb-border) !important;
+  color: var(--nb-text-primary) !important;
+  transition: all var(--nb-transition) !important;
+}
+
+.history-item:hover {
+  background: var(--nb-history-item-hover) !important;
+  border-color: var(--nb-accent) !important;
+  transform: translateX(4px) !important;
+  box-shadow: 0 4px 16px var(--nb-accent-glow) !important;
+}
+
+.history-title {
+  color: var(--nb-text-primary) !important;
+}
+
+.history-time {
+  color: var(--nb-text-muted) !important;
+}
+
+/* ── Buttons — Glass Enhanced ── */
+.btn.send,
+.search-bar .btn.send {
+  background: linear-gradient(135deg, var(--nb-accent) 0%, #1d4ed8 100%) !important;
+  border: none !important;
+  box-shadow: 0 4px 12px var(--nb-accent-glow) !important;
+  transition: all 0.2s ease !important;
+}
+
+.btn.send:hover {
+  transform: scale(1.08) !important;
+  box-shadow: 0 6px 20px var(--nb-accent-glow) !important;
+}
+
+.emergency {
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3) !important;
+  transition: all 0.2s ease !important;
+  border-radius: 12px !important;
+}
+
+.emergency:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 8px 24px rgba(220, 38, 38, 0.4) !important;
+}
+
+.connect-doctor {
+  background: linear-gradient(135deg, var(--nb-accent) 0%, #1d4ed8 100%) !important;
+  box-shadow: 0 4px 12px var(--nb-accent-glow) !important;
+  border-radius: 12px !important;
+  transition: all 0.2s ease !important;
+}
+
+.connect-doctor:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 8px 24px var(--nb-accent-glow) !important;
+}
+
+/* ── Chromatic Aberration — Action Buttons ── */
+@keyframes nb-chromatic {
+  0%, 100% { text-shadow: -0.5px 0 rgba(255, 0, 110, 0.4), 0.5px 0 rgba(0, 212, 255, 0.4); }
+  50%      { text-shadow: -1px 0 rgba(255, 0, 110, 0.6), 1px 0 rgba(0, 212, 255, 0.6); }
+}
+
+@keyframes nb-chromatic-glow {
+  0%, 100% { box-shadow: -1px 0 8px rgba(255, 0, 110, 0.15), 1px 0 8px rgba(0, 212, 255, 0.15), 0 4px 12px var(--nb-accent-glow); }
+  50%      { box-shadow: -2px 0 12px rgba(255, 0, 110, 0.25), 2px 0 12px rgba(0, 212, 255, 0.25), 0 4px 12px var(--nb-accent-glow); }
+}
+
+.btn.send:hover,
+.connect-doctor:hover {
+  animation: nb-chromatic-glow 1.5s ease-in-out infinite !important;
+}
+
+/* Chromatic aberration on loading indicator */
+#loading-msg,
+#triage-loading-msg {
+  animation: nb-chromatic 1.2s ease-in-out infinite, nb-msg-in 0.35s ease-out !important;
+}
+
+/* ── Theme Toggle in Settings ── */
+.nb-theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--nb-glass-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--nb-glass-border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all var(--nb-transition);
+  margin-bottom: 5px;
+  font-size: 0.9rem;
+  color: var(--nb-text-primary);
+  font-weight: 500;
+}
+
+.nb-theme-toggle:hover {
+  background: var(--nb-accent) !important;
+  color: #fff !important;
+}
+
+.nb-theme-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  background: #94a3b8;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.3s;
+  flex-shrink: 0;
+}
+
+.nb-theme-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.3s;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+}
+
+[data-theme="dark"] .nb-theme-switch {
+  background: var(--nb-accent);
+}
+
+[data-theme="dark"] .nb-theme-switch::after {
+  transform: translateX(20px);
+}
+
+/* ── New Chat Button ── */
+.nb-new-chat-btn {
+  width: 100%;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.nb-new-chat-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.3);
+}
+
+/* ── Session Loading Spinner ── */
+.nb-session-loader {
+  position: fixed;
+  inset: 0;
+  background: var(--nb-modal-overlay);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 20000;
+  gap: 16px;
+}
+
+.nb-spinner {
+  width: 44px;
+  height: 44px;
+  border: 3.5px solid var(--nb-border);
+  border-top-color: var(--nb-accent);
+  border-radius: 50%;
+  animation: nb-spin 0.8s linear infinite;
+}
+
+@keyframes nb-spin {
+  to { transform: rotate(360deg); }
+}
+
+.nb-session-loader p {
+  color: var(--nb-text-primary);
+  font-size: 0.95rem;
+  font-weight: 500;
+  margin: 0;
+}
+
+/* ── History Item — Session Info ── */
+.nb-history-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.nb-history-badge {
+  background: var(--nb-accent-light);
+  color: var(--nb-accent);
+  font-size: 0.7rem;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-weight: 600;
+}
+
+/* ── Location / Hospital form dark mode fix ── */
+[data-theme="dark"] .location-form {
+  background: var(--nb-bg-tertiary) !important;
+  border-color: var(--nb-border-strong) !important;
+}
+
+[data-theme="dark"] .location-input {
+  background: var(--nb-input-bg) !important;
+  color: var(--nb-text-primary) !important;
+  border-color: var(--nb-border-strong) !important;
+}
+
+[data-theme="dark"] .location-title {
+  color: var(--nb-accent) !important;
+}
+
+/* ── Doctor cards dark mode ── */
+[data-theme="dark"] .doctor-card {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.15) 100%) !important;
+  color: var(--nb-text-primary) !important;
+}
+
+[data-theme="dark"] .doctor-name {
+  color: var(--nb-text-primary) !important;
+}
+
+[data-theme="dark"] .doctor-specialty {
+  color: var(--nb-text-secondary) !important;
+}
+
+/* ── Settings menu dark mode ── */
+[data-theme="dark"] .settings {
+  background: var(--nb-glass-bg) !important;
+  color: var(--nb-text-primary) !important;
+  border: 1px solid var(--nb-glass-border) !important;
+}
+
+/* ── Suggestions box theming ── */
+.suggestions-box {
+  background: var(--nb-glass-bg) !important;
+  backdrop-filter: blur(var(--nb-glass-blur)) !important;
+  -webkit-backdrop-filter: blur(var(--nb-glass-blur)) !important;
+  border-color: var(--nb-accent) !important;
+}
+
+.suggestion-item {
+  background: var(--nb-bg-tertiary) !important;
+  color: var(--nb-text-primary) !important;
+  transition: all 0.2s ease !important;
+}
+
+.suggestion-item:hover {
+  background: var(--nb-accent) !important;
+  color: #fff !important;
+}
+
+/* ── Scrollbar theming ── */
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #475569 !important;
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: #64748b !important;
+}
+
+/* ── Sidebar overlay backdrop ── */
+#sidebarOverlay {
+  backdrop-filter: blur(4px) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
+}
+
+/* ── About modal dark mode ── */
+[data-theme="dark"] #aboutModal > div {
+  background: var(--nb-bg-secondary) !important;
+  color: var(--nb-text-primary) !important;
+}
+
+[data-theme="dark"] #aboutModal section p,
+[data-theme="dark"] #aboutModal section li,
+[data-theme="dark"] #aboutModal section ol {
+  color: var(--nb-text-secondary) !important;
+}
+
+/* ── Role modal / Auth modal dark mode ── */
+[data-theme="dark"] .role-modal {
+  background: var(--nb-modal-bg) !important;
+  color: var(--nb-text-primary) !important;
+}
+
+[data-theme="dark"] .role-modal h2 {
+  color: var(--nb-accent) !important;
+}
+
+[data-theme="dark"] .role-modal p {
+  color: var(--nb-text-secondary) !important;
+}
+
+/* ── Auth divider dark mode ── */
+[data-theme="dark"] .auth-divider {
+  color: var(--nb-text-muted) !important;
+}
+
+/* ── Google button dark mode ── */
+[data-theme="dark"] .btn-google {
+  background: var(--nb-bg-tertiary) !important;
+  color: var(--nb-text-primary) !important;
+  border-color: var(--nb-border-strong) !important;
+}
+
+/* ── Micro-animations for interactivity ── */
+.menu li,
+.history-item,
+.btn-role,
+.connect-doctor,
+.emergency,
+.btn.send,
+.btn-submit,
+.nb-new-chat-btn,
+.nb-theme-toggle {
+  will-change: transform;
+}
+
+/* ── Glassmorphism shimmer on hover ── */
+@keyframes nb-glass-shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+/* ── LangSelect dark mode ── */
+[data-theme="dark"] #langSelect {
+  background: var(--nb-bg-tertiary) !important;
+  color: var(--nb-text-primary) !important;
+  border-color: var(--nb-border-strong) !important;
+}
+
+[data-theme="dark"] #speechLangSelect {
+  background: var(--nb-bg-tertiary) !important;
+  color: var(--nb-text-primary) !important;
+  border-color: var(--nb-border-strong) !important;
+}
+
+/* ── Top typing box dark mode ── */
+[data-theme="dark"] .top-typing-box {
+  background: linear-gradient(135deg, rgba(17, 153, 142, 0.7) 0%, rgba(56, 239, 125, 0.5) 100%) !important;
+}
+
+/* ── Gallery panel dark mode ── */
+[data-theme="dark"] #galleryPanel,
+[data-theme="dark"] #galleryContent {
+  background: var(--nb-bg-secondary) !important;
+  color: var(--nb-text-primary) !important;
+}
+
+[data-theme="dark"] #galleryGrid > div {
+  background: var(--nb-bg-tertiary) !important;
+  color: var(--nb-text-primary) !important;
+}
+
+[data-theme="dark"] #galleryGrid h4 {
+  color: var(--nb-text-primary) !important;
+}
+
+[data-theme="dark"] #galleryGrid p {
+  color: var(--nb-text-secondary) !important;
+}
+
+/* ── Patient profile modal dark mode ── */
+[data-theme="dark"] #userProfileModal .modal-content div[style*="background: linear-gradient"],
+[data-theme="dark"] #userProfileModal .modal-content div[style*="background: white"] {
+  color: var(--nb-text-primary) !important;
+}
+
+/* ── History submenu button styling ── */
+.submenu button {
+  color: var(--nb-text-primary) !important;
+  transition: all 0.2s ease !important;
+}
+
+.submenu button:hover {
+  background: var(--nb-accent-light) !important;
+  color: var(--nb-accent) !important;
+}
+
+[data-theme="dark"] .submenu {
+  background: var(--nb-bg-secondary) !important;
+  border: 1px solid var(--nb-border) !important;
+}
+
+[data-theme="dark"] .submenu button:hover {
+  background: rgba(96, 165, 250, 0.15) !important;
+  color: var(--nb-accent) !important;
+}
+
+/* ── History-main-btn styling ── */
+.history-main-btn {
+  color: var(--nb-text-primary) !important;
+  transition: color var(--nb-transition) !important;
+}
+
+/* ── Neuro history panel dark ── */
+[data-theme="dark"] .side-panel {
+  background: var(--nb-bg-secondary) !important;
+  color: var(--nb-text-primary) !important;
+}
+
+/* ── Container ── */
+.container {
+  background: transparent !important;
+}
+
   </style>
+
   <!-- visualViewport logic for precise mobile height handling -->
   <script>
     function setVVH() {
@@ -3071,14 +3809,26 @@ function toggleChatHistory() {
     return;
   }
   
-  // Toggle panel open/close
-  if (panel.classList.contains('open')) {
-    panel.classList.remove('open');
-    console.log('Chat history panel closed');
+  if (window.innerWidth <= 768) {
+    if (panel.classList.contains('active-modal')) {
+      panel.classList.remove('active-modal');
+    } else {
+      panel.classList.add('active-modal');
+      const overlay = document.getElementById('sidebarOverlay');
+      if (sidebar) sidebar.classList.remove('open');
+      if (overlay) overlay.style.display = 'none';
+      loadChatHistoryUI();
+    }
   } else {
-    panel.classList.add('open');
-    console.log('Chat history panel opened');
-    loadChatHistoryUI(); // Load history when opening
+    // Toggle panel open/close
+    if (panel.classList.contains('open')) {
+      panel.classList.remove('open');
+      console.log('Chat history panel closed');
+    } else {
+      panel.classList.add('open');
+      console.log('Chat history panel opened');
+      loadChatHistoryUI(); // Load history when opening
+    }
   }
 }
 
@@ -3114,36 +3864,23 @@ async function loadChatHistoryUI() {
         history.push({
           id: doc.id,
           title: data.title,
-          timestamp: data.timestamp ? data.timestamp.toDate().toISOString() : new Date().toISOString(),
+          timestamp: data.timestamp ? (data.timestamp.toDate ? data.timestamp.toDate().toISOString() : data.timestamp) : new Date().toISOString(),
           isFirebase: true,
           data: sessionData
         });
       });
     } else {
       // 2. Fallback to localStorage
-      const saved = localStorage.getItem('chatHistory');
-      if (saved) {
-        history = JSON.parse(saved);
-      }
-    }
-    
-    if (history.length === 0) {
-      // 2. Fallback to localStorage if Firebase is empty or skipped
-      const saved = localStorage.getItem('chatHistory') || localStorage.getItem('neurobuddy_sessions');
+      const saved = localStorage.getItem('neurobuddy_sessions');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          history = parsed;
-        } else {
-          // Object format (neurobuddy_sessions)
-          history = Object.values(parsed).map(s => ({
-            id: s.id || Math.random().toString(),
-            title: s.title || 'Chat',
-            timestamp: s.timestamp || new Date().toISOString(),
-            isFirebase: false,
-            data: s
-          }));
-        }
+        history = Object.values(parsed).map(s => ({
+          id: s.id || Math.random().toString(),
+          title: s.title || 'Chat',
+          timestamp: s.timestamp || new Date().toISOString(),
+          isFirebase: false,
+          data: s
+        })).sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp));
       }
     }
     
@@ -3157,12 +3894,15 @@ async function loadChatHistoryUI() {
     history.forEach(item => {
       const date = new Date(item.timestamp);
       const timeAgo = getTimeAgo(date);
-      const safeTitle = item.title ? item.title.replace(/'/g, "\\'").replace(/"/g, '&quot;') : 'Chat';
+      const msgCount = item.data?.messages ? item.data.messages.length : 0;
       
       html += `
-        <div class="history-item" onclick="loadHistoryItem('${safeTitle}')">
+        <div class="history-item" onclick="restoreSession('${item.id}', ${item.isFirebase})">
           <div class="history-title">${item.title || 'Chat'}</div>
-          <div class="history-time">${timeAgo}</div>
+          <div class="nb-history-meta">
+            <span class="nb-history-badge">${msgCount} msgs</span>
+            <span class="history-time">${timeAgo}</span>
+          </div>
         </div>
       `;
     });
@@ -3170,64 +3910,117 @@ async function loadChatHistoryUI() {
     historyList.innerHTML = html;
   } catch (error) {
     console.error('Error loading chat history:', error);
-    // Fallback to localStorage if Firebase failed (e.g. permission error)
-    try {
-      const saved = localStorage.getItem('chatHistory') || localStorage.getItem('neurobuddy_sessions');
-      if (saved) {
-        let history = [];
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          history = parsed;
-        } else {
-          history = Object.values(parsed).map(s => ({
-            id: s.id || Math.random().toString(),
-            title: s.title || 'Chat',
-            timestamp: s.timestamp || new Date().toISOString(),
-            isFirebase: false,
-            data: s
-          }));
-        }
-        if (history.length > 0) {
-          let html = '';
-          history.forEach(item => {
-            const date = new Date(item.timestamp);
-            const timeAgo = getTimeAgo(date);
-            const safeTitle = item.title ? item.title.replace(/'/g, "\\'").replace(/"/g, '&quot;') : 'Chat';
-            html += `
-              <div class="history-item" onclick="loadHistoryItem('${safeTitle}')">
-                <div class="history-title">${item.title || 'Chat'}</div>
-                <div class="history-time">${timeAgo}</div>
-              </div>
-            `;
-          });
-          historyList.innerHTML = html;
-          return;
-        }
-      }
-    } catch (e) {
-      console.error('Error in localStorage fallback:', e);
-    }
-    historyList.innerHTML = '<div class="no-history">Error loading history (Check Firebase rules)</div>';
+    historyList.innerHTML = '<div class="no-history">Error loading history.</div>';
   }
 }
 
-// Load a specific history item when clicked
-function loadHistoryItem(text) {
-  if (!text) return;
+// Restore a full session when clicked
+async function restoreSession(sessionId, isFirebase) {
+  if (!sessionId) return;
+  
+  // Show Loading Spinner
+  const loader = document.createElement('div');
+  loader.className = 'nb-session-loader';
+  loader.innerHTML = `
+    <div class="nb-spinner"></div>
+    <p>Restoring session...</p>
+  `;
+  document.body.appendChild(loader);
   
   try {
-    // Put the question in the input field
-    const userInput = document.getElementById('userInput');
-    if (userInput) {
-      userInput.value = text;
+    let sessionData = null;
+    
+    // Fetch from Firebase or localStorage
+    if (isFirebase && window.firebaseDB) {
+      const { doc, getDoc } = window.firestoreFunctions;
+      const docRef = doc(window.firebaseDB, 'userChats', sessionId);
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists()) {
+        try {
+          sessionData = JSON.parse(docSnap.data().chatHistoryData);
+        } catch(e) {}
+      }
+    } else {
+      const saved = localStorage.getItem('neurobuddy_sessions');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        sessionData = parsed[sessionId];
+      }
     }
     
-    // Close the history panel
+    if (!sessionData || !sessionData.messages) {
+      alert("Could not load session data.");
+      loader.remove();
+      return;
+    }
+    
+    // Close history panel
     closeChatHistory();
-  } catch (error) {
-    console.error('Error loading history item:', error);
+    
+    // Set current session
+    window.currentSessionId = sessionId;
+    
+    // Render messages
+    const chatWindow = document.getElementById('chatWindow');
+    if (chatWindow) {
+      chatWindow.innerHTML = '';
+      sessionData.messages.forEach(msg => {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = msg.sender === 'user' ? 'user-msg' : 'bot-msg';
+        msgDiv.innerHTML = msg.text.replace(/\n/g, '<br>');
+        chatWindow.appendChild(msgDiv);
+      });
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+    
+  } catch (err) {
+    console.error("Error restoring session:", err);
+    alert("Error restoring session.");
+  } finally {
+    loader.remove();
   }
 }
+
+// Start a completely new chat
+function startNewChat() {
+  window.currentSessionId = null; // Will auto-generate on next message
+  const chatWindow = document.getElementById('chatWindow');
+  if (chatWindow) {
+    chatWindow.innerHTML = '';
+    const greetMsg = document.createElement('div');
+    greetMsg.className = 'bot-msg';
+    greetMsg.textContent = '👋 Hello! I am Neurobuddyy. Describe your symptoms and I will help you understand the severity and what to do. You can speak in English, Hindi, or Assamese using the 🎙️ button.';
+    chatWindow.appendChild(greetMsg);
+  }
+  closeChatHistory();
+}
+
+// Toggle Dark/Light Theme
+function toggleTheme() {
+  const currentTheme = document.documentElement.getAttribute('data-theme');
+  const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', newTheme);
+  localStorage.setItem('neurobuddy_theme', newTheme);
+}
+
+// Initialize Theme on load
+document.addEventListener('DOMContentLoaded', () => {
+  const savedTheme = localStorage.getItem('neurobuddy_theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+  
+  // Also start a new chat by default on app load
+  startNewChat();
+});
+
+// Auto-save on visibility change / tab close
+window.addEventListener('beforeunload', () => {
+  if (typeof saveCurrentSession === 'function') saveCurrentSession();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    if (typeof saveCurrentSession === 'function') saveCurrentSession();
+  }
+});
 
 // Clear all chat history
 function clearChatHistory() {
@@ -6068,6 +6861,12 @@ async function requestResetCode() {
   <!-- HIDDEN SETTINGS SUB-MENU -->
   <div id="settingsSubMenu" style="display: none; padding-left: 10px; padding-bottom: 20px;">
     
+    <!-- THEME TOGGLE -->
+    <div class="nb-theme-toggle" onclick="toggleTheme()">
+      <span>🌓 Dark Mode</span>
+      <div class="nb-theme-switch"></div>
+    </div>
+
     <!-- 1. ABOUT -->
     <li onclick="showAboutModal()" style="font-size: 0.9rem;" data-i18n="menu_about">ℹ️ About</li>
     
@@ -6099,6 +6898,7 @@ async function requestResetCode() {
     <span data-i18n="panel_chat_history">📜 Chat History</span>
     <button onclick="closeChatHistory()" style="float: right; background: none; border: none; color: #2563eb; font-size: 1.5rem; cursor: pointer; padding: 0; margin-left: 10px;">✖️</button>
   </div>
+  <button class="nb-new-chat-btn" onclick="startNewChat()">✨ New Chat</button>
   <div id="historyList"></div>
   <button class="clear-history-btn" onclick="clearChatHistory()">🗑️ Clear History</button>
 </aside>
@@ -7357,7 +8157,7 @@ function showEmergencyModal(type, title, message) {
     if (!window.currentSessionId) return;
     
     const messages = [];
-    document.querySelectorAll('#chatBox > div').forEach(div => {
+    document.querySelectorAll('#chatWindow > div').forEach(div => {
       if (div.classList.contains('user-msg')) {
         messages.push({ sender: 'user', text: div.textContent });
       } else if (div.classList.contains('bot-msg')) {
@@ -7385,13 +8185,13 @@ function showEmergencyModal(type, title, message) {
     // Sync to Firebase if authenticated
     try {
       if (window.firebaseDB && window.firebaseAuth && window.firebaseAuth.currentUser) {
-        const { doc, setDoc } = window.firestoreFunctions;
+        const { doc, setDoc, serverTimestamp } = window.firestoreFunctions;
         const user = window.firebaseAuth.currentUser;
         setDoc(doc(window.firebaseDB, 'userChats', window.currentSessionId), {
           userId: user.uid,
           title: sessions[window.currentSessionId].title,
           chatHistoryData: JSON.stringify(sessions[window.currentSessionId]),
-          timestamp: new Date().toISOString()
+          timestamp: serverTimestamp() || new Date().toISOString()
         }, { merge: true });
       }
     } catch (e) {
@@ -11425,23 +12225,7 @@ console.log(
 
   // Override History buttons logic for mobile modals
   document.addEventListener('DOMContentLoaded', () => {
-    const chatHistoryBtn = document.getElementById('chatHistoryBtn');
-    if (chatHistoryBtn) {
-      const oldOnclick = chatHistoryBtn.onclick;
-      chatHistoryBtn.onclick = (e) => {
-        if (window.innerWidth <= 768) {
-          const panel = document.getElementById('chatHistoryPanel');
-          panel.classList.add('active-modal');
-          const sidebar = document.getElementById('sidebar');
-          const overlay = document.getElementById('sidebarOverlay');
-          if (sidebar) sidebar.classList.remove('open');
-          if (overlay) overlay.style.display = 'none';
-          if (typeof loadChatHistoryUI === 'function') loadChatHistoryUI();
-        } else {
-          if (typeof toggleChatHistory === 'function') toggleChatHistory();
-        }
-      };
-    }
+    // Other modal overrides were here, but chatHistoryBtn is handled directly by toggleChatHistory now.
   });
 
   // Close modals when clicking outside
@@ -12106,7 +12890,7 @@ window.convertToConsultationMode = function(doctorName) {
   // Initial check
   checkLayout();
 })();
-
+</script>
 <!-- ================================================================
      SOS EMERGENCY MODAL — Step 4: Human-in-the-loop Failsafe
      WHY: Prevents automatic ambulance calls without user confirmation.
