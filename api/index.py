@@ -2202,6 +2202,65 @@ def chat():
             "source":        "greeting"
         })
 
+    # Step 1.5: General Knowledge Base Lookup (Exact/Fuzzy match)
+    import re, difflib
+    clean_question = text.lower().strip()
+    clean_question = re.sub(r'[^\w\s]', '', clean_question)
+    
+    kb_match = None
+    # Try exact match first
+    for q_dict in questions_cleaned:
+        if q_dict['clean'] == clean_question:
+            kb_match = q_dict['orig'].get('answer')
+            break
+            
+    # Try fuzzy match if no exact match
+    if not kb_match and clean_question:
+        search_words = clean_question.split()
+        corrected_words = set()
+        for w in search_words:
+            if w in unique_words:
+                corrected_words.add(w)
+            else:
+                best = difflib.get_close_matches(w, unique_words, n=1, cutoff=0.7)
+                if best:
+                    corrected_words.add(best[0])
+                    
+        if corrected_words:
+            best_score = 0
+            best_q = None
+            for q_dict in questions_cleaned:
+                q_clean = q_dict['clean']
+                
+                # Substring check
+                if clean_question in q_clean:
+                    kb_match = q_dict['orig'].get('answer')
+                    break
+                    
+                common = corrected_words.intersection(q_dict['words_set'])
+                if common:
+                    normalized_score = len(common) / max(1, len(search_words))
+                    ratio = difflib.SequenceMatcher(None, clean_question, q_clean).ratio()
+                    final_score = normalized_score + (ratio * 0.1)
+                    if (final_score >= 0.75 or ratio >= 0.75) and final_score > best_score:
+                        best_score = final_score
+                        best_q = q_dict['orig'].get('answer')
+            
+            if not kb_match and best_q:
+                kb_match = best_q
+                
+    if kb_match:
+        return jsonify({
+            "ok":            True,
+            "is_emergency":  False,
+            "triage_level":  "none",  # Maps to a neutral chat bubble color
+            "label":         "Information",
+            "response":      kb_match,
+            "symptom_key":   None,
+            "matched_phrase": None,
+            "source":        "general_knowledge"
+        })
+
     # Step 1: Synonym → canonical key lookup
     symptom_key, matched_phrase = _extract_symptom_from_text(text)
 

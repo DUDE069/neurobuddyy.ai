@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Check if user is signed in
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // 1. Chat History: Users can ONLY read and write their own chats
+    match /userChats/{chatId} {
+      allow read, update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+    }
+
+    // 2. NeuroScores: Users can ONLY access their own neuroscores
+    match /neuroscores/{scoreId} {
+      allow read, update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+    }
+
+    // 3. Patients (Profiles): Created/updated by owner, read by doctors
+    match /patients/{patientId} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn(); // Doctors need to see the patient list
+    }
+
+    // 4. WebRTC Signaling (Calls, Requests, Invitations): 
+    // Must be readable/writable by any authenticated user so Doctors and Patients can connect
+    match /patientRequests/{requestId} {
+      allow read, write: if isSignedIn();
+    }
+    match /callInvitations/{invitationId} {
+      allow read, write: if isSignedIn();
+    }
+    match /conversations/{conversationId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // 5. Doctors: Doctor presence and status
+    match /doctors/{doctorId} {
+      allow read, write: if isSignedIn();
+    }
+  }
+}
