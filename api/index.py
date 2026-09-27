@@ -678,15 +678,15 @@ def check_greeting(user_input):
     clean = user_input.lower().strip().replace('?', '').replace('!', '').replace('.', '').replace(',', '')
     
     # Only check greeting if input is SHORT (less than 6 words)
-    word_count = len(clean.split())
-    if word_count > 5:
+    words = clean.split()
+    if len(words) > 5:
         return None  # Too long to be a greeting
     
     for g in greetings_database:
         for p in g.get('patterns', []):
             pattern_clean = p.lower().strip()
-            # Exact match or very close match
-            if clean == pattern_clean or (len(clean) < 20 and pattern_clean in clean):
+            # Exact match or word boundary match
+            if clean == pattern_clean or re.search(r'\b' + re.escape(pattern_clean) + r'\b', clean):
                 return g.get('response')
     
     return None

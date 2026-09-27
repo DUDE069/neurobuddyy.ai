@@ -645,11 +645,15 @@ def check_greeting(user_input):
         user_input.lower().strip()
         .replace('?', '').replace('!', '').replace('.', '').replace(',', '')
     )
+    
+    words = user_input_clean.split()
+    if len(words) > 5:
+        return None
+        
     for greeting in greetings_database:
         for pattern in greeting['patterns']:
-            if (user_input_clean == pattern
-                    or pattern in user_input_clean
-                    or user_input_clean in pattern):
+            pattern_clean = pattern.lower().strip()
+            if user_input_clean == pattern_clean or re.search(r'\b' + re.escape(pattern_clean) + r'\b', user_input_clean):
                 return greeting['response']
     return None
 
