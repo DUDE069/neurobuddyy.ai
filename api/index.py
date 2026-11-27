@@ -1,5 +1,6 @@
 from flask import Flask, request, jsonify, send_from_directory, Response, make_response
 from flask_cors import CORS
+from dotenv import load_dotenv
 import json
 import random
 from datetime import datetime
@@ -10,26 +11,36 @@ import requests
 import os
 import hashlib
 import uuid
+import logging
+from ai_fallback_adapter import ai_fallback_adapter
+
+# Load environment variables
+load_dotenv()
 
 app = Flask(__name__, static_folder='../frontend', static_url_path='')
 
 # ============================================
-# ENHANCED CORS FIX FOR RENDER.COM
+# ENHANCED CORS & SECURITY CONFIGURATION
 # ============================================
 
-# Define allowed origins
-ALLOWED_ORIGINS = [
+# Define allowed origins (combining defaults with optional env override)
+_ENV_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+ALLOWED_ORIGINS = _ENV_ORIGINS or [
     'https://neurobuddyy-ai.onrender.com',
     'http://localhost:3000',
     'http://127.0.0.1:3000',
     'http://localhost:5000',
-    'http://127.0.0.1:5000'
+    'http://127.0.0.1:5000',
+    'http://localhost:8000',
+    'http://127.0.0.1:8000',
+    'http://localhost:5500',
+    'http://127.0.0.1:5500'
 ]
 
 # Layer 1: Flask-CORS (Primary method)
 CORS(app, 
      resources={
-         r"/*": {  # ← Changed from r"/api/*" to r"/*" to catch ALL routes
+         r"/*": {
              "origins": ALLOWED_ORIGINS,
              "methods": ["GET", "POST", "OPTIONS", "PUT", "DELETE", "PATCH"],
              "allow_headers": ["Content-Type", "Authorization", "Accept", "X-Requested-With"],
@@ -49,8 +60,6 @@ def handle_options():
         
         # Check if origin is allowed
         if origin in ALLOWED_ORIGINS or origin is None:
-            print(f"✅ CORS preflight from: {origin} for {request.path}")
-            
             response = make_response('', 204)
             response.headers['Access-Control-Allow-Origin'] = origin if origin else ALLOWED_ORIGINS[0]
             response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS, PATCH'
@@ -59,13 +68,12 @@ def handle_options():
             response.headers['Access-Control-Allow-Credentials'] = 'false'
             return response
         else:
-            print(f"❌ CORS preflight BLOCKED from: {origin}")
             return make_response('Forbidden', 403)
 
-# Layer 3: Add CORS headers to ALL responses (AFTER route processing)
+# Layer 3: Add CORS & Security Headers to ALL responses
 @app.after_request
-def add_cors_headers(response):
-    """Add CORS headers to every response"""
+def add_cors_and_security_headers(response):
+    """Add CORS and DevSecOps security headers to every response"""
     origin = request.headers.get('Origin')
     
     # If origin is in allowed list, add it to response
@@ -74,10 +82,30 @@ def add_cors_headers(response):
         response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS, PATCH'
         response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Accept, X-Requested-With'
         response.headers['Access-Control-Expose-Headers'] = 'Content-Type'
-    elif not origin:  # If no origin header (same-origin or direct access)
+    elif not origin:
         response.headers['Access-Control-Allow-Origin'] = ALLOWED_ORIGINS[0]
+
+    # Essential Production Security Headers
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    response.headers['Permissions-Policy'] = 'camera=(self), microphone=(self), geolocation=(self)'
+    response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     
     return response
+
+# Standardized Error Handlers (prevent stack trace leak)
+@app.errorhandler(404)
+def handle_404(e):
+    return jsonify({"error": True, "message": "Endpoint not found", "status": 404}), 404
+
+@app.errorhandler(500)
+def handle_500(e):
+    return jsonify({"error": True, "message": "An internal server error occurred.", "status": 500}), 500
+
+@app.errorhandler(429)
+def handle_429(e):
+    return jsonify({"error": True, "message": "Too many requests. Please slow down.", "status": 429}), 429
 
 # ============================================
 # HEALTH CHECK ENDPOINT (for debugging)
@@ -531,10 +559,10 @@ def calculate_neuroscore(responses):
 
 
 
-GMAIL_SENDER = "ariyanabedin00."
-GMAIL_APP_PASSWORD = "lfii ikdv hchI frmb"
-FAST2SMS_API_KEY = "YOUR_API_KEY_HERE"
-ENABLE_SMS = False
+GMAIL_SENDER       = os.getenv("GMAIL_SENDER", "")
+GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD", "")
+FAST2SMS_API_KEY   = os.getenv("FAST2SMS_API_KEY", "")
+ENABLE_SMS         = os.getenv("ENABLE_SMS", "False").lower() == "true"
 
 @app.route('/')
 def home():
@@ -676,18 +704,29 @@ def check_greeting(user_input):
     
     # Clean input
     clean = user_input.lower().strip().replace('?', '').replace('!', '').replace('.', '').replace(',', '')
+    if not clean:
+        return None
+
+    # Never treat clinical symptom keywords as greetings
+    medical_exclusion = {"fever", "headache", "head", "pain", "seizure", "stroke", "bleed", "dizziness", "chest", "cough", "nausea", "vomit", "emergency"}
+    input_words = set(re.findall(r'[a-zA-Z0-9]+', clean))
+    if input_words & medical_exclusion:
+        return None
     
     # Only check greeting if input is SHORT (less than 6 words)
-    word_count = len(clean.split())
-    if word_count > 5:
-        return None  # Too long to be a greeting
+    if len(input_words) > 5:
+        return None
     
     for g in greetings_database:
         for p in g.get('patterns', []):
             pattern_clean = p.lower().strip()
-            # Exact match or very close match
-            if clean == pattern_clean or (len(clean) < 20 and pattern_clean in clean):
+            # Exact match
+            if clean == pattern_clean:
                 return g.get('response')
+            # Whole word match
+            if len(pattern_clean) >= 2 and re.search(r'\b' + re.escape(pattern_clean) + r'\b', clean):
+                if len(clean) <= len(pattern_clean) + 12:
+                    return g.get('response')
     
     return None
 
@@ -2329,22 +2368,9 @@ def chat():
             "source":        "triage_fallback"
         })
 
-    # Step 3: Nothing detected
-    return jsonify({
-        "ok":            True,
-        "is_emergency":  False,
-        "triage_level":  "unknown",
-        "label":         "Unknown",
-        "response": (
-            "I'm having trouble understanding your symptoms. "
-            "Could you please rephrase? For example: "
-            "'I have chest pain and shortness of breath' or "
-            "'My head hurts badly and my face is drooping'."
-        ),
-        "symptom_key":   None,
-        "matched_phrase": None,
-        "source":        "unclear"
-    })
+    # Step 3: Nothing detected in DB / triage -> Hybrid Routing Layer (AI Fallback Hook)
+    ai_result = ai_fallback_adapter.route_query(text)
+    return jsonify(ai_result)
 
 
 # ── End of NLP & Triage Engine ───────────────────────────────────────────
@@ -2514,17 +2540,22 @@ def get_answer():
                 'suggestions': top_suggestions
             })
         else:
+            # Route to AI fallback adapter for free-form queries not matching local dataset
+            ai_result = ai_fallback_adapter.route_query(clean_question)
             return jsonify({
-                'error': True,
-                'message': 'unclear',
-                'suggestions': []
+                'answer': ai_result.get('response', ''),
+                'source': ai_result.get('source', 'ai_fallback'),
+                'is_fallback': True,
+                'suggestions': ai_result.get('suggestions', [])
             })
         
         print("❌ NO MATCH FOUND")
+        ai_result = ai_fallback_adapter.route_query(clean_question)
         return jsonify({
-            'error': True,
-            'message': 'I am not able to identify your question. Please try asking about health issues, neurology, or brain-related problems.',
-            'suggestions': []
+            'answer': ai_result.get('response', ''),
+            'source': ai_result.get('source', 'ai_fallback'),
+            'is_fallback': True,
+            'suggestions': ai_result.get('suggestions', [])
         })
         
     except Exception as e:
@@ -2557,20 +2588,31 @@ def save_user_location():
         return jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/emergency-alert', methods=['POST'])
+@app.route('/api/emergency', methods=['POST'])
 def emergency_alert():
     try:
-        data = request.json
-        location = data.get('location', {})
+        data = request.json or {}
+        location = data.get('location') if isinstance(data.get('location'), dict) else data
         
-        state = location.get('state')
-        district = location.get('district')
-        area = location.get('area')
+        state = location.get('state') or data.get('state')
+        district = location.get('district') or data.get('district')
+        area = location.get('area') or data.get('area')
+        requested_hospital = data.get('hospital') or location.get('hospital')
         
-        if state not in hospitals_database or district not in hospitals_database[state]:
-            return jsonify({"success": False, "message": "No hospitals configured"}), 404
+        if not state or not district or state not in hospitals_database or district not in hospitals_database[state]:
+            return jsonify({
+                "success": False,
+                "message": f"No hospital records found for '{district or 'Unknown'}', '{state or 'Unknown'}'. Please call emergency services (108 / 112) immediately."
+            }), 404
         
         hospitals = hospitals_database[state][district]
+        # Match requested hospital if specified, otherwise pick primary
         primary = hospitals[0]
+        if requested_hospital:
+            for h in hospitals:
+                if h.get('hospital', '').lower() == str(requested_hospital).lower():
+                    primary = h
+                    break
         
         ref_id = f"EMG{random.randint(10000, 99999)}"
         

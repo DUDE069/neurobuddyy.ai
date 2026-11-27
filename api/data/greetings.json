@@ -12,7 +12,7 @@
     },
     {
       "id": 3,
-      "patterns": ["hey", "heyy", "heyyy", "heyyyy", "heyyyyy", "hea", "heya"],
+      "patterns": ["hey", "heyy", "heyyy", "heyyyy", "heyyyyy", "heyaa", "heya"],
       "response": "Hey! 👋 Welcome to NeuroBuddy.AI developed by ZERO DAY CODERS! I specialize in helping with health issues, neurology, and brain-related problems. Ask me anything!"
     },
     {

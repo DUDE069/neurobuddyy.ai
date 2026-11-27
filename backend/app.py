@@ -20,8 +20,53 @@ from dotenv import load_dotenv
 # Reads from backend/.env locally; uses Render Dashboard env vars in production.
 load_dotenv()
 
+from ai_fallback_adapter import ai_fallback_adapter
+
 app = Flask(__name__)
-CORS(app)
+
+# Allowed origins for CORS
+_ENV_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+ALLOWED_ORIGINS = _ENV_ORIGINS or [
+    'https://neurobuddyy-ai.onrender.com',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5000',
+    'http://127.0.0.1:5000',
+    'http://localhost:8000',
+    'http://127.0.0.1:8000',
+    'http://localhost:5500',
+    'http://127.0.0.1:5500'
+]
+
+CORS(app, resources={r"/*": {"origins": ALLOWED_ORIGINS}})
+
+@app.after_request
+def add_security_headers(response):
+    """DevSecOps HTTP Security Headers"""
+    origin = request.headers.get('Origin')
+    if origin in ALLOWED_ORIGINS:
+        response.headers['Access-Control-Allow-Origin'] = origin
+    elif not origin:
+        response.headers['Access-Control-Allow-Origin'] = ALLOWED_ORIGINS[0]
+
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    response.headers['Permissions-Policy'] = 'camera=(self), microphone=(self), geolocation=(self)'
+    response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+    return response
+
+@app.errorhandler(404)
+def handle_404(e):
+    return jsonify({"error": True, "message": "Endpoint not found", "status": 404}), 404
+
+@app.errorhandler(500)
+def handle_500(e):
+    return jsonify({"error": True, "message": "An internal server error occurred.", "status": 500}), 500
+
+@app.errorhandler(429)
+def handle_429(e):
+    return jsonify({"error": True, "message": "Rate limit exceeded. Please try again shortly.", "status": 429}), 429
 
 # ========================================
 # RATE LIMITER (Prevents SOS spam / DDoS)
@@ -517,29 +562,36 @@ def save_user_location():
 # Prevents SOS spam and DDoS on the emergency endpoint.
 # ========================================
 @app.route('/api/emergency-alert', methods=['POST'])
+@app.route('/api/emergency', methods=['POST'])
 @limiter.limit("5 per minute;10 per hour")
 def emergency_alert():
     try:
-        data     = request.json
-        location = data.get('location', {})
+        data = request.json or {}
+        location = data.get('location') if isinstance(data.get('location'), dict) else data
 
-        state    = location.get('state')
-        district = location.get('district')
-        area     = location.get('area')
+        state = location.get('state') or data.get('state')
+        district = location.get('district') or data.get('district')
+        area = location.get('area') or data.get('area')
+        requested_hospital = data.get('hospital') or location.get('hospital')
 
         print(f"\n{'='*70}")
         print(f"🚨 EMERGENCY ALERT RECEIVED!")
         print(f"{'='*70}")
         print(f"User Location: {area}, {district}, {state}")
 
-        if state not in hospitals_database or district not in hospitals_database[state]:
+        if not state or not district or state not in hospitals_database or district not in hospitals_database[state]:
             return jsonify({
                 "success": False,
-                "message": f"No hospitals configured for {district}, {state}"
+                "message": f"No hospitals configured for {district or 'Unknown'}, {state or 'Unknown'}. Please call 108 / 112 directly."
             }), 404
 
-        hospitals        = hospitals_database[state][district]
+        hospitals = hospitals_database[state][district]
         primary_hospital = hospitals[0]
+        if requested_hospital:
+            for h in hospitals:
+                if h.get('hospital', '').lower() == str(requested_hospital).lower():
+                    primary_hospital = h
+                    break
 
         print(f"\n✅ SENDING ALERT TO PRIMARY HOSPITAL:")
         print(f"   Name: {primary_hospital['hospital']}")
@@ -580,11 +632,25 @@ def emergency_alert():
 
 
 # ========================================
-# LOAD QUESTIONS FROM JSON FILES
+# LOAD QUESTIONS FROM JSON FILES (Robust path resolution)
 # ========================================
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+def _resolve_data_path(filename):
+    for candidate in [
+        os.path.join(BASE_DIR, 'data', filename),
+        os.path.join('data', filename),
+        os.path.join('backend', 'data', filename),
+        os.path.join(BASE_DIR, '..', 'backend', 'data', filename)
+    ]:
+        if os.path.exists(candidate):
+            return candidate
+    return os.path.join(BASE_DIR, 'data', filename)
+
 def load_greetings():
     try:
-        with open('data/greetings.json', 'r', encoding='utf-8') as f:
+        path = _resolve_data_path('greetings.json')
+        with open(path, 'r', encoding='utf-8') as f:
             data = json.load(f)
             return data['greetings']
     except Exception as e:
@@ -603,7 +669,8 @@ def load_questions():
 
     for file in files:
         try:
-            with open(f'data/{file}', 'r', encoding='utf-8') as f:
+            path = _resolve_data_path(file)
+            with open(path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
                 all_questions.extend(data['questions'])
             print(f"✓ Loaded {file}")
@@ -641,16 +708,35 @@ print(f"⚡ Precomputed {len(unique_words)} unique words in {time.time() - start
 
 
 def check_greeting(user_input):
+    if not greetings_database:
+        return None
     user_input_clean = (
         user_input.lower().strip()
         .replace('?', '').replace('!', '').replace('.', '').replace(',', '')
     )
+    if not user_input_clean:
+        return None
+
+    # Never treat clinical symptom keywords as greetings
+    medical_exclusion = {"fever", "headache", "head", "pain", "seizure", "stroke", "bleed", "dizziness", "chest", "cough", "nausea", "vomit", "emergency"}
+    input_words = set(re.findall(r'[a-zA-Z0-9]+', user_input_clean))
+    if input_words & medical_exclusion:
+        return None
+
+    # Only match if input is short (up to 5 words)
+    if len(input_words) > 5:
+        return None
+
     for greeting in greetings_database:
-        for pattern in greeting['patterns']:
-            if (user_input_clean == pattern
-                    or pattern in user_input_clean
-                    or user_input_clean in pattern):
+        for pattern in greeting.get('patterns', []):
+            pattern_clean = pattern.lower().strip()
+            # 1. Exact match
+            if user_input_clean == pattern_clean:
                 return greeting['response']
+            # 2. Whole word boundary match (only if pattern is >= 2 letters and matched as standalone word)
+            if len(pattern_clean) >= 2 and re.search(r'\b' + re.escape(pattern_clean) + r'\b', user_input_clean):
+                if len(user_input_clean) <= len(pattern_clean) + 12:
+                    return greeting['response']
     return None
 
 
@@ -926,17 +1012,15 @@ def get_answer():
         extracted_keywords = extract_medical_keywords(selected_question)
         logger.info("[Answer] No exact match. Extracted keywords: %s", extracted_keywords)
 
-        # Graceful fallback: 0 medical keywords detected
+        # Graceful fallback: 0 medical keywords detected -> Hybrid AI Fallback Layer
         if not extracted_keywords:
             logger.warning("[Answer] Zero medical keywords found for: '%s'", selected_question)
+            ai_result = ai_fallback_adapter.route_query(selected_question)
             return jsonify({
-                'error': True,
-                'message': (
-                    "I'm having trouble understanding your symptoms. "
-                    "Could you please rephrase? For example: 'What causes fever?' "
-                    "or 'I have chest pain and shortness of breath'."
-                ),
-                'suggestions': []
+                'answer': ai_result.get('response', ''),
+                'source': ai_result.get('source', 'ai_fallback'),
+                'is_fallback': True,
+                'suggestions': ai_result.get('suggestions', [])
             })
 
         # Build effective search string from extracted keywords
@@ -994,13 +1078,12 @@ def get_answer():
             })
         else:
             logger.warning("[Answer] No matches found for extracted keywords: %s", extracted_keywords)
+            ai_result = ai_fallback_adapter.route_query(selected_question)
             return jsonify({
-                'error': True,
-                'message': (
-                    f"I couldn't find specific information about '{symptom_label}'. "
-                    "Please try asking about neurology, brain health, or other medical conditions."
-                ),
-                'suggestions': []
+                'answer': ai_result.get('response', ''),
+                'source': ai_result.get('source', 'ai_fallback'),
+                'is_fallback': True,
+                'suggestions': ai_result.get('suggestions', [])
             })
 
     except Exception as e:
@@ -1014,6 +1097,7 @@ def get_answer():
 # ========================================
 @app.route('/', methods=['GET'])
 @app.route('/api/health', methods=['GET'])
+@app.route('/api/health-check', methods=['GET'])
 def health_check():
     total_patterns = sum(len(g['patterns']) for g in greetings_database)
     return jsonify({
@@ -1030,7 +1114,8 @@ def health_check():
         'sms_enabled': ENABLE_SMS,
         'triage_system': 'Active',
         'infermedica_configured': bool(INFERMEDICA_APP_ID and INFERMEDICA_APP_KEY),
-        'triage_fallback': 'Keyword-Severity (built-in, always available)'
+        'triage_fallback': 'Keyword-Severity (built-in, always available)',
+        'ai_fallback_status': ai_fallback_adapter.get_status()
     })
 
 
@@ -1657,23 +1742,10 @@ def chat():
             "source":        "triage_fallback"
         })
 
-    # ── Step 3: Nothing detected ─────────────────────────────────────────────
-    logger.warning("[Chat] No symptoms detected in: '%s'", text[:80])
-    return jsonify({
-        "ok":            True,
-        "is_emergency":  False,
-        "triage_level":  "unknown",
-        "label":         "Unknown",
-        "response": (
-            "I'm having trouble understanding your symptoms. "
-            "Could you please rephrase? For example: "
-            "'I have chest pain and shortness of breath' or "
-            "'My head hurts badly and my face is drooping'."
-        ),
-        "symptom_key":   None,
-        "matched_phrase": None,
-        "source":        "unclear"
-    })
+    # ── Step 3: Hybrid Routing Layer (AI Fallback Hook) ─────────────────────
+    logger.info("[Chat] Unmatched query routed to AI Fallback Layer: '%s'", text[:80])
+    ai_result = ai_fallback_adapter.route_query(text)
+    return jsonify(ai_result)
 
 if __name__ == '__main__':
     print("\n" + "="*70)
