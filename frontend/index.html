@@ -116,17 +116,16 @@
     .leftbar {
       width: 0;
       background: #d4faff;
-      border-right: 8px solid #a8ebf9;
-      overflow-y: auto;
-      transition: width 0.3s ease;
+      border-right: 1px solid #a8ebf9;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      box-sizing: border-box;
     }
 
     .leftbar.open {
-      width: 220px;
-      padding: 15px;
+      width: 250px;
+      padding: 0;
     }
 
     .menu {
@@ -1308,28 +1307,78 @@ body {
    MOBILE RESPONSIVENESS — @media queries
 ───────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
+  html, body {
+    height: 100% !important;
+    height: 100dvh !important;
+    height: var(--vvh, 100dvh) !important;
+    overflow: hidden !important;
+  }
+
   .container {
-    flex-direction: column;
-    height: 100vh;
-    overflow: hidden;
+    flex-direction: column !important;
+    height: 100% !important;
+    height: calc(100dvh - 58px) !important;
+    height: calc(var(--vvh, 100dvh) - 58px) !important;
+    height: calc(var(--vvh, 100dvh) - 58px) !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    position: relative !important;
   }
   
-  /* Left sidebar behaves as an off-canvas drawer */
+  /* Left sidebar off-canvas drawer with GPU-accelerated pop-in & fade-in */
   .leftbar {
     position: fixed !important;
-    top: 0;
-    left: -100%;
-    width: 80vw !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 84vw !important;
     max-width: 320px !important;
-    height: 100vh;
-    z-index: 9000;
-    transition: left 0.3s ease;
-    box-shadow: 4px 0 30px rgba(0,0,0,0.35);
-    padding: 20px 15px !important;
-    overflow-y: auto;
+    height: 100% !important;
+    height: 100dvh !important;
+    height: var(--vvh, 100dvh) !important;
+    z-index: 99999 !important;
+    background: rgba(255, 255, 255, 0.98) !important;
+    backdrop-filter: blur(24px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+    box-shadow: 10px 0 40px rgba(0,0,0,0.35) !important;
+    border-right: 1px solid rgba(226, 232, 240, 0.9) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    transform: translateX(-105%) scale(0.96) !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                visibility 0.35s ease !important;
   }
   .leftbar.open {
-    left: 0;
+    transform: translateX(0) scale(1) !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+
+  /* Overlay smooth fade */
+  #sidebarOverlay {
+    position: fixed !important;
+    inset: 0 !important;
+    background: rgba(15, 23, 42, 0.6) !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+    z-index: 99990 !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: opacity 0.32s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.32s ease !important;
+  }
+  #sidebarOverlay.active,
+  body.sidebar-open #sidebarOverlay {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    display: block !important;
   }
 
   /* Right sidebar completely hidden on mobile (features moved to leftbar) */
@@ -1337,18 +1386,27 @@ body {
     display: none !important;
   }
 
-  /* Chat section takes up full remaining height */
+  /* Chat section takes up exact remaining visible viewport without clipping */
   .chat-section {
-    order: 1;
-    height: calc(100vh - 60px);
-    width: 100%;
-    display: flex;
-    flex-direction: column;
+    order: 1 !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    height: calc(100dvh - 58px) !important;
+    height: calc(var(--vvh, 100dvh) - 58px) !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    position: relative !important;
   }
   .chat-window {
-    flex-grow: 1;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
     max-height: none !important;
-    overflow-y: auto;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding: 10px 10px 10px !important;
   }
 
   /* Modal standardization */
@@ -1385,8 +1443,66 @@ body {
     top: 10px !important;
     right: 10px !important;
   }
-  .search-bar { flex-wrap: wrap; padding: 8px; }
-  .search-bar input { flex: 1 1 100%; margin-bottom: 6px; }
+  /* Unified One-Line Chat Bar on Mobile (ChatGPT / Gemini style) */
+  .search-bar {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 5px !important;
+    padding: 4px 6px !important;
+    margin: 4px 8px 8px !important;
+    margin-bottom: max(8px, env(safe-area-inset-bottom, 8px)) !important;
+    border-radius: 28px !important;
+    position: relative !important;
+    width: auto !important;
+    left: auto !important;
+    bottom: auto !important;
+    flex-shrink: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .search-bar input,
+  #userInput {
+    flex: 1 1 auto !important;
+    min-width: 60px !important;
+    width: auto !important;
+    padding: 6px 8px !important;
+    font-size: 0.88rem !important;
+    margin-bottom: 0 !important;
+    border: none !important;
+    background: transparent !important;
+  }
+  .search-bar .btn,
+  .search-bar button {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    flex-shrink: 0 !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 50% !important;
+  }
+  .search-bar svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+  #speechLangSelect {
+    max-width: 68px !important;
+    font-size: 0.72rem !important;
+    padding: 2px 4px !important;
+    height: 30px !important;
+    flex-shrink: 0 !important;
+    border-radius: 15px !important;
+  }
+  .chat-actions-cluster {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    flex-shrink: 0 !important;
+  }
   #langSelect { font-size: 0.75rem; padding: 4px 7px; right: 10px; }
   
   #galleryPanel.open {
@@ -1514,15 +1630,15 @@ body {
     /* Left side panel, we can leave it as slide-out or hidden depending on how it was */
   }
   
-  /* Chat Interface Scaling */
-  .chat-section { width: 100% !important; flex: 1 !important; display: flex; flex-direction: column; height: calc(100vh - 60px); }
-  .chat-window { padding: 10px; padding-bottom: 90px; flex: 1; overflow-y: auto; }
-  .chat-window div { max-width: 90%; font-size: 0.9rem; padding: 10px 14px; margin-bottom: 12px; }
+  /* Chat Interface Scaling & One-Line Chat Bar */
+  .chat-section { width: 100% !important; flex: 1 1 auto !important; display: flex !important; flex-direction: column !important; height: 100% !important; height: calc(100dvh - 58px) !important; min-height: 0 !important; overflow: hidden !important; }
+  .chat-window { padding: 8px 10px !important; padding-bottom: 10px !important; flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; }
+  .chat-window div { max-width: 92%; font-size: 0.9rem; padding: 10px 14px; margin-bottom: 10px; }
   
-  /* Search bar scaling */
-  .search-bar { width: 95%; left: 2.5%; padding: 6px; box-sizing: border-box; bottom: 10px; border-radius: 20px; }
-  .search-bar input { font-size: 0.9rem !important; padding: 6px !important; }
-  .search-bar .btn { width: 38px !important; height: 38px !important; padding: 6px !important; }
+  /* Search bar one-line capsule */
+  .search-bar { width: auto !important; position: relative !important; left: auto !important; bottom: auto !important; padding: 4px 6px !important; box-sizing: border-box !important; border-radius: 26px !important; margin: 4px 8px 8px !important; margin-bottom: max(8px, env(safe-area-inset-bottom, 8px)) !important; flex-shrink: 0 !important; }
+  .search-bar input { font-size: 0.88rem !important; padding: 6px 8px !important; flex: 1 1 auto !important; min-width: 60px !important; margin: 0 !important; }
+  .search-bar .btn { width: 36px !important; height: 36px !important; min-width: 36px !important; min-height: 36px !important; padding: 0 !important; flex-shrink: 0 !important; }
   .search-bar svg { width: 16px; height: 16px; }
   
   /* Modals generic */
@@ -2346,8 +2462,140 @@ body {
   transition: width 0.32s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
-.leftbar {
-  transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1), padding 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+/* ── Sidebar Fluid Pop-in/Pop-out Animations for Desktop & Mobile ── */
+@media (min-width: 769px) {
+  .leftbar {
+    width: 0 !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transform: scaleX(0.95) !important;
+    transform-origin: left center !important;
+    transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+                visibility 0.35s ease !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 0 !important;
+  }
+  .leftbar.open {
+    width: 250px !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    transform: scaleX(1) !important;
+  }
+}
+
+/* Staggered Pop-In for Sidebar Menu Items */
+.leftbar.open .menu > li {
+  animation: nbMenuPopIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.leftbar.open .menu > li:nth-child(1) { animation-delay: 0.03s; }
+.leftbar.open .menu > li:nth-child(2) { animation-delay: 0.06s; }
+.leftbar.open .menu > li:nth-child(3) { animation-delay: 0.09s; }
+.leftbar.open .menu > li:nth-child(4) { animation-delay: 0.12s; }
+.leftbar.open .menu > li:nth-child(5) { animation-delay: 0.15s; }
+.leftbar.open .menu > li:nth-child(6) { animation-delay: 0.18s; }
+.leftbar.open .menu > li:nth-child(7) { animation-delay: 0.21s; }
+.leftbar.open .menu > li:nth-child(8) { animation-delay: 0.24s; }
+
+@keyframes nbMenuPopIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-12px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+/* Sidebar Components: Header, Close Button, Scrollable Container */
+.sidebar-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 12px 14px !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.8) !important;
+  background: rgba(255, 255, 255, 0.75) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  flex-shrink: 0 !important;
+}
+[data-theme="dark"] .sidebar-header {
+  background: rgba(15, 23, 42, 0.85) !important;
+  border-bottom-color: rgba(51, 65, 85, 0.8) !important;
+}
+.sidebar-brand {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+.sidebar-logo {
+  font-size: 1.25rem !important;
+}
+.sidebar-brand-title {
+  font-weight: 700 !important;
+  font-size: 1.05rem !important;
+  color: var(--nb-text-primary, #0f172a) !important;
+  letter-spacing: -0.01em !important;
+}
+.sidebar-close-btn {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  border: none !important;
+  border-radius: 50% !important;
+  width: 32px !important;
+  height: 32px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  flex-shrink: 0 !important;
+}
+.sidebar-close-btn:hover {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+  transform: scale(1.08) !important;
+}
+[data-theme="dark"] .sidebar-close-btn {
+  background: #1e293b !important;
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .sidebar-close-btn:hover {
+  background: #334155 !important;
+  color: #f8fafc !important;
+}
+.sidebar-scrollable-content {
+  flex: 1 1 auto !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  padding: 10px 12px 35px !important;
+  min-height: 0 !important;
+}
+.sidebar-section-divider {
+  height: 1px !important;
+  background: rgba(226, 232, 240, 0.9) !important;
+  margin: 10px 0 6px !important;
+}
+[data-theme="dark"] .sidebar-section-divider {
+  background: rgba(51, 65, 85, 0.8) !important;
+}
+.settings-menu-header {
+  background: #eef2ff !important;
+  font-weight: 700 !important;
+  color: #3730a3 !important;
+  border: 1px solid #c7d2fe !important;
+  cursor: pointer !important;
+}
+[data-theme="dark"] .settings-menu-header {
+  background: #1e1b4b !important;
+  color: #c7d2fe !important;
+  border-color: #312e81 !important;
 }
 
 /* Submenu & Accordions */
@@ -4238,6 +4486,9 @@ async function togglePatientHistory() {
   if (modal.style.display === 'flex') {
     closePatientHistory();
   } else {
+    if (typeof window.closeSidebar === 'function') {
+      window.closeSidebar();
+    }
     modal.style.display = 'flex';
     await loadPatientHistoryData();
   }
@@ -4378,6 +4629,10 @@ function showOfficialModal(tabName) {
   console.log('🏛️ showOfficialModal called for tab:', tabName);
   const modal = document.getElementById('officialPortalModal');
   if (!modal) return;
+  
+  if (typeof window.closeSidebar === 'function') {
+    window.closeSidebar();
+  }
   
   modal.style.display = 'flex';
   switchOfficialTab(tabName || 'about');
@@ -7254,83 +7509,93 @@ async function requestResetCode() {
   <div class="container">
 
    <aside class="leftbar" id="sidebar">
-<!-- INSIDE <div class="leftbar"> -->
+      <!-- SIDEBAR HEADER (Brand Title + Arrow/Close Button) -->
+      <div class="sidebar-header" id="sidebarHeader">
+        <div class="sidebar-brand">
+          <span class="sidebar-logo">🧠</span>
+          <span class="sidebar-brand-title">NeuroBuddyy</span>
+        </div>
+        <button class="sidebar-close-btn" id="sidebarCloseBtn" onclick="toggleMenu()" aria-label="Close menu" title="Close sidebar" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
 
-<ul class="menu" style="display: flex; flex-direction: column; height: 100%;">
-  
-  <!-- TOP ITEMS -->
-  <li class="has-submenu">
-    <button id="historyBtn" class="history-main-btn" onclick="toggleMobileAccordion('historySubmenu')" data-i18n="menu_history">🕒 History ▾</button>
-    <div id="historySubmenu" class="submenu">
-      <button id="chatHistoryBtn" data-i18n="menu_chat_history">💬 Chat History</button>
-      <button id="patientHistoryBtn" data-i18n="menu_patient_history">👥 Patient History</button>
-      <button id="neuroHistoryBtn" data-i18n="menu_neuro_history">🧠 NeuroScore History</button>
-    </div>
-  </li>
-  <li onclick="toggleGalleryMobileSafe()" data-i18n="menu_symptoms">🖼️ Symptoms Gallery</li>
-  <li onclick="openNeuroScore()" data-i18n="menu_neuroscore">🧠 NeuroScore Assessment</li>
+      <!-- SCROLLABLE MENU CONTENT -->
+      <div class="sidebar-scrollable-content" id="sidebarScrollContent">
+        <ul class="menu" style="display: flex; flex-direction: column; gap: 4px; padding: 0; margin: 0; list-style: none;">
+          <!-- TOP ITEMS -->
+          <li class="has-submenu">
+            <button id="historyBtn" class="history-main-btn" onclick="toggleMobileAccordion('historySubmenu')" data-i18n="menu_history" type="button">🕒 History ▾</button>
+            <div id="historySubmenu" class="submenu">
+              <button id="chatHistoryBtn" data-i18n="menu_chat_history" type="button">💬 Chat History</button>
+              <button id="patientHistoryBtn" data-i18n="menu_patient_history" type="button">👥 Patient History</button>
+              <button id="neuroHistoryBtn" data-i18n="menu_neuro_history" type="button">🧠 NeuroScore History</button>
+            </div>
+          </li>
+          <li onclick="toggleGalleryMobileSafe()" data-i18n="menu_symptoms" role="button" tabindex="0">🖼️ Symptoms Gallery</li>
+          <li onclick="openNeuroScore()" data-i18n="menu_neuroscore" role="button" tabindex="0">🧠 NeuroScore Assessment</li>
 
-  <!-- MOBILE ONLY ITEMS (Hidden on desktop via CSS) -->
-  <li class="mobile-only-btn" onclick="showEmergencyConfirmation()" style="color: #ef4444; font-weight: bold;" data-i18n="menu_emergency">🚨 Emergency SOS</li>
-  <li class="mobile-only-btn" onclick="toggleDoctorModalMobileSafe()" data-i18n="menu_connect_doctor">👤 Connect Doctor</li>
-  <li class="mobile-only-btn" onclick="toggleHospitalModalMobileSafe()" data-i18n="menu_hospital_locator">🏥 Hospital Locator</li>
+          <!-- MOBILE ONLY ITEMS (Hidden on desktop via CSS) -->
+          <li class="mobile-only-btn" onclick="showEmergencyConfirmation()" style="color: #ef4444; font-weight: bold;" data-i18n="menu_emergency" role="button" tabindex="0">🚨 Emergency SOS</li>
+          <li class="mobile-only-btn" onclick="toggleDoctorModalMobileSafe()" data-i18n="menu_connect_doctor" role="button" tabindex="0">👤 Connect Doctor</li>
+          <li class="mobile-only-btn" onclick="toggleHospitalModalMobileSafe()" data-i18n="menu_hospital_locator" role="button" tabindex="0">🏥 Hospital Locator</li>
 
-  
-  <!-- SPACER (This pushes everything below it to the bottom) -->
-  <div style="flex-grow: 1;"></div>
-  
-  <!-- SETTINGS GROUP (Now at the bottom!) -->
-  <li onclick="toggleSettingsMenu()" style="background: #eef2ff; font-weight: bold; margin-top: auto;" data-i18n="menu_settings">
-    ⚙️ Settings ▼
-  </li>
-  
-  <!-- HIDDEN SETTINGS SUB-MENU -->
-  <div id="settingsSubMenu" style="display: none; padding-left: 10px; padding-bottom: 20px;">
-    
-    <!-- THEME TOGGLE -->
-    <div class="nb-theme-toggle" onclick="toggleTheme()">
-      <span>🌓 Dark Mode</span>
-      <div class="nb-theme-switch"></div>
-    </div>
+          <!-- SECTION DIVIDER -->
+          <div class="sidebar-section-divider"></div>
+          
+          <!-- SETTINGS GROUP -->
+          <li onclick="toggleSettingsMenu()" class="settings-menu-header" style="background: #eef2ff; font-weight: bold; cursor: pointer;" data-i18n="menu_settings" role="button" tabindex="0">
+            ⚙️ Settings ▼
+          </li>
+          
+          <!-- SETTINGS SUB-MENU -->
+          <div id="settingsSubMenu" style="display: none; padding-left: 10px; padding-bottom: 24px;">
+            <!-- THEME TOGGLE -->
+            <div class="nb-theme-toggle" onclick="toggleTheme()" role="button" tabindex="0">
+              <span>🌓 Dark Mode</span>
+              <div class="nb-theme-switch"></div>
+            </div>
 
-    <!-- 1. ABOUT US -->
-    <li onclick="showOfficialModal('about')" style="font-size: 0.9rem; cursor: pointer;">ℹ️ About Us</li>
+            <!-- 1. ABOUT US -->
+            <li onclick="showOfficialModal('about')" style="font-size: 0.9rem; cursor: pointer;" role="button" tabindex="0">ℹ️ About Us</li>
 
-    <!-- 2. SERVICES & FEATURES -->
-    <li onclick="showOfficialModal('services')" style="font-size: 0.9rem; cursor: pointer;">🩺 Services & Features</li>
+            <!-- 2. SERVICES & FEATURES -->
+            <li onclick="showOfficialModal('services')" style="font-size: 0.9rem; cursor: pointer;" role="button" tabindex="0">🩺 Services & Features</li>
 
-    <!-- 3. PRIVACY POLICY (GDPR & DPDP) -->
-    <li onclick="showOfficialModal('privacy')" style="font-size: 0.9rem; cursor: pointer;">🔒 Privacy Policy</li>
+            <!-- 3. PRIVACY POLICY (GDPR & DPDP) -->
+            <li onclick="showOfficialModal('privacy')" style="font-size: 0.9rem; cursor: pointer;" role="button" tabindex="0">🔒 Privacy Policy</li>
 
-    <!-- 4. TERMS & CONDITIONS -->
-    <li onclick="showOfficialModal('terms')" style="font-size: 0.9rem; cursor: pointer;">📜 Terms & Conditions</li>
+            <!-- 4. TERMS & CONDITIONS -->
+            <li onclick="showOfficialModal('terms')" style="font-size: 0.9rem; cursor: pointer;" role="button" tabindex="0">📜 Terms & Conditions</li>
 
-    <!-- 5. COOKIE & SECURITY -->
-    <li onclick="showOfficialModal('compliance')" style="font-size: 0.9rem; cursor: pointer;">🛡️ Security & Cookies</li>
+            <!-- 5. COOKIE & SECURITY -->
+            <li onclick="showOfficialModal('compliance')" style="font-size: 0.9rem; cursor: pointer;" role="button" tabindex="0">🛡️ Security & Cookies</li>
 
-    <!-- 6. CONTACT & SUPPORT -->
-    <li onclick="showOfficialModal('contact')" style="font-size: 0.9rem; cursor: pointer;">📬 Contact & Support</li>
-    
-    <!-- 7. MY PROFILE -->
-    <li id="myProfileBtn" onclick="openUserProfile()" style="display: none; font-size: 0.9rem; color: #2563eb; font-weight: bold; border-top: 1px solid #e2e8f0; margin-top: 6px; padding-top: 8px;" data-i18n="menu_profile">
-      👤 My Profile
-    </li>
-    
-    <!-- 8. LOGIN / LOGOUT -->
-    <li id="authBtn" onclick="handleAuthClick()" style="font-size: 0.9rem;" data-i18n="menu_login">
-      🔐 Login
-    </li>
+            <!-- 6. CONTACT & SUPPORT -->
+            <li onclick="showOfficialModal('contact')" style="font-size: 0.9rem; cursor: pointer;" role="button" tabindex="0">📬 Contact & Support</li>
+            
+            <!-- 7. MY PROFILE -->
+            <li id="myProfileBtn" onclick="openUserProfile()" style="display: none; font-size: 0.9rem; color: #2563eb; font-weight: bold; border-top: 1px solid #e2e8f0; margin-top: 6px; padding-top: 8px;" data-i18n="menu_profile" role="button" tabindex="0">
+              👤 My Profile
+            </li>
+            
+            <!-- 8. LOGIN / LOGOUT -->
+            <li id="authBtn" onclick="handleAuthClick()" style="font-size: 0.9rem;" data-i18n="menu_login" role="button" tabindex="0">
+              🔐 Login
+            </li>
 
-    <!-- 4. INSTALL APP (Mobile only — hidden on desktop via JS) -->
-    <li id="installAppBtn"
-        onclick="triggerPWAInstall()"
-        style="display: none; font-size: 0.9rem; color: #059669; font-weight: bold; border-top: 1px solid #e5e7eb; margin-top: 6px; padding-top: 10px;" data-i18n="menu_install">
-      📲 Install App
-    </li>
-    
-  </div>
-</ul>
-
+            <!-- 9. INSTALL APP (Mobile only — hidden on desktop via JS) -->
+            <li id="installAppBtn"
+                onclick="triggerPWAInstall()"
+                style="display: none; font-size: 0.9rem; color: #059669; font-weight: bold; border-top: 1px solid #e5e7eb; margin-top: 6px; padding-top: 10px;" data-i18n="menu_install" role="button" tabindex="0">
+              📲 Install App
+            </li>
+          </div>
+        </ul>
+      </div>
     </aside>
 
    <!-- CHAT HISTORY PANEL -->
@@ -7418,42 +7683,44 @@ async function requestResetCode() {
         <div id="suggestionsList"></div>
       </div>
 
-      <div class="search-bar" style="display: flex; gap: 10px; align-items: center; background: white; padding: 10px; border-radius: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
-  <input type="text" id="userInput" placeholder="Type your health question here..." data-i18n-placeholder="chat_placeholder" aria-label="Type your health question" style="flex: 1; border: none; background: transparent; padding: 10px; font-size: 1rem; outline: none;" />
-  
-  <button class="btn send" onclick="sendMessage()" aria-label="Send message" style="background: #2563eb; color: white; border: none; border-radius: 50%; width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s;">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-  </button>
-  
-  <!-- Multi-modal input buttons -->
-  <div id="patientActionBtn" style="display: flex; gap: 8px;">
-    <!-- Mic Button -->
-    <button class="btn mic-btn" id="micBtn" onclick="toggleMicrophone()" title="Voice input" style="background: #f1f5f9; color: #475569; border: none; border-radius: 50%; width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s;">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
-    </button>
+      <div class="search-bar" id="chatSearchBar">
+        <!-- 1. File Upload Button (ChatGPT/Gemini style: left) -->
+        <button class="btn upload-btn" id="uploadBtn" onclick="document.getElementById('fileUploadInput').click()" title="Attach image or medical PDF" aria-label="Upload document or image" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+        </button>
+        <input type="file" id="fileUploadInput" accept="image/*,.pdf" style="display: none;" onchange="handleFileUpload(event)">
 
-    <!-- Language Selector for Voice/Triage -->
-    <select id="speechLangSelect" title="Select your language for voice input"
-      style="border: 1px solid #e2e8f0; border-radius: 20px; padding: 6px 10px; font-size: 0.8rem; background: #f8fafc; color: #334155; cursor: pointer; outline: none; max-width: 110px;">
-      <option value="en-IN">🇬🇧 English</option>
-      <option value="hi-IN">🇮🇳 Hindi</option>
-      <option value="as-IN">🏔️ Assamese</option>
-    </select>
-    
-    <!-- File Upload Button -->
-    <button class="btn upload-btn" onclick="document.getElementById('fileUploadInput').click()" style="background: #f1f5f9; color: #475569; border: none; border-radius: 50%; width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s;">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
-    </button>
-    <input type="file" id="fileUploadInput" accept="image/*,.pdf" style="display: none;" onchange="handleFileUpload(event)">
-  </div>
-  
-  <button class="btn" id="doctorVideoBtn" onclick="startVideoCall(activePatientId)" style="display: none; background: #10b981; color: white; border-radius: 50%; width: 45px; height: 45px; border: none; cursor: pointer;">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
-  </button>
-  <button class="btn" id="doctorVoiceBtn" onclick="startVoiceCall(activePatientId)" style="display: none; background: #3b82f6; color: white; border-radius: 50%; width: 45px; height: 45px; border: none; cursor: pointer;">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
-  </button>
-</div>
+        <!-- 2. Text Input (Flexible center: expands to fill all remaining width) -->
+        <input type="text" id="userInput" placeholder="Type your health question here..." data-i18n-placeholder="chat_placeholder" aria-label="Type your health question" autocomplete="off" />
+
+        <!-- 3. Multi-modal action cluster (Language + Voice) -->
+        <div id="patientActionBtn" class="chat-actions-cluster">
+          <!-- Language Selector -->
+          <select id="speechLangSelect" title="Voice & Triage language" aria-label="Voice input language">
+            <option value="en-IN">🇬🇧 EN</option>
+            <option value="hi-IN">🇮🇳 HI</option>
+            <option value="as-IN">🏔️ AS</option>
+          </select>
+
+          <!-- Mic Button -->
+          <button class="btn mic-btn" id="micBtn" onclick="toggleMicrophone()" title="Voice input" aria-label="Voice input" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+          </button>
+        </div>
+
+        <!-- 4. Send Button (Rightmost primary trigger) -->
+        <button class="btn send" id="sendBtn" onclick="sendMessage()" aria-label="Send message" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+        </button>
+
+        <!-- Doctor Mode Call Controls -->
+        <button class="btn" id="doctorVideoBtn" onclick="startVideoCall(activePatientId)" style="display: none;" title="Video Call" aria-label="Video Call" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+        </button>
+        <button class="btn" id="doctorVoiceBtn" onclick="startVoiceCall(activePatientId)" style="display: none;" title="Voice Call" aria-label="Voice Call" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+        </button>
+      </div>
 
     </main>
 
@@ -8789,6 +9056,9 @@ async function requestResetCode() {
  */
 function showEmergencyConfirmation() {
   console.log('🚨 Emergency button clicked - showing confirmation');
+  if (typeof window.closeSidebar === 'function') {
+    window.closeSidebar();
+  }
   
   const confirmModal = document.getElementById('emergencyConfirmModal');
   if (confirmModal) {
@@ -9061,6 +9331,9 @@ const neuroHistoryList = document.getElementById('neuroHistoryList');
 const closeNeuroHistory = document.getElementById('closeNeuroHistory');
 
 async function openNeuroHistoryPanel() {
+  if (typeof window.closeSidebar === 'function') {
+    window.closeSidebar();
+  }
   const auth = window.firebaseAuth;
   const db = window.firebaseDB;
   const user = auth.currentUser;
@@ -10241,14 +10514,12 @@ function updatePatientCountBadge(count) {
 
 // ========== END PHASE 3 ==========
 
-// Toggle Settings Sub-menu
+// Toggle Settings Sub-menu (Robust visibility check)
 function toggleSettingsMenu() {
   const menu = document.getElementById('settingsSubMenu');
-  if (menu.style.display === 'none') {
-    menu.style.display = 'block';
-  } else {
-    menu.style.display = 'none';
-  }
+  if (!menu) return;
+  const isHidden = menu.style.display === 'none' || window.getComputedStyle(menu).display === 'none';
+  menu.style.display = isHidden ? 'block' : 'none';
 }
 
 
@@ -11414,6 +11685,9 @@ console.log('✅ Functions loaded:', {
 
 // Function to handle the Login/Logout button click
 function handleAuthClick() {
+  if (typeof window.closeSidebar === 'function') {
+    window.closeSidebar();
+  }
   const user = window.firebaseAuth.currentUser;
   
   if (user) {
@@ -11578,6 +11852,9 @@ async function saveUserProfile() {
 
 // ✅ CORRECTED: Open Profile Modal Function
 async function openUserProfile() {
+  if (typeof window.closeSidebar === 'function') {
+    window.closeSidebar();
+  }
   const modal = document.getElementById('userProfileModal');
   
   if (!modal) {
@@ -11819,6 +12096,9 @@ async function setupPatientProfile(uid) {
 }
 
 function openNeuroScore() {
+  if (typeof window.closeSidebar === 'function') {
+    window.closeSidebar();
+  }
   // Read stored values
   const storedRole = localStorage.getItem('userRole');
   const userMode = localStorage.getItem('userMode');   // 'patient' / 'doctor' / 'guest' / null
@@ -12430,7 +12710,7 @@ if ('serviceWorker' in navigator) {
 // G. PATCHES
 // ═══════════════════════════════════════════════════════════
 
-// ── Mobile sidebar overlay toggle ──
+// ── Mobile sidebar overlay toggle & smooth animation coordinator ──
 (function patchToggleMenu() {
   const _wait = () => {
     const _orig = window.toggleMenu;
@@ -12441,7 +12721,30 @@ if ('serviceWorker' in navigator) {
         const sidebar = document.getElementById('sidebar');
         if (overlay && sidebar) {
           const isMobile = window.innerWidth <= 768;
-          overlay.style.display = (isMobile && sidebar.classList.contains('open')) ? 'block' : 'none';
+          const isOpen = sidebar.classList.contains('open');
+          if (isMobile && isOpen) {
+            overlay.style.display = 'block';
+            requestAnimationFrame(() => {
+              overlay.classList.add('active');
+              document.body.classList.add('sidebar-open');
+            });
+          } else {
+            overlay.classList.remove('active');
+            document.body.classList.remove('sidebar-open');
+            setTimeout(() => {
+              if (!sidebar.classList.contains('open')) {
+                overlay.style.display = 'none';
+              }
+            }, 350);
+          }
+        }
+      };
+      
+      // Global helper to safely close the sidebar
+      window.closeSidebar = function() {
+        const sidebar = document.getElementById('sidebar');
+        if (sidebar && sidebar.classList.contains('open')) {
+          window.toggleMenu();
         }
       };
     } else {
