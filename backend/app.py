@@ -12,7 +12,13 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import requests
 import os
+import sys
 from dotenv import load_dotenv
+
+# Ensure backend directory is in sys.path for Gunicorn/Render module resolution
+_BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+if _BACKEND_DIR not in sys.path:
+    sys.path.insert(0, _BACKEND_DIR)
 
 # ========================================
 # LOAD ENVIRONMENT VARIABLES
@@ -20,7 +26,10 @@ from dotenv import load_dotenv
 # Reads from backend/.env locally; uses Render Dashboard env vars in production.
 load_dotenv()
 
-from ai_fallback_adapter import ai_fallback_adapter
+try:
+    from backend.ai_fallback_adapter import ai_fallback_adapter
+except ImportError:
+    from ai_fallback_adapter import ai_fallback_adapter
 
 app = Flask(__name__)
 

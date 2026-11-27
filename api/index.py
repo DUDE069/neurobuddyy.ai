@@ -9,10 +9,20 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import requests
 import os
+import sys
 import hashlib
 import uuid
 import logging
-from ai_fallback_adapter import ai_fallback_adapter
+
+# Ensure api directory is in sys.path for Gunicorn/Render module resolution
+_API_DIR = os.path.dirname(os.path.abspath(__file__))
+if _API_DIR not in sys.path:
+    sys.path.insert(0, _API_DIR)
+
+try:
+    from api.ai_fallback_adapter import ai_fallback_adapter
+except ImportError:
+    from ai_fallback_adapter import ai_fallback_adapter
 
 # Load environment variables
 load_dotenv()
