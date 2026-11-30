@@ -31,6 +31,12 @@ try:
 except ImportError:
     from ai_fallback_adapter import ai_fallback_adapter
 
+try:
+    from backend.language_bridge import language_bridge
+except ImportError:
+    from language_bridge import language_bridge
+
+
 app = Flask(__name__)
 
 # Allowed origins for CORS
@@ -1003,19 +1009,30 @@ def get_suggestions():
 @app.route('/api/get-answer', methods=['POST'])
 def get_answer():
     try:
-        selected_question = (request.json.get('question') or '').strip()
+        raw_question = (request.json.get('question') or '').strip()
+        forced_lang  = request.json.get('src_lang')
+
+        # ── Language Bridge Translation (Assamese/Indic -> Plain English) ──
+        bridge_res = language_bridge.translate_to_english(raw_question, forced_lang=forced_lang)
+        selected_question = bridge_res.get('english_text') or raw_question
 
         # ── Greeting check ──────────────────────────────────────────────────
         greeting_response = check_greeting(selected_question)
         if greeting_response:
             logger.info("[Answer] Greeting: %s", selected_question)
-            return jsonify({'answer': greeting_response})
+            return jsonify({
+                'answer': greeting_response,
+                'translation_meta': bridge_res
+            })
 
         # ── Exact match in DB ───────────────────────────────────────────────
         for q in questions_database:
             if q['question'] == selected_question:
                 logger.info("[Answer] Exact match: %s", selected_question)
-                return jsonify({'answer': q['answer']})
+                return jsonify({
+                    'answer': q['answer'],
+                    'translation_meta': bridge_res
+                })
 
         # ── NLP EXTRACTION: resolve conversational sentences ────────────────
         extracted_keywords = extract_medical_keywords(selected_question)
@@ -1664,25 +1681,32 @@ def chat():
         the chat bubble.  The `response` field is the human-readable advice.
     """
     data  = request.get_json(silent=True) or {}
-    text  = (data.get("text") or "").strip()
+    raw_text = (data.get("text") or "").strip()
+    forced_lang = data.get("src_lang")
 
-    if not text:
+    if not raw_text:
         return jsonify({"ok": False, "error": "'text' field is required"}), 400
 
-    logger.info("[Chat] Input: %s", text[:120])
+    logger.info("[Chat] Input: %s", raw_text[:120])
+
+    # ── Step 0: Language Bridge Translation (Assamese/Indic -> Plain English) ──
+    bridge_res = language_bridge.translate_to_english(raw_text, forced_lang=forced_lang)
+    text = bridge_res.get("english_text") or raw_text
+    logger.info("[Chat] Transformed input for NLP: '%s'", text[:120])
 
     # ── Step 0: Greeting passthrough ────────────────────────────────────────
     greeting_resp = check_greeting(text.lower())
     if greeting_resp:
         return jsonify({
-            "ok":            True,
-            "is_emergency":  False,
-            "triage_level":  "none",
-            "label":         "Greeting",
-            "response":      greeting_resp,
-            "symptom_key":   None,
-            "matched_phrase": None,
-            "source":        "greeting"
+            "ok":               True,
+            "is_emergency":     False,
+            "triage_level":     "none",
+            "label":            "Greeting",
+            "response":         greeting_resp,
+            "symptom_key":      None,
+            "matched_phrase":   None,
+            "source":           "greeting",
+            "translation_meta": bridge_res
         })
 
     # ── Step 1: Synonym → canonical key extraction ──────────────────────────
@@ -1699,14 +1723,15 @@ def chat():
             "mild":     "Minor / Self-Care",
         }
         return jsonify({
-            "ok":            True,
-            "is_emergency":  is_emergency,
-            "triage_level":  severity,
-            "label":         label_map.get(severity, severity.title()),
-            "response":      response_text,
-            "symptom_key":   symptom_key,
-            "matched_phrase": matched_phrase,
-            "source":        "knowledge_base"
+            "ok":               True,
+            "is_emergency":     is_emergency,
+            "triage_level":     severity,
+            "label":            label_map.get(severity, severity.title()),
+            "response":         response_text,
+            "symptom_key":      symptom_key,
+            "matched_phrase":   matched_phrase,
+            "source":           "knowledge_base",
+            "translation_meta": bridge_res
         })
 
     # ── Step 2: NLP keyword extraction → triage fallback ────────────────────
@@ -1722,14 +1747,15 @@ def chat():
                 is_emergency = sym_key in _CRITICAL_SYMPTOMS
                 label_map = {"critical":"Critical / Emergency","moderate":"Consult a Doctor","mild":"Minor / Self-Care"}
                 return jsonify({
-                    "ok":            True,
-                    "is_emergency":  is_emergency,
-                    "triage_level":  severity,
-                    "label":         label_map.get(severity, severity.title()),
-                    "response":      response_text,
-                    "symptom_key":   sym_key,
-                    "matched_phrase": phrase,
-                    "source":        "knowledge_base"
+                    "ok":               True,
+                    "is_emergency":     is_emergency,
+                    "triage_level":     severity,
+                    "label":            label_map.get(severity, severity.title()),
+                    "response":         response_text,
+                    "symptom_key":      sym_key,
+                    "matched_phrase":   phrase,
+                    "source":           "knowledge_base",
+                    "translation_meta": bridge_res
                 })
 
         # Keywords found but no knowledge-base match → use _keyword_triage
@@ -1741,20 +1767,51 @@ def chat():
         }
         sev, emer, lbl = level_to_triage.get(triage["triage_level"], ("mild", False, "Minor / Self-Care"))
         return jsonify({
-            "ok":            True,
-            "is_emergency":  emer,
-            "triage_level":  sev,
-            "label":         lbl,
-            "response":      triage["advice"],
-            "symptom_key":   None,
-            "matched_phrase": None,
-            "source":        "triage_fallback"
+            "ok":               True,
+            "is_emergency":     emer,
+            "triage_level":     sev,
+            "label":            lbl,
+            "response":         triage["advice"],
+            "symptom_key":      None,
+            "matched_phrase":   None,
+            "source":           "triage_fallback",
+            "translation_meta": bridge_res
         })
 
     # ── Step 3: Hybrid Routing Layer (AI Fallback Hook) ─────────────────────
     logger.info("[Chat] Unmatched query routed to AI Fallback Layer: '%s'", text[:80])
     ai_result = ai_fallback_adapter.route_query(text)
+    ai_result["translation_meta"] = bridge_res
     return jsonify(ai_result)
+
+
+# =========================================================================
+# LANGUAGE BRIDGE TRANSLATION APIS
+# =========================================================================
+@app.route('/api/translate', methods=['POST'])
+def api_translate():
+    """
+    Dedicated endpoint for the Assamese/Indic -> Plain English Translation Bridge.
+    Receives {"text": "...", "src_lang": "asm_Beng" (optional)}
+    """
+    data = request.get_json(silent=True) or {}
+    raw_text = (data.get("text") or "").strip()
+    forced_lang = data.get("src_lang")
+
+    if not raw_text:
+        return jsonify({"ok": False, "error": "'text' field is required"}), 400
+
+    result = language_bridge.translate_to_english(raw_text, forced_lang=forced_lang)
+    return jsonify(result)
+
+
+@app.route('/api/translate-status', methods=['GET'])
+def api_translate_status():
+    """
+    Returns hardware safety, telemetry, and runtime configuration of the bridge.
+    """
+    return jsonify(language_bridge.get_status())
+
 
 if __name__ == '__main__':
     print("\n" + "="*70)

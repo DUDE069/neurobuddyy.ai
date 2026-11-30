@@ -2025,6 +2025,253 @@ body {
   box-shadow: 0 8px 24px var(--nb-accent-glow) !important;
 }
 
+/* =========================================================================
+   ASSAMESE TRANSLATION BRIDGE & UNIFIED CHAT INPUT CAPSULE STYLES
+   ========================================================================= */
+.lang-pills-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  margin: 0 12px 6px 12px;
+  flex-wrap: wrap;
+  user-select: none;
+}
+
+.lang-pill-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--nb-text-muted, #64748b);
+  letter-spacing: 0.3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lang-pill {
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 3px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--nb-border, #e2e8f0);
+  background: rgba(241, 245, 249, 0.75);
+  color: var(--nb-text-secondary, #475569);
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  outline: none;
+  line-height: 1.4;
+}
+
+.lang-pill:hover {
+  background: #e2e8f0;
+  color: #1e293b;
+  transform: translateY(-1px);
+}
+
+.lang-pill.active {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  border-color: #2563eb;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+
+.detected-lang-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  animation: nb-pill-pop 0.25s ease-out;
+}
+
+[data-theme="dark"] .lang-pill {
+  background: rgba(30, 41, 59, 0.7);
+  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .lang-pill:hover {
+  background: rgba(51, 65, 85, 0.9);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .lang-pill.active {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  color: #ffffff;
+  border-color: #3b82f6;
+  box-shadow: 0 2px 10px rgba(59, 130, 246, 0.4);
+}
+
+/* Chat Input Capsule - Unified Geometry & Cohesive Aesthetics */
+.search-bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  border-radius: 28px !important;
+  padding: 6px 10px !important;
+  margin: 4px 12px 12px 12px !important;
+  background: var(--nb-glass-bg, rgba(255, 255, 255, 0.95)) !important;
+  border: 1.5px solid var(--nb-border-strong, #cbd5e1) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05) !important;
+  transition: all 0.2s ease !important;
+}
+
+.search-bar:focus-within {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18), 0 6px 24px rgba(0, 0, 0, 0.08) !important;
+}
+
+.search-bar input#userInput {
+  flex: 1 1 auto !important;
+  min-width: 80px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 8px 12px !important;
+  font-size: 0.95rem !important;
+  color: var(--nb-text-primary, #1e293b) !important;
+  outline: none !important;
+}
+
+.search-bar .btn,
+.search-bar button {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  border: none !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* File Upload Button */
+.upload-btn {
+  background: rgba(241, 245, 249, 0.75) !important;
+  color: #64748b !important;
+  border: 1px solid var(--nb-border, #e2e8f0) !important;
+}
+
+.upload-btn:hover {
+  background: #eff6ff !important;
+  color: #2563eb !important;
+  border-color: #bfdbfe !important;
+  transform: scale(1.06) !important;
+}
+
+/* Microphone Button */
+.mic-btn {
+  background: rgba(241, 245, 249, 0.85) !important;
+  color: #2563eb !important;
+  border: 1px solid var(--nb-border, #e2e8f0) !important;
+}
+
+.mic-btn:hover {
+  background: #dbeafe !important;
+  color: #1d4ed8 !important;
+  border-color: #93c5fd !important;
+  transform: scale(1.06) !important;
+}
+
+.mic-btn.listening {
+  background: #fee2e2 !important;
+  color: #dc2626 !important;
+  border-color: #f87171 !important;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.25) !important;
+  animation: nb-mic-pulse 1.3s infinite !important;
+}
+
+.mic-btn.translating {
+  background: #f0fdf4 !important;
+  color: #16a34a !important;
+  border-color: #86efac !important;
+}
+
+/* Send Button */
+.btn.send,
+.search-bar .btn.send {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35) !important;
+}
+
+.btn.send:hover {
+  transform: scale(1.08) !important;
+  box-shadow: 0 5px 16px rgba(37, 99, 235, 0.45) !important;
+}
+
+/* Translation Transparency Pill */
+.translation-transparency-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: #475569;
+  background: rgba(241, 245, 249, 0.95);
+  border: 1px solid rgba(203, 213, 225, 0.8);
+  padding: 3px 10px;
+  border-radius: 9999px;
+  margin-top: 5px;
+  margin-left: auto;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  max-width: 90%;
+  word-break: break-word;
+  animation: nb-pill-pop 0.25s ease-out;
+}
+
+.translation-transparency-pill .pill-icon {
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.translation-transparency-pill .pill-label {
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.translation-transparency-pill .pill-text {
+  color: #1e293b;
+  font-style: italic;
+}
+
+[data-theme="dark"] .translation-transparency-pill {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .translation-transparency-pill .pill-text {
+  color: #f1f5f9;
+}
+
+@keyframes nb-mic-pulse {
+  0%   { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+  70%  { transform: scale(1.06); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+@keyframes nb-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes nb-pill-pop {
+  from { opacity: 0; transform: translateY(4px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+
 /* ── Chromatic Aberration — Action Buttons ── */
 @keyframes nb-chromatic {
   0%, 100% { text-shadow: -0.5px 0 rgba(255, 0, 110, 0.4), 0.5px 0 rgba(0, 212, 255, 0.4); }
@@ -7878,35 +8125,46 @@ async function requestResetCode() {
         <div id="suggestionsList"></div>
       </div>
 
+      <!-- Language Bridge Manual Selector & Auto-Detection Indicator -->
+      <div class="lang-pills-bar" id="langPillsBar" role="radiogroup" aria-label="Translation Bridge Language">
+        <span class="lang-pill-title" title="Assamese Translation Bridge">🌐 Bridge:</span>
+        <button type="button" class="lang-pill active" id="pillLangAuto" data-lang="auto" onclick="setLanguageBridgePill('auto')">Auto</button>
+        <button type="button" class="lang-pill" id="pillLangAs" data-lang="as-IN" onclick="setLanguageBridgePill('as-IN')">অসমীয়া</button>
+        <button type="button" class="lang-pill" id="pillLangHi" data-lang="hi-IN" onclick="setLanguageBridgePill('hi-IN')">हिन्दी</button>
+        <button type="button" class="lang-pill" id="pillLangEn" data-lang="en-IN" onclick="setLanguageBridgePill('en-IN')">English</button>
+        <span id="detectedLangIndicator" class="detected-lang-badge" style="display: none;">অসমীয়া Auto</span>
+      </div>
+
       <div class="search-bar" id="chatSearchBar">
-        <!-- 1. File Upload Button (ChatGPT/Gemini style: left) -->
+        <!-- 1. File Upload Button -->
         <button class="btn upload-btn" id="uploadBtn" onclick="document.getElementById('fileUploadInput').click()" title="Attach image or medical PDF" aria-label="Upload document or image" type="button">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
         </button>
         <input type="file" id="fileUploadInput" accept="image/*,.pdf" style="display: none;" onchange="handleFileUpload(event)">
 
         <!-- 2. Text Input (Flexible center: expands to fill all remaining width) -->
-        <input type="text" id="userInput" placeholder="Type your health question here..." data-i18n-placeholder="chat_placeholder" aria-label="Type your health question" autocomplete="off" />
+        <input type="text" id="userInput" placeholder="Type in অসমীয়া, Hindi or English, or click 🎙️ to speak..." data-i18n-placeholder="chat_placeholder" aria-label="Type your health question" autocomplete="off" />
 
-        <!-- 3. Multi-modal action cluster (Language + Voice) -->
+        <!-- 3. Multi-modal action cluster (Synced Hidden select + Mic + Send) -->
         <div id="patientActionBtn" class="chat-actions-cluster">
-          <!-- Language Selector -->
-          <select id="speechLangSelect" title="Voice & Triage language" aria-label="Voice input language">
-            <option value="en-IN">🇬🇧 EN</option>
-            <option value="hi-IN">🇮🇳 HI</option>
-            <option value="as-IN">🏔️ AS</option>
+          <!-- Hidden select synced with pill selector for backward compatibility -->
+          <select id="speechLangSelect" style="display: none;" title="Voice & Triage language" aria-label="Voice input language">
+            <option value="as-IN">as-IN</option>
+            <option value="hi-IN">hi-IN</option>
+            <option value="en-IN">en-IN</option>
           </select>
 
-          <!-- Mic Button -->
-          <button class="btn mic-btn" id="micBtn" onclick="toggleMicrophone()" title="Voice input" aria-label="Voice input" type="button">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+          <!-- Mic Button with idle, listening, translating states -->
+          <button class="btn mic-btn" id="micBtn" onclick="toggleMicrophone()" title="Voice input (Assamese/Hindi/English)" aria-label="Voice input" type="button">
+            <svg id="micIconSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+            <svg id="micSpinnerSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: none; animation: nb-spin 1s linear infinite;"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
+          </button>
+
+          <!-- Send Button -->
+          <button class="btn send" id="sendBtn" onclick="sendMessage()" aria-label="Send message" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
           </button>
         </div>
-
-        <!-- 4. Send Button (Rightmost primary trigger) -->
-        <button class="btn send" id="sendBtn" onclick="sendMessage()" aria-label="Send message" type="button">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-        </button>
 
         <!-- Doctor Mode Call Controls -->
         <button class="btn" id="doctorVideoBtn" onclick="startVideoCall(activePatientId)" style="display: none;" title="Video Call" aria-label="Video Call" type="button">
@@ -9656,73 +9914,179 @@ async function resetPassword(email, resetCode, newPassword) {
     }
   }
 
-// ✅ Phase 4: Multi-Modal Upgrades
-let recognition;
+// ================================================================
+// ASSAMESE TRANSLATION BRIDGE - VOICE, PILL & SCRIPT CONTROLLER
+// ================================================================
+window.activeBridgeLang = 'auto'; // 'auto' | 'as-IN' | 'hi-IN' | 'en-IN'
+let recognition = null;
 let isRecording = false;
+let _speechSilenceTimer = null;
+
+function setLanguageBridgePill(langCode) {
+  window.activeBridgeLang = langCode;
+  
+  // Update active pill UI
+  document.querySelectorAll('.lang-pill').forEach(btn => {
+    if (btn.getAttribute('data-lang') === langCode) {
+      btn.classList.add('active');
+    } else {
+      btn.classList.remove('active');
+    }
+  });
+
+  // Sync hidden select for backward compatibility
+  const langSel = document.getElementById('speechLangSelect');
+  if (langSel) {
+    langSel.value = langCode === 'auto' ? 'as-IN' : langCode;
+  }
+
+  // Update input placeholder & badge
+  const input = document.getElementById('userInput');
+  const badge = document.getElementById('detectedLangIndicator');
+  if (input) {
+    if (langCode === 'as-IN') {
+      input.placeholder = "অসমীয়াত প্ৰশ্ন লিখক বা 🎙️ ক্লিক কৰি কওক...";
+      if (badge) { badge.style.display = 'inline-flex'; badge.textContent = 'অসমীয়া'; }
+    } else if (langCode === 'hi-IN') {
+      input.placeholder = "हिन्दी में प्रश्न लिखें या 🎙️ बोलें...";
+      if (badge) { badge.style.display = 'inline-flex'; badge.textContent = 'हिन्दी'; }
+    } else if (langCode === 'en-IN') {
+      input.placeholder = "Type your health question in English...";
+      if (badge) { badge.style.display = 'none'; }
+    } else {
+      input.placeholder = "Type in অসমীয়া, Hindi or English, or click 🎙️ to speak...";
+      if (badge) { badge.style.display = 'none'; }
+    }
+  }
+}
+
+// Live script auto-detection as user types in #userInput (0 ms latency)
+document.addEventListener('DOMContentLoaded', function() {
+  const input = document.getElementById('userInput');
+  const badge = document.getElementById('detectedLangIndicator');
+  if (input) {
+    input.addEventListener('input', function() {
+      if (window.activeBridgeLang !== 'auto' || !badge) return;
+      const text = input.value;
+      let hasAsm = false, hasHi = false;
+      for (let i = 0; i < text.length; i++) {
+        const cp = text.charCodeAt(i);
+        if (cp >= 0x0980 && cp <= 0x09FF) hasAsm = true;
+        else if (cp >= 0x0900 && cp <= 0x097F) hasHi = true;
+      }
+      if (hasAsm) {
+        badge.style.display = 'inline-flex';
+        badge.textContent = 'অসমীয়া Detected';
+      } else if (hasHi) {
+        badge.style.display = 'inline-flex';
+        badge.textContent = 'हिन्दी Detected';
+      } else {
+        badge.style.display = 'none';
+      }
+    });
+  }
+});
 
 function toggleMicrophone() {
-  const micBtn   = document.getElementById('micBtn');
-  const langSel  = document.getElementById('speechLangSelect');
-  const selectedLang = langSel ? langSel.value : 'en-IN';
+  const micBtn = document.getElementById('micBtn');
+  const input = document.getElementById('userInput');
+
+  // Determine active recognition language: default to 'as-IN' in Auto mode!
+  let lang = window.activeBridgeLang === 'auto' ? 'as-IN' : window.activeBridgeLang;
+  if (!lang) lang = 'as-IN';
 
   if (isRecording) {
-    recognition.stop();
+    if (recognition) recognition.stop();
     return;
   }
 
   const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognitionAPI) {
-    alert('Speech recognition is not supported in this browser. Please use Chrome or Edge.');
+    alert('Voice input is not supported in this browser. Please use Google Chrome or Microsoft Edge.');
     return;
   }
 
-  recognition = new SpeechRecognitionAPI();
-  // WHY lang: tells the browser which acoustic model to use.
-  // as-IN = Assamese, hi-IN = Hindi, en-IN = Indian English.
-  recognition.lang            = selectedLang;
-  recognition.continuous      = false;
-  recognition.interimResults  = true;
+  try {
+    recognition = new SpeechRecognitionAPI();
+    recognition.lang = lang;
+    recognition.continuous = true;
+    recognition.interimResults = true;
 
-  recognition.onstart = function() {
-    isRecording = true;
-    micBtn.style.background = '#ef4444';
-    micBtn.style.color      = 'white';
-    micBtn.style.animation  = 'pulse 1.5s infinite';
-    userInputField.placeholder = `🎙️ Listening (${selectedLang})...`;
-  };
-
-  recognition.onresult = function(event) {
-    let interim = '', final = '';
-    for (let i = event.resultIndex; i < event.results.length; ++i) {
-      if (event.results[i].isFinal) final   += event.results[i][0].transcript;
-      else                           interim += event.results[i][0].transcript;
+    function resetSilenceTimer() {
+      if (_speechSilenceTimer) clearTimeout(_speechSilenceTimer);
+      _speechSilenceTimer = setTimeout(() => {
+        if (isRecording && recognition) {
+          console.log('[Mic] Silence detected, ending speech recognition session.');
+          recognition.stop();
+        }
+      }, 3500);
     }
-    userInputField.value = final || interim;
-  };
 
-  recognition.onend = function() {
-    isRecording = true;
-    micBtn.style.background = '#f1f5f9';
-    micBtn.style.color      = '#475569';
-    micBtn.style.animation  = 'none';
-    userInputField.placeholder = 'Type your health question here...';
+    recognition.onstart = function() {
+      isRecording = true;
+      if (micBtn) {
+        micBtn.classList.add('listening');
+        micBtn.classList.remove('translating');
+        micBtn.title = "Listening (click to stop)...";
+      }
+      if (input) {
+        input.placeholder = `🎙️ Listening in ${lang === 'as-IN' ? 'অসমীয়া' : lang}... Speak clearly.`;
+      }
+      resetSilenceTimer();
+    };
+
+    let baseText = input ? input.value : '';
+    if (baseText && !baseText.endsWith(' ')) baseText += ' ';
+
+    recognition.onresult = function(event) {
+      resetSilenceTimer();
+      let interim = '', finalStr = '';
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
+        if (event.results[i].isFinal) finalStr += event.results[i][0].transcript;
+        else interim += event.results[i][0].transcript;
+      }
+      if (input) {
+        // Stream live spoken Assamese directly into input box so user can review and edit
+        input.value = baseText + (finalStr || interim);
+        input.dispatchEvent(new Event('input')); // trigger live detection badge
+      }
+    };
+
+    recognition.onend = function() {
+      isRecording = false;
+      if (_speechSilenceTimer) clearTimeout(_speechSilenceTimer);
+      if (micBtn) {
+        micBtn.classList.remove('listening');
+        micBtn.classList.remove('translating');
+        micBtn.title = "Voice input (Assamese/Hindi/English)";
+      }
+      if (input) {
+        input.placeholder = "Type in অসমীয়া, Hindi or English, or click 🎙️ to speak...";
+        input.focus();
+      }
+    };
+
+    recognition.onerror = function(e) {
+      console.warn('[Mic] Speech recognition notice:', e.error);
+      isRecording = false;
+      if (_speechSilenceTimer) clearTimeout(_speechSilenceTimer);
+      if (micBtn) {
+        micBtn.classList.remove('listening');
+        micBtn.classList.remove('translating');
+      }
+      if (input) {
+        input.placeholder = "Type in অসমীয়া, Hindi or English, or click 🎙️ to speak...";
+      }
+      if (e.error === 'not-allowed') {
+        alert('Microphone access was denied. Please allow microphone permission in your browser settings.');
+      }
+    };
+
+    recognition.start();
+  } catch (err) {
+    console.error('[Mic] Start error:', err);
     isRecording = false;
-    // Auto-send if we have transcribed text
-    if (userInputField.value.trim()) {
-      sendMessage();
-    }
-  };
-
-  recognition.onerror = function(e) {
-    console.warn('[Mic] Speech error:', e.error);
-    isRecording = false;
-    micBtn.style.background = '#f1f5f9';
-    micBtn.style.color      = '#475569';
-    micBtn.style.animation  = 'none';
-    userInputField.placeholder = 'Type your health question here...';
-  };
-
-  recognition.start();
+  }
 }
 
 function handleFileUpload(event) {
@@ -14163,29 +14527,29 @@ window.convertToConsultationMode = function(doctorName) {
 // MULTILINGUAL TRIAGE SYSTEM — Steps 2, 3, 4
 // ================================================================
 
-// ── Step 2: Translation helper ─────────────────────────────────────────────
-// WHY MyMemory: it's completely free (up to 5,000 chars/day per IP),
-// requires no API key, and supports Assamese (as) and Hindi (hi).
+// ── Step 2: Translation helper via Safe Backend Bridge ─────────────────────
 async function translateText(text, fromLang, toLang) {
-  // If already English, skip the API call entirely
-  if (fromLang === 'en' || fromLang === 'en-IN') return text;
   if (!text || !text.trim()) return text;
+  if (fromLang === 'en' || fromLang === 'en-IN') return text;
   try {
-    // MyMemory free translation API
-    // Format: langpair=hi|en  (strip the -IN suffix MyMemory doesn't need)
-    const from = fromLang.split('-')[0];  // 'hi-IN' → 'hi'
-    const to   = toLang.split('-')[0];    // 'en-IN' → 'en'
-    const url  = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${from}|${to}`;
-    const resp = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    const data = await resp.json();
-    if (data.responseStatus === 200 && data.responseData?.translatedText) {
-      console.log(`[Translate] ${from}→${to}:`, data.responseData.translatedText);
-      return data.responseData.translatedText;
+    const backendBase = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? ''
+      : 'https://neurobuddyy-ai.onrender.com';
+    const resp = await fetch(`${backendBase}/api/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text, src_lang: fromLang })
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data.ok && data.english_text) {
+        return data.english_text;
+      }
     }
   } catch (err) {
-    console.warn('[Translate] MyMemory failed, using original text:', err.message);
+    console.warn('[Translate] Backend bridge call failed, falling back to original:', err.message);
   }
-  return text;  // Fallback: pass original text if translation fails
+  return text;
 }
 
 // ── SOS State ──────────────────────────────────────────────────────────────
@@ -14246,11 +14610,6 @@ function cancelSOS() {
 }
 
 // ── Call 108 NOW button + auto-action at 0 ─────────────────────────────────
-// WHY window.location.href = "tel:108":
-//   This opens the device's native phone dialler pre-filled with 108.
-//   The USER must still press the green call button.
-//   We never initiate a call programmatically — that is impossible
-//   from a browser for security reasons.
 function callAmbulanceNow() {
   clearInterval(_sosTimer);
   const modal = document.getElementById('sosEmergencyModal');
@@ -14262,28 +14621,25 @@ function callAmbulanceNow() {
   window.location.href = 'tel:108';
 }
 
-// ── Step 3: Upgraded sendMessage() — uses /api/chat with translation ───────
-// WHY we shadow the existing sendMessage:
-//   The existing function calls /api/get-answer (question DB lookup).
-//   We wrap it so that:
-//     (a) Non-English text is translated → English before the API call.
-//     (b) /api/chat returns triage level + is_emergency.
-//     (c) Chat bubble is colour-coded by severity.
-//     (d) is_emergency=true triggers the SOS modal.
-//     (e) The English response is translated back to the user's language.
+// ── Step 3: Upgraded sendMessage() — Assamese Bridge & Debounced ────────────
 (function patchSendMessage() {
-  // Wait for the original sendMessage to be defined, then wrap it.
-  // We override the global so all callers get the new version.
   const _originalSendMessage = window.sendMessage;
+  window._isSendingMessage = false;
 
   window.sendMessage = async function sendMessage() {
+    if (window._isSendingMessage) {
+      console.warn('[Chat] Debounced duplicate send submission.');
+      return;
+    }
+
     const userInputField = document.getElementById('userInput');
     const chatWindow     = document.getElementById('chatWindow');
     const langSel        = document.getElementById('speechLangSelect');
-    const BACKEND_URL    = 'https://neurobuddyy-ai.onrender.com';
+    const BACKEND_URL    = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? ''
+      : 'https://neurobuddyy-ai.onrender.com';
 
     if (!userInputField || !chatWindow) {
-      // Fallback to original if DOM not ready
       if (_originalSendMessage) return _originalSendMessage();
       return;
     }
@@ -14300,6 +14656,8 @@ function callAmbulanceNow() {
       return;
     }
 
+    window._isSendingMessage = true;
+
     // ── UI: show user bubble immediately ──────────────────────────────────
     const topTypingBox  = document.getElementById('topTypingBox');
     const suggestionsBox = document.getElementById('suggestionsBox');
@@ -14314,7 +14672,7 @@ function callAmbulanceNow() {
     userInputField.value = '';
 
     // ── Detect selected language ──────────────────────────────────────────
-    const selectedLangCode = langSel ? langSel.value : 'en-IN';  // e.g. 'hi-IN'
+    const selectedLangCode = window.activeBridgeLang || (langSel ? langSel.value : 'auto');
 
     // ── Greeting bypass (client-side, no API needed) ──────────────────────
     const greetingWords = ['hi','hello','hey','good morning','good evening','good afternoon',
@@ -14327,6 +14685,7 @@ function callAmbulanceNow() {
       greetMsg.textContent = '👋 Hello! I am Neurobuddyy. Describe your symptoms and I will help you understand the severity and what to do. You can speak in English, Hindi, or Assamese using the 🎙️ button.';
       chatWindow.appendChild(greetMsg);
       chatWindow.scrollTop = chatWindow.scrollHeight;
+      window._isSendingMessage = false;
       return;
     }
 
@@ -14339,20 +14698,14 @@ function callAmbulanceNow() {
     chatWindow.scrollTop = chatWindow.scrollHeight;
 
     try {
-      // ── STEP 2A: Translate user input → English if needed ──────────────
-      let englishText = rawText;
-      if (!selectedLangCode.startsWith('en')) {
-        loadingMsg.textContent = '🌐 Translating...';
-        englishText = await translateText(rawText, selectedLangCode, 'en');
-        console.log('[Chat] Translated to English:', englishText);
-      }
-
-      // ── STEP 3: Call /api/chat with English text ──────────────────────
-      loadingMsg.textContent = '⌛ Analysing symptoms...';
+      // ── Call /api/chat with text & bridge language ──────────────────────
       const resp = await fetch(`${BACKEND_URL}/api/chat`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ text: englishText })
+        body:    JSON.stringify({
+          text: rawText,
+          src_lang: selectedLangCode === 'auto' ? undefined : selectedLangCode
+        })
       });
 
       const data = await resp.json();
@@ -14361,12 +14714,16 @@ function callAmbulanceNow() {
 
       if (!data.ok) throw new Error(data.error || 'Backend error');
 
-      // ── STEP 2B: Translate response back to user's language ───────────
-      let displayResponse = data.response;
-      if (!selectedLangCode.startsWith('en')) {
-        try {
-          displayResponse = await translateText(data.response, 'en', selectedLangCode);
-        } catch(_) { /* keep English if back-translation fails */ }
+      // ── Translation Transparency Pill Badge ────────────────────────────
+      if (data.translation_meta && !data.translation_meta.bypassed && data.translation_meta.english_text) {
+        const transPill = document.createElement('div');
+        transPill.className = 'translation-transparency-pill';
+        transPill.innerHTML = `
+          <span class="pill-icon">🌐</span>
+          <span class="pill-label">English sent to system:</span>
+          <span class="pill-text">"${escapeHtml(data.translation_meta.english_text)}"</span>
+        `;
+        userMsg.appendChild(transPill);
       }
 
       // ── Colour-coded bot bubble by severity ──────────────────────────
@@ -14391,14 +14748,13 @@ function callAmbulanceNow() {
           margin-bottom:8px; letter-spacing:0.5px; font-weight:700;
         ">${data.label}</span><br>`;
 
-      botMsg.innerHTML = badgeTxt + displayResponse.replace(/\n/g, '<br>');
+      botMsg.innerHTML = badgeTxt + data.response.replace(/\n/g, '<br>');
       chatWindow.appendChild(botMsg);
       chatWindow.scrollTop = chatWindow.scrollHeight;
 
-      // ── STEP 4: Trigger SOS modal if is_emergency ─────────────────────
+      // ── Trigger SOS modal if is_emergency ─────────────────────────────
       if (data.is_emergency) {
         console.warn('[SOS] Emergency detected! Triggering countdown modal.');
-        // Small delay so user reads the bot response first
         setTimeout(() => triggerSOSModal(data.response), 600);
       }
 
@@ -14413,7 +14769,21 @@ function callAmbulanceNow() {
       errMsg.textContent = '⚠️ Server error. Please check your connection and try again.';
       chatWindow.appendChild(errMsg);
       chatWindow.scrollTop = chatWindow.scrollHeight;
+    } finally {
+      window._isSendingMessage = false;
     }
+  };
+
+  // Helper to escape HTML inside transparency pill
+  function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>'"]/g, tag => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+    }[tag] || tag));
+  }
+
+  console.log('[Triage] ✅ Safe Assamese Translation Bridge & Debounced Chat Active.');
+})();
   };
 
   console.log('[Triage] ✅ sendMessage() patched — multilingual triage active.');

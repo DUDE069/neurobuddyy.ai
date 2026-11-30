@@ -135,42 +135,163 @@
       margin-left: auto;
     }
 
+    /* LANGUAGE PILLS BAR */
+    .lang-pills-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px 2px 14px;
+      background: #f9fafb;
+      user-select: none;
+    }
+
+    .lang-pill-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #64748b;
+      margin-right: 4px;
+    }
+
+    .lang-pill {
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .lang-pill:hover {
+      background: #f1f5f9;
+      color: #1e293b;
+      transform: translateY(-1px);
+    }
+
+    .lang-pill.active {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      border-color: #2563eb;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+    }
+
+    .detected-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 9999px;
+      background: #ecfdf5;
+      color: #059669;
+      border: 1px solid #a7f3d0;
+      margin-left: auto;
+    }
+
     /* SEARCH BAR */
     .search-bar {
-      flex:0 0 60px;
       display: flex;
       align-items: center;
       gap: 8px;
-      border-top: 5px solid #ffffff;
       background: white;
-      padding: 12px;
+      padding: 8px 12px;
+      border-top: 1px solid #e2e8f0;
+      box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.03);
     }
 
     .search-bar input {
       flex: 1;
-      border: 2px solid #9fbff0c1;
-      border-radius: 8px;
-      padding: 8px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 24px;
+      padding: 10px 16px;
       font-size: 0.95rem;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    .search-bar input:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    .btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
       outline: none;
     }
 
-    .btn{
-      display:flex;
-      gap:10px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      color: rgb(236, 223, 215);
-      font-weight: bold;
-      cursor: pointer;
-      border: 2px solid;
-      transition: 0.1s;
+    .btn:hover {
+      transform: scale(1.08);
     }
 
-    .btn:hover { transform: scale(1.05); }
-    .mic { background: #95b1ea; }
-    .upload { background: #fef8df; }
-    .send { background: #6b7280; }
+    .btn.upload {
+      background: #f1f5f9;
+      color: #475569;
+      border-color: #e2e8f0;
+    }
+
+    .btn.upload:hover {
+      background: #eff6ff;
+      color: #2563eb;
+      border-color: #bfdbfe;
+    }
+
+    .btn.mic {
+      background: #eff6ff;
+      color: #2563eb;
+      border-color: #dbeafe;
+    }
+
+    .btn.mic:hover {
+      background: #dbeafe;
+      border-color: #93c5fd;
+    }
+
+    .btn.mic.listening {
+      background: #fee2e2;
+      color: #ef4444;
+      border-color: #fca5a5;
+      animation: pulse-ring 1.3s infinite;
+    }
+
+    .btn.send {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      border: none;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35);
+    }
+
+    .btn.send:hover {
+      box-shadow: 0 5px 16px rgba(37, 99, 235, 0.45);
+    }
+
+    .translation-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: #475569;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 3px 10px;
+      border-radius: 9999px;
+      margin-top: 6px;
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+      70% { transform: scale(1.08); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
 
     /* RIGHT SIDEBAR */
     .rightbar {
@@ -311,9 +432,22 @@
         <div class="bot-msg">Here are some hospitals nearby... </div>
       </div>
 
+      <!-- LANGUAGE BRIDGE PILLS BAR -->
+      <div class="lang-pills-bar" id="langPillsBar">
+        <span class="lang-pill-title">🌐 Bridge:</span>
+        <button type="button" class="lang-pill active" onclick="setLang('auto')">Auto</button>
+        <button type="button" class="lang-pill" onclick="setLang('as-IN')">অসমীয়া</button>
+        <button type="button" class="lang-pill" onclick="setLang('hi-IN')">हिन्दी</button>
+        <button type="button" class="lang-pill" onclick="setLang('en-IN')">English</button>
+        <span id="detectedBadge" class="detected-badge" style="display: none;">অসমীয়া Detected</span>
+      </div>
+
       <div class="search-bar">
-        <input type="text" placeholder="Type here..."><button class="btn send">⬆️</button>
-        <button class="btn > <span class="mic">🎤 </span> <span class="upload"> 📁 </span></button>
+        <button class="btn upload" title="Attach medical report or file" onclick="document.getElementById('fileInput').click()" type="button">📁</button>
+        <input type="file" id="fileInput" style="display: none;" onchange="alert('File selected: ' + this.files[0].name)">
+        <input type="text" id="userInput" placeholder="Type in অসমীয়া, Hindi or English, or click 🎙️ to speak...">
+        <button class="btn mic" id="micBtn" onclick="toggleMic()" title="Voice input" type="button">🎤</button>
+        <button class="btn send" onclick="sendMessage()" title="Send message" type="button">⬆️</button>
       </div>
     </main>
 
@@ -326,12 +460,11 @@
       <!-- Available Location BELOW doctor button & ABOVE map -->
       <h2 class="location-title"> Nearest Neuro Hospitals </h2>
       <div class="location-box">
-      <u1 class="location -list">
-        <li>(Name of location will appear here!)</li>
+      <ul class="location-list">
         <li>City hospital - 40 km</li>
         <li>Assam neuro - 800 km</li>
         <li>Neuro buddy - 90 km</li>
-      </u1>
+      </ul>
       </div>
       <div class="map-placeholder">📍MAP HELP</div>
     </aside>
@@ -344,63 +477,199 @@
     document.getElementById("sidebar").classList.toggle("open");
   }
 
+  let activeLang = 'auto';
+  function setLang(langCode) {
+    activeLang = langCode;
+    document.querySelectorAll('.lang-pill').forEach(btn => {
+      btn.classList.toggle('active', btn.textContent.includes(langCode.replace('-IN', '')) || (langCode === 'auto' && btn.textContent === 'Auto'));
+    });
+    const input = document.getElementById("userInput");
+    const badge = document.getElementById("detectedBadge");
+    if (langCode === 'as-IN') {
+      input.placeholder = "অসমীয়াত প্ৰশ্ন লিখক বা 🎙️ কওক...";
+      if (badge) { badge.style.display = 'inline-flex'; badge.textContent = 'অসমীয়া'; }
+    } else if (langCode === 'hi-IN') {
+      input.placeholder = "हिन्दी में लिखें या 🎙️ बोलें...";
+      if (badge) { badge.style.display = 'inline-flex'; badge.textContent = 'हिन्दी'; }
+    } else if (langCode === 'en-IN') {
+      input.placeholder = "Type your question in English...";
+      if (badge) { badge.style.display = 'none'; }
+    } else {
+      input.placeholder = "Type in অসমীয়া, Hindi or English, or click 🎙️ to speak...";
+      if (badge) { badge.style.display = 'none'; }
+    }
+  }
+
+  // Live script detection
+  document.addEventListener("DOMContentLoaded", function() {
+    const input = document.getElementById("userInput");
+    const badge = document.getElementById("detectedBadge");
+    input.addEventListener("input", function() {
+      if (activeLang !== 'auto') return;
+      const t = input.value;
+      let hasAsm = false, hasHi = false;
+      for (let i = 0; i < t.length; i++) {
+        const c = t.charCodeAt(i);
+        if (c >= 0x0980 && c <= 0x09FF) hasAsm = true;
+        else if (c >= 0x0900 && c <= 0x097F) hasHi = true;
+      }
+      if (hasAsm) {
+        badge.style.display = 'inline-flex';
+        badge.textContent = 'অসমীয়া Detected';
+      } else if (hasHi) {
+        badge.style.display = 'inline-flex';
+        badge.textContent = 'हिन्दी Detected';
+      } else {
+        badge.style.display = 'none';
+      }
+    });
+
+    input.addEventListener("keydown", function(e) {
+      if (e.key === "Enter") sendMessage();
+    });
+  });
+
+  // Microphone controller
+  let recognition = null;
+  let isRecording = false;
+
+  function toggleMic() {
+    const micBtn = document.getElementById("micBtn");
+    const input = document.getElementById("userInput");
+    const lang = activeLang === 'auto' ? 'as-IN' : activeLang;
+
+    if (isRecording) {
+      if (recognition) recognition.stop();
+      return;
+    }
+
+    const SpeechAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechAPI) {
+      alert("Voice input not supported in this browser. Please use Chrome or Edge.");
+      return;
+    }
+
+    try {
+      recognition = new SpeechAPI();
+      recognition.lang = lang;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onstart = function() {
+        isRecording = true;
+        micBtn.classList.add("listening");
+        input.placeholder = `🎙️ Listening (${lang === 'as-IN' ? 'অসমীয়া' : lang})... Speak now.`;
+      };
+
+      let baseText = input.value ? input.value + ' ' : '';
+      recognition.onresult = function(event) {
+        let interim = '', finalStr = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) finalStr += event.results[i][0].transcript;
+          else interim += event.results[i][0].transcript;
+        }
+        input.value = baseText + (finalStr || interim);
+        input.dispatchEvent(new Event("input"));
+      };
+
+      recognition.onend = function() {
+        isRecording = false;
+        micBtn.classList.remove("listening");
+        input.placeholder = "Type in অসমীয়া, Hindi or English, or click 🎙️ to speak...";
+      };
+
+      recognition.onerror = function(err) {
+        console.warn("[Mic] Error:", err.error);
+        isRecording = false;
+        micBtn.classList.remove("listening");
+        if (err.error === 'not-allowed') {
+          alert("Microphone permission denied. Please allow microphone access.");
+        }
+      };
+
+      recognition.start();
+    } catch (e) {
+      console.error(e);
+      isRecording = false;
+    }
+  }
+
+  let _isSending = false;
   async function sendMessage() {
-    const input = document.querySelector(".search-bar input");
+    if (_isSending) return;
+    const input = document.getElementById("userInput");
     const chatWindow = document.querySelector(".chat-window");
 
     const userText = input.value.trim();
     if (!userText) return;
+
+    _isSending = true;
 
     // Show user message
     const userMsg = document.createElement("div");
     userMsg.className = "user-msg";
     userMsg.textContent = userText;
     chatWindow.appendChild(userMsg);
-
     input.value = "";
+    chatWindow.scrollTop = chatWindow.scrollHeight;
 
-    // Connect to backend
+    // Loading bubble
+    const loadingMsg = document.createElement("div");
+    loadingMsg.className = "bot-msg";
+    loadingMsg.textContent = "⌛ Finding answer...";
+    chatWindow.appendChild(loadingMsg);
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+
+    // Connect to backend (supports local 5000 or production)
+    const backendUrl = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? 'http://127.0.0.1:5000'
+      : 'https://neurobuddyy-ai.onrender.com';
+
     try {
-      const response = await fetch("http://localhost:8000/chat", {
-
+      const response = await fetch(`${backendUrl}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userText })
+        body: JSON.stringify({
+          text: userText,
+          src_lang: activeLang === 'auto' ? undefined : activeLang
+        })
       });
+
+      loadingMsg.remove();
 
       let data;
       if (response.ok) {
         data = await response.json();
       } else {
-        data = { reply: "⚠️ Backend error. Please check backend is running." };
+        data = { response: "⚠️ Backend error. Please ensure backend server is running." };
+      }
+
+      // Add Translation Transparency Pill if translated
+      if (data.translation_meta && !data.translation_meta.bypassed && data.translation_meta.english_text) {
+        const badge = document.createElement("div");
+        badge.className = "translation-badge";
+        badge.innerHTML = `🌐 English sent to system: <em>"${data.translation_meta.english_text}"</em>`;
+        userMsg.appendChild(badge);
       }
 
       const botMsg = document.createElement("div");
       botMsg.className = "bot-msg";
-      botMsg.textContent = data.reply;
+      botMsg.textContent = data.response || data.answer || "No response received.";
       chatWindow.appendChild(botMsg);
-
       chatWindow.scrollTop = chatWindow.scrollHeight;
     } catch (error) {
+      loadingMsg.remove();
       const botMsg = document.createElement("div");
       botMsg.className = "bot-msg";
-      botMsg.textContent = "⚠️ Cannot connect to backend. Make sure backend is running.";
+      botMsg.textContent = "⚠️ Cannot connect to backend server. Make sure app.py is running on port 5000.";
       chatWindow.appendChild(botMsg);
       chatWindow.scrollTop = chatWindow.scrollHeight;
+    } finally {
+      _isSending = false;
     }
   }
-
-  // Connect send button to sendMessage function
-  document.addEventListener("DOMContentLoaded", function() {
-    const sendBtn = document.querySelector(".btn.send");
-    const input = document.querySelector(".search-bar input");
-    
-    sendBtn.addEventListener("click", sendMessage);
-    input.addEventListener("keydown", function(e) {
-      if (e.key === "Enter") sendMessage();
-    });
-  });
 </script>
+
 
 
 </body>
