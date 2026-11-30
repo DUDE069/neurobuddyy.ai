@@ -1,0 +1,162 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "description": "Curated Phonetic Lexicon for Romanized Assamese (Axomish), Hinglish, and Clinical Triage Translations"
+  },
+  "phrases": {
+    "mor jor uthi ase": { "en": "I have a fever", "as": "মোৰ জ্বৰ উঠি আছে", "hi": "मुझे बुखार आ रहा है", "key": "fever" },
+    "mor jor uthise": { "en": "I have a fever", "as": "মোৰ জ্বৰ উঠিছে", "hi": "मुझे बुखार है", "key": "fever" },
+    "mor jor hise": { "en": "I have a fever", "as": "মোৰ জ্বৰ হৈছে", "hi": "मुझे बुखार हुआ है", "key": "fever" },
+    "mur jor uthi ase": { "en": "I have a fever", "as": "মোৰ জ্বৰ উঠি আছে", "hi": "मुझे बुखार आ रहा है", "key": "fever" },
+    "mur jor uthise": { "en": "I have a fever", "as": "মোৰ জ্বৰ উঠিছে", "hi": "मुझे बुखार है", "key": "fever" },
+    "jor uthise": { "en": "I have a fever", "as": "জ্বৰ উঠিছে", "hi": "बुखार आया है", "key": "fever" },
+    "jor ase": { "en": "I have a fever", "as": "জ্বৰ আছে", "hi": "बुखार है", "key": "fever" },
+    "mor mur bikh korise": { "en": "I have a severe headache", "as": "মোৰ মূৰৰ বিষ হৈছে", "hi": "मेरा सिर दर्द हो रहा है", "key": "headache" },
+    "mor mur bikh": { "en": "I have a headache", "as": "মোৰ মূৰৰ বিষ", "hi": "मेरा सिर दर्द", "key": "headache" },
+    "mur bikh korise": { "en": "I have a severe headache", "as": "মূৰৰ বিষ কৰিছে", "hi": "सिर दर्द हो रहा है", "key": "headache" },
+    "mur bikh hise": { "en": "I have a headache", "as": "মূৰৰ বিষ হৈছে", "hi": "सिर दर्द हुआ है", "key": "headache" },
+    "mur bikh": { "en": "I have a headache", "as": "মূৰৰ বিষ", "hi": "सिर दर्द", "key": "headache" },
+    "mor matha bikh": { "en": "I have a headache", "as": "মোৰ মাথাৰ বিষ", "hi": "मेरा सिर दर्द", "key": "headache" },
+    "matha bikh korise": { "en": "I have a headache", "as": "মাথাৰ বিষ কৰিছে", "hi": "सिर दर्द कर रहा है", "key": "headache" },
+    "petor bikh": { "en": "I have stomach pain", "as": "মোৰ পেটৰ বিষ হৈছে", "hi": "पेट में दर्द है", "key": "abdominal_pain" },
+    "pet bikh korise": { "en": "I have stomach pain", "as": "পেটৰ বিষ কৰিছে", "hi": "पेट दर्द कर रहा है", "key": "abdominal_pain" },
+    "petor bikh hise": { "en": "I have stomach pain", "as": "পেটৰ বিষ হৈছে", "hi": "पेट दर्द हुआ है", "key": "abdominal_pain" },
+    "bukur bikh": { "en": "I have chest pain", "as": "মোৰ বুকুৰ বিষ হৈছে", "hi": "सीने में दर्द है", "key": "chest_pain" },
+    "bukut bikh hise": { "en": "I have chest pain", "as": "বুকুত বিষ হৈছে", "hi": "छाती में दर्द है", "key": "chest_pain" },
+    "bukut bikh": { "en": "I have chest pain", "as": "বুকুত বিষ", "hi": "सीने में दर्द", "key": "chest_pain" },
+    "sah lobo pora nai": { "en": "I am having difficulty breathing", "as": "শ্বাস ল'ব পৰা নাই", "hi": "सांस लेने में तकलीफ है", "key": "breathing_difficulty" },
+    "sah logat osubidha": { "en": "I am having difficulty breathing", "as": "শ্বাস লোৱাত অসুবিধা হৈছে", "hi": "सांस लेने में दिक्कत है", "key": "breathing_difficulty" },
+    "tumi kene asa": { "en": "How are you?", "as": "তুমি কেনে আছা?", "hi": "आप कैसे हैं?", "key": "greeting" },
+    "apuni kene ase": { "en": "How are you?", "as": "আপুনি কেনে আছে?", "hi": "आप कैसे हैं?", "key": "greeting" },
+    "kene asa": { "en": "How are you?", "as": "কেনে আছা?", "hi": "कैसे हो?", "key": "greeting" },
+    "bhal ne": { "en": "Are you fine?", "as": "ভালনে?", "hi": "सब ठीक है?", "key": "greeting" },
+    "bhal lagua nai": { "en": "I am not feeling well", "as": "গা ভাল লগা নাই", "hi": "तबीयत ठीक नहीं लग रही है", "key": "unwell" },
+    "deha bhal nohoi": { "en": "I am feeling unwell", "as": "দেহ ভাল নহয়", "hi": "तबीयत खराब है", "key": "unwell" },
+    "gaa bhal loga nai": { "en": "I am not feeling well", "as": "গা ভাল লগা নাই", "hi": "तबीयत अच्छी नहीं है", "key": "unwell" },
+    "mur ghurise": { "en": "I am feeling dizzy", "as": "মূৰ ঘূৰাইছে", "hi": "चक्कर आ रहे हैं", "key": "dizziness" },
+    "mur ghuroni hise": { "en": "I am feeling dizzy", "as": "মূৰ ঘূৰণি হৈছে", "hi": "चक्कर आ रहे हैं", "key": "dizziness" },
+    "bomi lagise": { "en": "I feel like vomiting", "as": "বমি লাগিছে", "hi": "उल्टी जैसा लग रहा है", "key": "vomiting" },
+    "bomi hise": { "en": "I am vomiting", "as": "বমি হৈছে", "hi": "उल्टी हो रही है", "key": "vomiting" },
+    "kah hise": { "en": "I have a cough", "as": "কাহ হৈছে", "hi": "खांसी हो रही है", "key": "cough" },
+    "khekh hise": { "en": "I have a cough", "as": "কাহ হৈছে", "hi": "खांसी है", "key": "cough" },
+    "dingi bikh": { "en": "I have a sore throat", "as": "ডিঙি বিষ হৈছে", "hi": "गले में दर्द है", "key": "sore_throat" },
+    "dingir bikh": { "en": "I have a sore throat", "as": "ডিঙিৰ বিষ হৈছে", "hi": "गले में खराश है", "key": "sore_throat" },
+    "thanda lagise": { "en": "I am feeling cold and chills", "as": "ঠাণ্ডা লাগিছে", "hi": "ठंड लग रही है", "key": "chills" },
+    "gathit bikh": { "en": "I have joint pain", "as": "গাঁঠিত বিষ হৈছে", "hi": "जोड़ों में दर्द है", "key": "joint_pain" },
+    "chokhur bikh": { "en": "I have eye pain", "as": "চকুৰ বিষ হৈছে", "hi": "आंख में दर्द है", "key": "eye_pain" },
+    "kanor bikh": { "en": "I have ear pain", "as": "কাণৰ বিষ হৈছে", "hi": "कान में दर्द है", "key": "ear_pain" },
+    "rokto ulai ase": { "en": "There is bleeding", "as": "তেজ ওলাই আছে", "hi": "खून बह रहा है", "key": "bleeding" },
+    "tej ulai ase": { "en": "There is bleeding", "as": "তেজ ওলাই আছে", "hi": "खून निकल रहा है", "key": "bleeding" },
+    "mera sir dard ho rha h": { "en": "I have a severe headache", "as": "মোৰ মূৰৰ বিষ হৈছে", "hi": "मेरा सिर दर्द हो रहा है", "key": "headache" },
+    "mera sir dard ho raha hai": { "en": "I have a severe headache", "as": "মোৰ মূৰৰ বিষ হৈছে", "hi": "मेरा सिर दर्द हो रहा है", "key": "headache" },
+    "sir dard hai": { "en": "I have a headache", "as": "মূৰৰ বিষ হৈছে", "hi": "सिर दर्द है", "key": "headache" },
+    "mujhe bukhar hai": { "en": "I have a fever", "as": "মোৰ জ্বৰ হৈছে", "hi": "मुझे बुखार है", "key": "fever" },
+    "bukhar aa raha hai": { "en": "I have a fever", "as": "জ্বৰ উঠিছে", "hi": "बुखार आ रहा है", "key": "fever" },
+    "pet me dard hai": { "en": "I have stomach pain", "as": "পেটৰ বিষ হৈছে", "hi": "पेट में दर्द है", "key": "abdominal_pain" },
+    "seene me dard": { "en": "I have chest pain", "as": "বুকুৰ বিষ হৈছে", "hi": "सीने में दर्द है", "key": "chest_pain" },
+    "chhati me dard": { "en": "I have chest pain", "as": "বুকুত বিষ হৈছে", "hi": "छाती में दर्द है", "key": "chest_pain" },
+    "saas lene me dikkat": { "en": "I am having difficulty breathing", "as": "শ্বাস লোৱাত অসুবিধা হৈছে", "hi": "सांस लेने में दिक्कत है", "key": "breathing_difficulty" },
+    "chakkar aa rahe hai": { "en": "I am feeling dizzy", "as": "মূৰ ঘূৰাইছে", "hi": "चक्कर आ रहे हैं", "key": "dizziness" },
+    "ulti ho rahi hai": { "en": "I am vomiting", "as": "বমি হৈছে", "hi": "उल्टी हो रही है", "key": "vomiting" },
+    "gale me dard": { "en": "I have a sore throat", "as": "ডিঙিৰ বিষ হৈছে", "hi": "गले में दर्द है", "key": "sore_throat" },
+    "khasi ho rahi hai": { "en": "I have a cough", "as": "কাহ হৈছে", "hi": "खांसी हो रही है", "key": "cough" },
+    "kya haal hai": { "en": "How are you?", "as": "তুমি কেনে আছা?", "hi": "क्या हाल है?", "key": "greeting" },
+    "kaise ho": { "en": "How are you?", "as": "আপুনি কেনে আছে?", "hi": "कैसे हो?", "key": "greeting" },
+    "tabiyat kharab hai": { "en": "I am feeling unwell", "as": "গা ভাল লগা নাই", "hi": "तबीयत खराब है", "key": "unwell" }
+  },
+  "words": {
+    "mor": { "as": "মোৰ", "en": "my" },
+    "mur": { "as": "মোৰ", "en": "my" },
+    "moi": { "as": "মই", "en": "I" },
+    "jor": { "as": "জ্বৰ", "en": "fever" },
+    "jur": { "as": "জ্বৰ", "en": "fever" },
+    "jwor": { "as": "জ্বৰ", "en": "fever" },
+    "bikh": { "as": "বিষ", "en": "pain" },
+    "bik": { "as": "বিষ", "en": "pain" },
+    "bish": { "as": "বিষ", "en": "pain" },
+    "uthi": { "as": "উঠি", "en": "develop" },
+    "uthise": { "as": "উঠিছে", "en": "developed" },
+    "hise": { "as": "হৈছে", "en": "occurred" },
+    "hoise": { "as": "হৈছে", "en": "occurred" },
+    "ase": { "as": "আছে", "en": "is" },
+    "ashey": { "as": "আছে", "en": "is" },
+    "asa": { "as": "আছা", "en": "are" },
+    "kene": { "as": "কেনে", "en": "how" },
+    "tumi": { "as": "তুমি", "en": "you" },
+    "apuni": { "as": "আপুনি", "en": "you" },
+    "matha": { "as": "মাথা", "en": "head" },
+    "pet": { "as": "পেট", "en": "stomach" },
+    "petor": { "as": "পেটৰ", "en": "stomach" },
+    "dingi": { "as": "ডিঙি", "en": "throat" },
+    "buku": { "as": "বুকু", "en": "chest" },
+    "bukut": { "as": "বুকুত", "en": "chest" },
+    "bukur": { "as": "বুকুৰ", "en": "chest" },
+    "bomi": { "as": "বমি", "en": "vomiting" },
+    "kah": { "as": "কাহ", "en": "cough" },
+    "tej": { "as": "তেজ", "en": "blood" },
+    "choku": { "as": "চকু", "en": "eye" },
+    "kan": { "as": "কাণ", "en": "ear" },
+    "gaa": { "as": "গা", "en": "body" },
+    "deha": { "as": "দেহ", "en": "body" },
+    "bhal": { "as": "ভাল", "en": "good" },
+    "mera": { "hi": "मेरा", "en": "my" },
+    "meri": { "hi": "मेरी", "en": "my" },
+    "sir": { "hi": "सिर", "en": "head" },
+    "sar": { "hi": "सर", "en": "head" },
+    "dard": { "hi": "दर्द", "en": "pain" },
+    "bukhar": { "hi": "बुखार", "en": "fever" },
+    "khasi": { "hi": "खांसी", "en": "cough" },
+    "ulti": { "hi": "उल्टी", "en": "vomiting" },
+    "chakkar": { "hi": "चक्कर", "en": "dizziness" }
+  },
+  "symptom_translations": {
+    "fever": {
+      "as": "মধ্যমীয়া (MODERATE): আপোনাৰ জ্বৰ হোৱা যেন লাগিছে। বিশ্ৰাম লওক আৰু প্ৰচুৰ পৰিমাণে তৰল পদাৰ্থ বা পানী খাওক। উষ্ণতা কমাবলৈ পেৰাচিতামল সেৱন কৰিব পাৰে। প্ৰয়োজন হ'লে কুহুমীয়া পানীৰে গা মচি দিয়ক। যদি উষ্ণতা ১০৩° ফাৰেনহাইট (৩৯.৪° চেলচিয়াছ)তকৈ অধিক হয় বা ৩ দিনৰ অধিক সময় থাকে, তেন্তে চিকিৎসকৰ পৰামৰ্শ লওক।",
+      "hi": "मध्यम (MODERATE): आपको बुखार लग रहा है। आराम करें और भरपूर मात्रा में तरल पदार्थ पिएं। तापमान कम करने के लिए पैरासिटामोल ले सकते हैं। आवश्यकता पड़ने पर गुनगुने पानी से स्पंज करें। यदि तापमान 103°F (39.4°C) से अधिक हो या 3 दिनों से अधिक रहे, तो डॉक्टर से सलाह लें।"
+    },
+    "headache": {
+      "as": "মধ্যমীয়া (MODERATE): আপোনাৰ মূৰৰ বিষ হৈছে। এটা শান্ত, এন্ধাৰ কোঠাত বিশ্ৰাম লওক আৰু প্ৰচুৰ পানী খাওক। নিয়ম অনুসৰি পেৰাচিতামল খাব পাৰে। যদি মূৰৰ বিষ অতি তীব্ৰ হয়, দ্ৰুতগতিত বৃদ্ধি পায়, বা জ্বৰ/ডিঙি টান হোৱাৰ সমস্যা থাকে, তেন্তে ২৪ ঘণ্টাৰ ভিতৰত চিকিৎসকৰ ওচৰলৈ যাওক।",
+      "hi": "मध्यम (MODERATE): आपको सिरदर्द है। एक शांत, अंधेरे कमरे में आराम करें और भरपूर पानी पिएं। निर्देशानुसार पैरासिटामोल ले सकते हैं। यदि सिरदर्द बहुत गंभीर है, तेजी से बढ़ता है, या बुखार/गर्दन में अकड़न है, तो 24 घंटे के भीतर डॉक्टर को दिखाएं।"
+    },
+    "chest_pain": {
+      "as": "জৰুৰীকালীন (CRITICAL): বুকুৰ বিষে হৃদৰোগ (হাৰ্ট এটেক) বা অন্য কোনো জটিল সমস্যাৰ সংকেত দিব পাৰে। ব্যক্তাজনক আৰামদায়কভাৱে বহিবলৈ বা শুবলৈ দিয়ক। পলম নকৰি তৎক্ষণাৎ ১০৮ ত ফোন কৰক।",
+      "hi": "गंभीर (CRITICAL): सीने में दर्द दिल के दौरे या अन्य जानलेवा स्थिति का संकेत हो सकता है। व्यक्ति को आराम से बैठने या लेटने दें। तुरंत 108 पर कॉल करें।"
+    },
+    "stroke_sign": {
+      "as": "জৰুৰীকালীন (CRITICAL): আপুনি উল্লেখ কৰা লক্ষণসমূহ (মুখ বেঁকা হোৱা, হাত দুৰ্বল হোৱা, কথা স্পষ্ট নোহোৱা) ষ্ট্ৰোক (STROKE)ৰ স্পষ্ট সংকেত। এইটো এক জৰুৰী চিকিৎসা পৰিস্থিতি। তৎক্ষণাৎ ১০৮ ত ফোন কৰক। গাড়ী নচলাব। লক্ষণসমূহ কেতিয়াৰ পৰা আৰম্ভ হৈছিল তাৰ সঠিক সময়টো মনত ৰাখক।",
+      "hi": "गंभीर (CRITICAL): आपके द्वारा वर्णित लक्षण (चेहरा लटकना, हाथ में कमजोरी, बोलने में कठिनाई) स्ट्रोक के स्पष्ट संकेत हैं। यह एक आपातकालीन स्थिति है। तुरंत 108 पर कॉल करें।"
+    },
+    "breathing_difficulty": {
+      "as": "জৰুৰীকালীন (CRITICAL): শ্বাস লোৱাত তীব্ৰ অসুবিধা হোৱাটো এক গুৰুতৰ সমস্যা। শ্বাস-প্ৰশ্বাস সহজ কৰিবলৈ ব্যক্তাজনক পোন হৈ বহিবলৈ দিয়ক। ঢিলা কাপোৰ পিন্ধাওক। যদি ১-২ মিনিটৰ ভিতৰত উন্নতি নহয়, তৎক্ষণাৎ ১০৮ ত ফোন কৰক।",
+      "hi": "गंभीर (CRITICAL): सांस लेने में गंभीर कठिनाई एक आपात स्थिति है। व्यक्ति को सीधा बैठाएं। तुरंत 108 पर कॉल करें यदि स्थिति 1-2 मिनट में नहीं सुधरती।"
+    },
+    "abdominal_pain": {
+      "as": "মধ্যমীয়া (MODERATE): পেটৰ বিষ বিভিন্ন কাৰণত হ'ব পাৰে। ১-২ ঘণ্টাৰ বাবে খাদ্য খোৱাৰ পৰা বিৰত থাকক আৰু পানী খাওক। লাহেকৈ গৰম সেক দিব পাৰে। যদি বিষ অতি তীব্ৰ হয় বা জ্বৰ থাকে, তেন্তে আজিৰ ভিতৰতে চিকিৎসকক দেখুৱাওক।",
+      "hi": "मध्यम (MODERATE): पेट दर्द के कई कारण हो सकते हैं। 1-2 घंटे कुछ न खाएं और पानी पिएं। हल्का गर्म सेक दें। यदि दर्द गंभीर है या बुखार है, तो आज ही डॉक्टर को दिखाएं।"
+    },
+    "vomiting": {
+      "as": "মধ্যমীয়া (MODERATE): বমি হ'লে শৰীৰত পানীৰ অভাৱ (ডিহাইড্ৰেচন) হ'ব পাৰে। সঘনাই অলপ অলপ পানী বা ওআৰএছ (ORS) খাওক। কিছু সময় টান খাদ্য খোৱাৰ পৰা বিৰত থাকক। যদি বমি ২৪ ঘণ্টাতকৈ অধিক সময় থাকে, চিকিৎসকৰ ওচৰলৈ যাওক।",
+      "hi": "मध्यम (MODERATE): उल्टी से शरीर में पानी की कमी हो सकती है। बार-बार थोड़ा पानी या ORS पिएं। यदि उल्टी 24 घंटे से अधिक रहे, तो तुरंत डॉक्टर को दिखाएं।"
+    },
+    "dizziness": {
+      "as": "মধ্যমীয়া (MODERATE): মূৰ ঘূৰণি পানীৰ অভাৱ বা নিম্ন ৰক্তচাপৰ বাবে হ'ব পাৰে। পৰি যোৱাৰ পৰা ৰক্ষা পাবলৈ তৎক্ষণাৎ বহক বা শুই পৰক। পানী খাওক। যদি মূৰ ঘূৰণি হঠাৎ বুকুৰ বিষ বা কথা ক'বলৈ অসুবিধা হোৱাৰ সৈতে হয়, জৰুৰীকালীনভাৱে ১০৮ ত ফোন কৰক।",
+      "hi": "मध्यम (MODERATE): चक्कर आना पानी की कमी या लो ब्लड प्रेशर के कारण हो सकता है। तुरंत बैठ या लेट जाएं। पानी पिएं। यदि चक्कर के साथ सीने में दर्द हो, तो तुरंत आपातकालीन सहायता लें।"
+    },
+    "sore_throat": {
+      "as": "মধ্যমীয়া (MODERATE): ডিঙিৰ বিষ প্ৰায়ে ভাইৰাছজনিত কাৰণত হয়। দিনত ৩ বাৰ কুহুমীয়া নিমখ পানীৰে কুলকুলি কৰক। গৰম তৰল পদাৰ্থ খাওক। যদি খাদ্য গিলিব নোৱাৰে বা অধিক জ্বৰ থাকে, তেন্তে চিকিৎসকক দেখুৱাওক।",
+      "hi": "मध्यम (MODERATE): गले में खराश अक्सर वायरल होती है। दिन में 3 बार हल्के गर्म नमक के पानी से गरारे करें। गर्म तरल पदार्थ पिएं। यदि निगलने में कठिनाई हो या तेज बुखार हो, तो डॉक्टर को दिखाएं।"
+    },
+    "cough": {
+      "as": "মধ্যমীয়া (MODERATE): আপোনাৰ কাহ হৈছে। গৰম পানী, আদা-মৌৰ চাহ খাওক আৰু ভাপ লওক। যদি কাহ ২ সপ্তাহৰ অধিক সময় থাকে, বা কাহত তেজ ওলায় নাইবা শ্বাসকষ্ট হয়, তেন্তে চিকিৎসকৰ পৰামৰ্শ লওক।",
+      "hi": "मध्यम (MODERATE): आपको खांसी है। गुनगुना पानी, अदरक-शहद पिएं और भाप लें। यदि खांसी 2 सप्ताह से अधिक रहे या सांस लेने में तकलीफ हो, तो डॉक्टर से सलाह लें।"
+    },
+    "unwell": {
+      "as": "আপোনাৰ গা ভাল লগা নাই যেন লাগিছে। অনুগ্ৰহ কৰি আপোনাৰ নিৰ্দিষ্ট লক্ষণসমূহ স্পষ্টকৈ কওক (যেনে: জ্বৰ, মূৰৰ বিষ, পেটৰ বিষ বা কাহ), যাতে মই সঠিকভাৱে সহায় কৰিব পাৰোঁ।",
+      "hi": "लगता है आपकी तबीयत ठीक नहीं है। कृपया अपने विशिष्ट लक्षण स्पष्ट बताएं (जैसे: बुखार, सिरदर्द, पेट दर्द या खांसी), ताकि मैं सटीक सहायता कर सकूं।"
+    },
+    "greeting": {
+      "as": "👋 নমস্কাৰ! মই NeuroBuddyy.AI। অনুগ্ৰহ কৰি আপোনাৰ স্বাস্থ্যৰ লক্ষণসমূহ বৰ্ণনা কৰক বা কোনো চিকিৎসা সম্বন্ধীয় প্ৰশ্ন সুধক!",
+      "hi": "👋 नमस्ते! मैं NeuroBuddyy.AI हूँ। कृपया अपने स्वास्थ्य लक्षणों का वर्णन करें या कोई चिकित्सीय प्रश्न पूछें!"
+    }
+  }
+}

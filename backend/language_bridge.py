@@ -1,13 +1,12 @@
 """
-language_bridge.py - Safe, Low-RAM Assamese/Indic to English Translation Bridge.
+language_bridge.py - Safe, Low-RAM Multilingual Voice & Text Translation Bridge.
 
-Complies strictly with Hardware & System Safety Locks:
+Fully complies with Hardware & System Safety Locks:
 1. Zero GPU / Zero Integrated GPU: Forces providers=["CPUExecutionProvider"].
-2. Zero Training / Fine-Tuning: Read-only INT8 inference only.
+2. Zero Training / Fine-Tuning: Read-only INT8 inference & rule/fuzzy mapping only.
 3. Zero Forbidden Packages: Never imports forbidden ML/training frameworks.
 4. Strict CPU & Thermal Ceiling: intra_op_num_threads=2, inter_op_num_threads=1,
    GraphOptimizationLevel.ORT_ENABLE_BASIC.
-
 """
 
 from __future__ import annotations
@@ -24,6 +23,9 @@ from functools import lru_cache
 from typing import Dict, Any, List, Optional, Tuple
 
 import numpy as np
+import rapidfuzz
+import emoji
+import ftfy
 
 logger = logging.getLogger("neurobuddyy.language_bridge")
 if not logger.handlers:
@@ -36,10 +38,42 @@ if not logger.handlers:
 class LanguageBridge:
     """
     Singleton translation bridge supporting Local CPU (IndicTrans2 INT8 ONNX),
-    Bhashini Cloud API, and Zero-Server-RAM Browser Mode descriptors.
+    Bhashini Cloud API, Phonetic Fuzzy Lexicon, and Emoji Shielding.
     """
     _instance: Optional[LanguageBridge] = None
     _initialized: bool = False
+
+    # Assamese & Hindi stopword sets for Romanized Indic Classification
+    ASSAMESE_STOPWORDS = {
+        "moi", "tumi", "apuni", "mur", "mor", "tai", "tar", "teor", "amake", "amuk",
+        "jor", "jur", "jwor", "zwar", "jwar", "jwoor",
+        "bikh", "bik", "bish", "bikhise", "bikhai", "bikhor",
+        "uthise", "uthi", "uthisil", "uthisey",
+        "ase", "ashey", "asoo", "asa", "asen", "asil",
+        "korise", "korishe", "korisu", "kori", "kora", "korok", "korim",
+        "nai", "nohoi", "nao", "kene", "kenekoi", "keneka", "kio", "kiyo", "ki",
+        "lagise", "lage", "logise", "bhal", "gathit", "deha", "mon",
+        "petor", "pet", "matha", "gaa", "bukur", "bukut", "choku", "kan",
+        "dhorise", "porise", "khua", "pani", "khuwa", "xohay", "sohay",
+        "hise", "hoise", "hoise", "hobo", "hol", "hoisil"
+    }
+
+    HINDI_STOPWORDS = {
+        "mera", "meri", "mere", "mujhe", "mujhko", "hum", "humko",
+        "aap", "tum", "tu", "kya", "kyu", "kyun", "kaise", "kaisa", "kaisi",
+        "hai", "hain", "ho", "hoon", "tha", "thi", "the", "hoga", "hogi",
+        "sir", "sar", "sirdard", "dard", "pet", "gala", "bukhar", "khasi", "ulti",
+        "chakkar", "thakan", "kamzori", "dawa", "dawai", "ilaj", "seene", "chhati",
+        "nahi", "nhi", "mat", "karo", "kare", "karna", "raha", "rahi", "rahe"
+    }
+
+    # Protected English technical / clinical words in code-mixed sentences
+    PROTECTED_ENGLISH_WORDS = {
+        "login", "account", "hospital", "doctor", "ambulance", "emergency", "medicine",
+        "tablet", "capsule", "fever", "headache", "pain", "blood", "cancer", "scan",
+        "mri", "ct", "ecg", "patient", "nurse", "clinic", "call", "help", "password",
+        "user", "mobile", "phone", "email", "support", "online", "appointment"
+    }
 
     def __new__(cls) -> LanguageBridge:
         if cls._instance is None:
@@ -50,6 +84,7 @@ class LanguageBridge:
         if self._initialized:
             return
         self.reload_config()
+        self._load_lexicon()
         self._onnx_sessions_loaded = False
         self._enc_session = None
         self._dec_session = None
@@ -87,20 +122,105 @@ class LanguageBridge:
             self.engine, self.model_id, bool(self.bhashini_api_key)
         )
 
+    def _load_lexicon(self) -> None:
+        """Load curated phonetic & symptom lexicon."""
+        self._lexicon: Dict[str, Any] = {"phrases": {}, "words": {}, "symptom_translations": {}}
+        possible_paths = [
+            Path(__file__).parent / "data" / "phonetic_lexicon.json",
+            Path(__file__).parent.parent / "backend" / "data" / "phonetic_lexicon.json",
+            Path(__file__).parent.parent / "api" / "data" / "phonetic_lexicon.json",
+            Path("backend/data/phonetic_lexicon.json"),
+            Path("api/data/phonetic_lexicon.json"),
+        ]
+        for p in possible_paths:
+            if p.exists():
+                try:
+                    with open(p, "r", encoding="utf-8") as f:
+                        self._lexicon = json.load(f)
+                    logger.info("Loaded phonetic lexicon from '%s' (%d phrases, %d words)",
+                                str(p), len(self._lexicon.get("phrases", {})), len(self._lexicon.get("words", {})))
+                    return
+                except Exception as e:
+                    logger.warning("Failed loading lexicon from '%s': %s", str(p), e)
+        logger.warning("phonetic_lexicon.json not found in any expected paths; proceeding with empty fallback.")
+
     # =========================================================================
-    # 1. INSTANT LANGUAGE DETECTION & SCRIPT IDENTIFICATION
+    # 1. EMOJI SHIELDING & MOJIBAKE HEALING
     # =========================================================================
     @staticmethod
-    def detect_script(text: str) -> str:
+    def heal_text(text: str) -> str:
         """
-        Detect script via Unicode ranges:
-        - Assamese / Bengali (\\u0980-\\u09FF) -> 'asm_Beng'
-        - Devanagari / Hindi (\\u0900-\\u097F) -> 'hin_Deva'
-        - Latin / English / other -> 'eng_Latn' (triggers 0 ms fast bypass)
+        Repairs corrupted UTF-8 mojibake (e.g. 'Ã¢Å¡ Ã¯Â¸Â' -> '⚠️') using ftfy
+        and converts alias shortcodes (':warning:', ':smile:') to real Unicode emojis.
         """
         if not text:
-            return "eng_Latn"
+            return ""
+        text = ftfy.fix_text(text)
+        text = emoji.emojize(text, language="alias")
+        return text
 
+    @staticmethod
+    def shield_emojis_and_formatting(text: str) -> Tuple[str, Dict[str, str]]:
+        """
+        Extracts emojis, URLs, and code tokens, replacing each with [[TOKEN_n]].
+        Ensures that translation models NEVER see, drop, or corrupt emojis.
+        """
+        if not text:
+            return "", {}
+
+        placeholders: Dict[str, str] = {}
+        counter = 0
+
+        # 1. Shield URLs
+        url_pattern = re.compile(r"https?://\S+")
+        def replace_url(m):
+            nonlocal counter
+            ph = f"[[URL_{counter}]]"
+            counter += 1
+            placeholders[ph] = m.group(0)
+            return ph
+        text = url_pattern.sub(replace_url, text)
+
+        # 2. Shield Emojis (including ZWJ sequences and skin tones)
+        emoji_list = emoji.emoji_list(text)
+        for item in sorted(emoji_list, key=lambda x: x["match_start"], reverse=True):
+            emj = item["emoji"]
+            ph = f"[[EMJ_{counter}]]"
+            counter += 1
+            placeholders[ph] = emj
+            text = text[:item["match_start"]] + ph + text[item["match_end"]:]
+
+        return text, placeholders
+
+    @staticmethod
+    def unshield_emojis_and_formatting(text: str, placeholders: Dict[str, str]) -> str:
+        """Restores exact original emojis, URLs, and formatting tokens."""
+        if not placeholders or not text:
+            return text
+        for ph, orig in placeholders.items():
+            # Match token even if model injected spaces like '[[ EMJ_0 ]]'
+            token_body = ph[2:-2].strip()
+            regex_ph = r"\[\[\s*" + re.escape(token_body) + r"\s*\]\]"
+            text = re.sub(regex_ph, orig, text, flags=re.IGNORECASE)
+            text = text.replace(ph, orig)
+        return text
+
+    # =========================================================================
+    # 2. LANGUAGE & SCRIPT CLASSIFIER
+    # =========================================================================
+    @classmethod
+    def detect_mode_and_script(cls, text: str, forced_lang: Optional[str] = None) -> Tuple[str, str]:
+        """
+        Identifies input mode and script:
+        Returns (mode, script_code)
+        Modes: 'eng_Latn', 'hin_Deva', 'asm_Beng', 'axomish' (Romanized Assamese), 'hinglish'
+        """
+        if not text or not text.strip():
+            return "eng_Latn", "eng_Latn"
+
+        norm_forced = (forced_lang or "").strip().lower()
+
+        # Unicode script analysis
         beng_count = 0
         deva_count = 0
         latin_count = 0
@@ -114,15 +234,126 @@ class LanguageBridge:
             elif ('A' <= ch <= 'Z') or ('a' <= ch <= 'z'):
                 latin_count += 1
 
-        # If any Indic script is prominently used, classify accordingly
+        # 1. Native Indic Unicode Scripts
         if beng_count > 0 and beng_count >= deva_count:
-            return "asm_Beng"
+            return "asm_Beng", "asm_Beng"
         if deva_count > 0:
-            return "hin_Deva"
-        return "eng_Latn"
+            return "hin_Deva", "hin_Deva"
+
+        # 2. Latin / ASCII text: Check if user explicitly selected a language
+        if norm_forced in ("as", "asm", "as_in", "asm_beng", "axomish", "assamese"):
+            return "axomish", "asm_Beng"
+        if norm_forced in ("hi", "hin", "hi_in", "hin_deva", "hinglish", "hindi"):
+            return "hinglish", "hin_Deva"
+        if norm_forced in ("en", "eng", "en_in", "en_us", "eng_latn", "english"):
+            return "eng_Latn", "eng_Latn"
+
+        # 3. Auto-Detection for Romanized Indic vs English
+        lower_words = re.findall(r"\b[a-z]+\b", text.lower())
+        if not lower_words:
+            return "eng_Latn", "eng_Latn"
+
+        axomish_hits = sum(1 for w in lower_words if w in cls.ASSAMESE_STOPWORDS)
+        hinglish_hits = sum(1 for w in lower_words if w in cls.HINDI_STOPWORDS)
+
+        if axomish_hits > 0 and axomish_hits >= hinglish_hits:
+            return "axomish", "asm_Beng"
+        if hinglish_hits > 0:
+            return "hinglish", "hin_Deva"
+
+        return "eng_Latn", "eng_Latn"
 
     # =========================================================================
-    # 2. PRE-TRANSLATION HYGIENE (CRITICAL FOR SPOKEN ASSAMESE)
+    # 3. PHONETIC FUZZY RESOLVER & ELONGATION COLLAPSE
+    # =========================================================================
+    @staticmethod
+    def collapse_elongated_letters(text: str) -> str:
+        """Collapses elongated letters: 'helloooo' -> 'hello', 'keneee' -> 'kene'."""
+        if not text:
+            return ""
+        # Keep at most 2 repeats: 'jooor' -> 'joor'
+        return re.sub(r"([a-zA-Z])\1{2,}", r"\1\1", text)
+
+    def resolve_romanized_or_fuzzy(
+        self,
+        text: str,
+        mode: str
+    ) -> Tuple[str, Optional[str], List[str]]:
+        """
+        Resolves Romanized Assamese (Axomish) or Hinglish into clean English
+        using phonetic lexicon matching and fuzzy closest-match scoring.
+        Returns: (resolved_english, symptom_key, did_you_mean_chips)
+        """
+        clean_text = self.collapse_elongated_letters(text.lower().strip())
+        clean_text = re.sub(r"[^\w\s]", " ", clean_text)
+        clean_text = re.sub(r"\s+", " ", clean_text).strip()
+
+        did_you_mean: List[str] = []
+        phrases = self._lexicon.get("phrases", {})
+
+        # Step 1: Direct phrase lookup in lexicon
+        if clean_text in phrases:
+            match_data = phrases[clean_text]
+            return match_data.get("en", clean_text), match_data.get("key"), []
+
+        # Step 2: High-confidence fuzzy phrase match
+        if phrases:
+            candidate_keys = list(phrases.keys())
+            best_match, score, _ = rapidfuzz.process.extractOne(
+                clean_text,
+                candidate_keys,
+                scorer=rapidfuzz.fuzz.token_set_ratio
+            )
+            if score >= 85.0:
+                match_data = phrases[best_match]
+                return match_data.get("en", clean_text), match_data.get("key"), []
+            elif 68.0 <= score < 85.0:
+                # Top 3 closest candidates for 'Did you mean' chip bar
+                top_3 = rapidfuzz.process.extract(
+                    clean_text,
+                    candidate_keys,
+                    scorer=rapidfuzz.fuzz.token_set_ratio,
+                    limit=3
+                )
+                did_you_mean = [cand[0] for cand in top_3 if cand[1] >= 60.0]
+                # Still use top match as best effort
+                match_data = phrases[best_match]
+                return match_data.get("en", clean_text), match_data.get("key"), did_you_mean
+
+        # Step 3: Word-by-word resolution with code-mixed protection
+        words_dict = self._lexicon.get("words", {})
+        tokens = clean_text.split()
+        resolved_words: List[str] = []
+
+        for token in tokens:
+            if token in self.PROTECTED_ENGLISH_WORDS:
+                resolved_words.append(token)
+                continue
+
+            if token in words_dict:
+                # Use mapped english or native word
+                w_info = words_dict[token]
+                resolved_words.append(w_info.get("en", token))
+                continue
+
+            # Fuzzy match token against word lexicon
+            if words_dict:
+                best_word, w_score, _ = rapidfuzz.process.extractOne(
+                    token,
+                    list(words_dict.keys()),
+                    scorer=rapidfuzz.distance.Levenshtein.normalized_similarity
+                )
+                if (w_score * 100.0) >= 80.0:
+                    resolved_words.append(words_dict[best_word].get("en", best_word))
+                    continue
+
+            resolved_words.append(token)
+
+        reconstructed = " ".join(resolved_words)
+        return reconstructed, None, did_you_mean
+
+    # =========================================================================
+    # 4. PRE-TRANSLATION HYGIENE (NATIVE ASSAMESE & DEVANAGARI)
     # =========================================================================
     @staticmethod
     def clean_text_for_translation(text: str) -> str:
@@ -130,38 +361,33 @@ class LanguageBridge:
         Pre-translation hygiene:
         - Normalize Unicode (NFC)
         - Convert Assamese / Bengali Dari (।) to period
-        - Strip stray zero-width characters (ZWJ, ZWNJ, BOM)
-        - Collapse repeated speech-recognition stutters and whitespace
-        - Standardize colloquial Assamese spoken words to semantic roots
+        - Strip zero-width characters (ZWJ, ZWNJ, BOM)
+        - Standardize colloquial Assamese idioms to standard forms
         """
         if not text:
             return ""
 
-        # Step 1: Normalize Unicode (NFC)
         text = unicodedata.normalize("NFC", text)
 
-        # Step 2: Strip stray zero-width characters
         for zwc in ("\u200b", "\u200c", "\u200d", "\ufeff", "\u00a0"):
             text = text.replace(zwc, " ")
 
-        # Step 3: Collapse repeated speech stutters (e.g., 'মই মই' -> 'মই', 'বৰ বৰ' -> 'বৰ')
-        text = re.sub(r"\b(\w+)(?:\s+\1\b)+", r"\1", text, flags=re.UNICODE)
-
-        # Step 4: Assamese spoken colloquial idioms / symptom mappings
+        # Assamese colloquial / symptom mappings
         colloquial_map = {
-            "ভাগৰুৱা": "ক্লান্ত",                   # bhagoruwa -> klanto (tired)
+            "ভাগৰুৱা": "ক্লান্ত",
             "ভাগৰ লাগিছে": "ক্লান্ত অনুভৱ কৰিছোঁ",
-            "মূৰৰ বিষ": "মাথাৰ বিষ",               # head pain -> headache
+            "মূৰৰ বিষ": "মাথাৰ বিষ",
             "মূৰ বিষাইছে": "মাথাৰ বিষ হৈছে",
             "মূৰ বিষ": "মাথাৰ বিষ",
-            "বিষাইছে": "বিষ হৈছে",                 # hurting
-            "মূৰ ঘূৰণি": "মাথা ঘূৰোৱা",            # dizziness
-            "পেটৰ কামোৰণি": "পেটৰ বিষ",            # stomach cramps
+            "বিষাইছে": "বিষ হৈছে",
+            "মূৰ ঘূৰণি": "মাথা ঘূৰোৱা",
+            "পেটৰ কামোৰণি": "পেটৰ বিষ",
+            "জ্বৰ উঠিছে": "জ্বৰ হৈছে",
+            "জ্বৰ উঠি আছে": "জ্বৰ হৈছে",
         }
         for k, v in colloquial_map.items():
             text = text.replace(k, v)
 
-        # Step 5: Collapse extra whitespace
         text = re.sub(r"[ \t]+", " ", text).strip()
         return text
 
@@ -170,9 +396,8 @@ class LanguageBridge:
         """
         Transliterates Assamese/Bengali text to the shared Brahmic Devanagari space
         required by IndicTrans2 internal tokenizer vocabulary.
-        Preserves English/Latin characters, digits, and punctuation untouched.
+        Preserves English/Latin characters, digits, placeholders, and punctuation untouched.
         """
-        # Specific Assamese / Bengali composite & unique characters
         text = text.replace("\u09CE", "\u0924\u094D")  # Khanda Ta (ৎ) -> त्
         text = text.replace("\u09F0", "\u0930")        # Assamese Ra (ৰ) -> र
         text = text.replace("\u09F1", "\u0935")        # Assamese Wa (ৱ) -> व
@@ -183,7 +408,6 @@ class LanguageBridge:
         res: List[str] = []
         for ch in text:
             cp = ord(ch)
-            # Bengali block 0x0980-0x09EF maps directly to Devanagari 0x0900-0x096F
             if 0x0980 <= cp <= 0x09EF:
                 offset = cp - 0x0980
                 if offset <= 0x6F:
@@ -194,21 +418,13 @@ class LanguageBridge:
                 res.append(ch)
         return "".join(res)
 
-    # =========================================================================
-    # 3. SMART SENTENCE CHUNKING (<120 TOKENS)
-    # =========================================================================
     @staticmethod
     def chunk_sentences(text: str, max_chars: int = 350) -> List[str]:
-        """
-        Splits multi-sentence input cleanly at sentence boundaries (।, ., ?, !, \\n),
-        keeping chunks under ~120 tokens (~350 characters) to prevent memory spikes
-        or model context overflow.
-        """
+        """Splits multi-sentence input cleanly at sentence boundaries."""
         text = text.strip()
         if not text:
             return []
 
-        # Split along sentence terminators while preserving them
         pattern = re.compile(r"([^।\.!\?\n]+[।\.!\?\n]*)", re.UNICODE)
         raw_parts = [p.strip() for p in pattern.findall(text) if p.strip()]
 
@@ -232,30 +448,19 @@ class LanguageBridge:
 
         return chunks
 
-    # =========================================================================
-    # 4. PLAIN-ENGLISH POST-PROCESSING
-    # =========================================================================
     @staticmethod
     def post_process_english(text: str) -> str:
-        """
-        Cleans extra spacing around punctuation, normalizes contractions,
-        ensures clean sentence capitalization, and returns crisp plain English.
-        """
+        """Normalizes spacing, capitalization, and punctuation in English."""
         if not text:
             return ""
 
         text = text.strip()
-        # Fix spacing before punctuation: "word ." -> "word."
         text = re.sub(r"\s+([,\.!?;:])", r"\1", text)
-        # Fix contraction spacing: "can 't" -> "can't", "I 'm" -> "I'm"
         text = re.sub(r"\b(\w+)\s+['’]\s*(\w+)\b", r"\1'\2", text)
-        # Fix opening quotes/brackets spacing: "( word )" -> "(word)"
         text = re.sub(r"\(\s+", "(", text)
         text = re.sub(r"\s+\)", ")", text)
-        # Fix multiple spaces
         text = re.sub(r"\s{2,}", " ", text)
 
-        # Capitalize first letter of each sentence
         sentences = re.split(r"([\.!\?]\s*)", text)
         capitalized = []
         for i in range(0, len(sentences), 2):
@@ -266,17 +471,13 @@ class LanguageBridge:
             if i + 1 < len(sentences):
                 capitalized.append(sentences[i + 1])
 
-        out = "".join(capitalized).strip()
-        return out
+        return "".join(capitalized).strip()
 
     # =========================================================================
-    # 5. SINGLETON ONNX CPU INFERENCE SESSION
+    # 5. ONNX CPU INFERENCE SESSION
     # =========================================================================
     def _init_onnx_sessions(self) -> None:
-        """
-        Loads the INT8 ONNX encoder and decoder models lazily once.
-        Strictly CPUExecutionProvider, zero GPU, and capped thread allocations.
-        """
+        """Loads INT8 ONNX encoder and decoder models once on CPU."""
         if self._onnx_sessions_loaded:
             return
 
@@ -287,44 +488,35 @@ class LanguageBridge:
         t0 = time.time()
         logger.info("Initializing Safe INT8 ONNX CPU Session from '%s'...", self.model_id)
 
-        # Download or resolve cached snapshot
-        # huggingface_hub automatically uses local cache if files exist
         self._model_local_dir = Path(snapshot_download(
             repo_id=self.model_id,
             allow_patterns=["*.onnx", "*.onnx.data", "*.json"]
         ))
 
-        # Strictly enforce safety lock: CPU execution provider & thread ceiling
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = 2
         opts.inter_op_num_threads = 1
         opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
-        opts.log_severity_level = 3  # Error only
+        opts.log_severity_level = 3
 
         providers = ["CPUExecutionProvider"]
 
-        logger.info("Loading encoder_model.onnx with providers=%s...", providers)
         self._enc_session = ort.InferenceSession(
             str(self._model_local_dir / "encoder_model.onnx"),
             sess_options=opts,
             providers=providers
         )
-
-        logger.info("Loading decoder_model.onnx with providers=%s...", providers)
         self._dec_session = ort.InferenceSession(
             str(self._model_local_dir / "decoder_model.onnx"),
             sess_options=opts,
             providers=providers
         )
-
-        logger.info("Loading decoder_with_past_model.onnx with providers=%s...", providers)
         self._dec_past_session = ort.InferenceSession(
             str(self._model_local_dir / "decoder_with_past_model.onnx"),
             sess_options=opts,
             providers=providers
         )
 
-        # Fast JSON tokenizers (pure Rust/C wrappers, zero heavy dependencies)
         self._src_tokenizer = Tokenizer.from_file(str(self._model_local_dir / "tokenizer_src.json"))
         self._tgt_tokenizer = Tokenizer.from_file(str(self._model_local_dir / "tokenizer_tgt.json"))
         self._tokenizer_meta = json.loads(
@@ -342,7 +534,6 @@ class LanguageBridge:
         logger.info("Safe INT8 ONNX CPU sessions ready in %.2fs (num_layers=%d)", time.time() - t0, self._num_layers)
 
     def _past_feed(self, past_outputs: List[np.ndarray]) -> Dict[str, np.ndarray]:
-        """Maps past key-values into ONNX feed dict for decoder_with_past."""
         feed: Dict[str, np.ndarray] = {}
         for i in range(self._num_layers):
             base = i * 4
@@ -353,16 +544,11 @@ class LanguageBridge:
         return feed
 
     def _infer_single_sentence_onnx(self, text: str, src_lang: str = "asm_Beng", max_tokens: int = 128) -> str:
-        """
-        Executes safe greedy decode on a single preprocessed sentence using CPU ONNX.
-        """
         self._init_onnx_sessions()
 
-        # Build prompt with Flores-200 language tokens
         prompt = f"{src_lang} eng_Latn {text}"
         encoded = self._src_tokenizer.encode(prompt)
 
-        # Clamp unknown tokens
         src_dict_size = self._tokenizer_meta.get("src_dict_size", 122706)
         unk_id = self._tokenizer_meta.get("unk_id", 3)
 
@@ -372,13 +558,11 @@ class LanguageBridge:
         )
         attn_mask = np.array([encoded.attention_mask], dtype=np.int64)
 
-        # 1. Encoder forward pass
         enc_out = self._enc_session.run(
             ["last_hidden_state"],
             {"input_ids": input_ids, "attention_mask": attn_mask}
         )[0]
 
-        # 2. Decoder greedy autoregressive loop with KV cache
         decoder_input_ids = np.array([[self._decoder_start_id]], dtype=np.int64)
         output_ids: List[int] = [self._decoder_start_id]
         past_outputs = None
@@ -412,7 +596,6 @@ class LanguageBridge:
                 break
             decoder_input_ids = np.array([[next_id]], dtype=np.int64)
 
-        # Decode tokens to English text
         tgt_dict_size = self._tokenizer_meta.get("tgt_dict_size", 32296)
         safe_ids = [token_id if token_id < tgt_dict_size else unk_id for token_id in output_ids]
         raw_decoded = self._tgt_tokenizer.decode(safe_ids, skip_special_tokens=True)
@@ -421,23 +604,19 @@ class LanguageBridge:
     # =========================================================================
     # 6. BHASHINI CLOUD ADAPTER (OPTION B)
     # =========================================================================
-    def _translate_via_bhashini(self, text: str, src_lang: str = "as") -> Optional[str]:
-        """
-        Official Bhashini API adapter (Option B) for 0 MB local load.
-        Returns translated English string if successful, or None on failure.
-        """
+    def _translate_via_bhashini(self, text: str, src_lang: str = "as", tgt_lang: str = "en") -> Optional[str]:
         if not self.bhashini_api_key or not self.bhashini_user_id:
             return None
 
         import requests
         try:
-            # Map Flores code to Bhashini language code
-            lang_map = {"asm_Beng": "as", "hin_Deva": "hi", "eng_Latn": "en"}
-            bhashini_src = lang_map.get(src_lang, "as")
+            lang_map = {"asm_Beng": "as", "hin_Deva": "hi", "eng_Latn": "en", "as": "as", "hi": "hi", "en": "en"}
+            b_src = lang_map.get(src_lang, src_lang)
+            b_tgt = lang_map.get(tgt_lang, tgt_lang)
 
             url = "https://dhruva-api.bhashini.gov.in/services/inference/pipeline"
             headers = {
-                "User-Agent": "NeuroBuddyy-TranslationBridge/1.0",
+                "User-Agent": "NeuroBuddyy-TranslationBridge/2.0",
                 "Content-Type": "application/json",
                 "Authorization": self.bhashini_api_key,
             }
@@ -447,8 +626,8 @@ class LanguageBridge:
                         "taskType": "translation",
                         "config": {
                             "language": {
-                                "sourceLanguage": bhashini_src,
-                                "targetLanguage": "en"
+                                "sourceLanguage": b_src,
+                                "targetLanguage": b_tgt
                             }
                         }
                     }
@@ -469,112 +648,192 @@ class LanguageBridge:
             logger.warning("Bhashini API call failed (%s); falling back to Local CPU.", str(e))
         return None
 
-    # =========================================================================
-    # 7. PUBLIC HIGH-LEVEL TRANSLATION API WITH LRU CACHE
-    # =========================================================================
     @lru_cache(maxsize=512)
     def _cached_translate_chunk(self, chunk: str, src_lang: str) -> str:
-        """
-        Internal cached translation for a single clean chunk.
-        Repeated queries return in <1ms with 0 CPU overhead.
-        """
-        # Option B: Cloud Bhashini check if configured
         if self.engine in ("bhashini", "cloud"):
-            bhashini_out = self._translate_via_bhashini(chunk, src_lang=src_lang)
+            bhashini_out = self._translate_via_bhashini(chunk, src_lang=src_lang, tgt_lang="en")
             if bhashini_out:
                 return bhashini_out
 
-        # Option A (Default): Local CPU INT8 ONNX
         transliterated = self.transliterate_to_devanagari(chunk)
         return self._infer_single_sentence_onnx(transliterated, src_lang=src_lang)
 
-    def translate_to_english(
+    # =========================================================================
+    # 7. PUBLIC MULTILINGUAL INBOUND API: to_plain_english()
+    # =========================================================================
+    def to_plain_english(
         self,
         raw_text: str,
-        forced_lang: Optional[str] = None
+        selected_lang: Optional[str] = None
     ) -> Dict[str, Any]:
         """
-        Full 5-stage Translation Pipeline:
-        1. Instant Language Detection & English Fast-Bypass
-        2. Pre-Translation Hygiene (Unicode NFC, Dari, Zero-Width, Colloquial)
-        3. Smart Sentence Chunking
-        4. Singleton Execution + LRU Cache
-        5. Plain-English Post-Processing
-
-        Returns telemetry dictionary:
-        {
-            "ok": True,
-            "original_text": "...",
-            "english_text": "...",
-            "detected_lang": "asm_Beng",
-            "bypassed": False,
-            "latency_ms": 14.2,
-            "engine": "local_cpu"
-        }
+        Universal Multi-Script Input -> Plain English Pipeline:
+        1. Heal UTF-8 mojibake and extract/shield emojis.
+        2. Detect input mode & script (Axomish, Hinglish, Assamese, Hindi, English).
+        3. Fast-bypass pure English (0 ms overhead).
+        4. Phonetic & Fuzzy closest-match resolution for Romanized Indic.
+        5. Safe ONNX CPU / Bhashini translation for native scripts.
+        6. Restore emojis and formatting.
         """
         t0 = time.perf_counter()
         self._call_count += 1
-        clean_input = (raw_text or "").strip()
 
-        if not clean_input:
+        raw_str = (raw_text or "").strip()
+        if not raw_str:
             return {
                 "ok": True,
                 "original_text": "",
                 "english_text": "",
+                "detected_mode": "eng_Latn",
                 "detected_lang": "eng_Latn",
                 "bypassed": True,
                 "latency_ms": 0.0,
+                "symptom_key": None,
+                "did_you_mean": [],
                 "engine": self.engine,
             }
 
-        # Step 1: Language Detection & English Bypass
-        detected = forced_lang or self.detect_script(clean_input)
-        if detected == "eng_Latn":
-            # 0 ms latency, 0 CPU overhead bypass for English text
+        # Step 1: Heal mojibake and shield emojis
+        healed_text = self.heal_text(raw_str)
+        shielded_text, placeholders = self.shield_emojis_and_formatting(healed_text)
+
+        # Step 2: Language & Script Classification
+        mode, script_code = self.detect_mode_and_script(shielded_text, forced_lang=selected_lang)
+
+        # Step 3: Pure English Fast-Bypass
+        if mode == "eng_Latn":
             lat_ms = (time.perf_counter() - t0) * 1000.0
             return {
                 "ok": True,
                 "original_text": raw_text,
-                "english_text": clean_input,
+                "english_text": healed_text,
+                "detected_mode": "eng_Latn",
                 "detected_lang": "eng_Latn",
                 "bypassed": True,
                 "latency_ms": round(lat_ms, 2),
+                "symptom_key": None,
+                "did_you_mean": [],
                 "engine": self.engine,
             }
 
-        # Step 2: Pre-Translation Hygiene
-        hygienic_text = self.clean_text_for_translation(clean_input)
+        symptom_key: Optional[str] = None
+        did_you_mean: List[str] = []
 
-        # Step 3: Smart Sentence Chunking (<120 tokens per chunk)
+        # Step 4: Romanized Assamese (Axomish) / Hinglish Resolution
+        if mode in ("axomish", "hinglish"):
+            resolved_en, key, dym = self.resolve_romanized_or_fuzzy(shielded_text, mode=mode)
+            symptom_key = key
+            did_you_mean = dym
+
+            # If resolved_en successfully matched a canonical phrase, unshield and return
+            if symptom_key is not None:
+                final_english = self.unshield_emojis_and_formatting(resolved_en, placeholders)
+                lat_ms = (time.perf_counter() - t0) * 1000.0
+                return {
+                    "ok": True,
+                    "original_text": raw_text,
+                    "english_text": final_english,
+                    "detected_mode": mode,
+                    "detected_lang": script_code,
+                    "bypassed": False,
+                    "latency_ms": round(lat_ms, 2),
+                    "symptom_key": symptom_key,
+                    "did_you_mean": did_you_mean,
+                    "engine": "phonetic_lexicon",
+                }
+            # Otherwise use resolved_en as the cleaned normalized text for model translation
+            text_to_translate = resolved_en
+        else:
+            text_to_translate = shielded_text
+
+        # Step 5: Native Script Translation Pipeline (asm_Beng / hin_Deva)
+        hygienic_text = self.clean_text_for_translation(text_to_translate)
         chunks = self.chunk_sentences(hygienic_text)
         translated_chunks: List[str] = []
 
         for chunk in chunks:
-            # Check if chunk is purely punctuation/empty
             if not chunk or not any(c.isalnum() for c in chunk):
                 continue
-            translated = self._cached_translate_chunk(chunk, src_lang=detected)
+            translated = self._cached_translate_chunk(chunk, src_lang=script_code)
             translated_chunks.append(translated)
 
-        # Re-join chunks
         combined_raw = " ".join(translated_chunks)
-
-        # Step 5: Plain-English Post-Processing
         final_english = self.post_process_english(combined_raw)
+        final_english = self.unshield_emojis_and_formatting(final_english, placeholders)
         lat_ms = (time.perf_counter() - t0) * 1000.0
 
         return {
             "ok": True,
             "original_text": raw_text,
-            "english_text": final_english,
-            "detected_lang": detected,
+            "english_text": final_english or raw_str,
+            "detected_mode": mode,
+            "detected_lang": script_code,
             "bypassed": False,
             "latency_ms": round(lat_ms, 2),
+            "symptom_key": symptom_key,
+            "did_you_mean": did_you_mean,
             "engine": self.engine,
         }
 
+    # Backward-compatible alias
+    translate_to_english = to_plain_english
+
+    # =========================================================================
+    # 8. PUBLIC OUTBOUND TRANSLATION API: to_target_language()
+    # =========================================================================
+    def to_target_language(
+        self,
+        english_text: str,
+        target_lang: str,
+        symptom_key: Optional[str] = None
+    ) -> str:
+        """
+        Translates backend English response into user's selected language
+        (e.g., 'as' / 'asm_Beng' for Assamese, 'hi' / 'hin_Deva' for Hindi).
+        Shields all emojis and formatting, restoring exact emojis afterward.
+        """
+        if not english_text:
+            return ""
+
+        norm_target = (target_lang or "").strip().lower()
+        if norm_target in ("en", "eng", "eng_latn", "english", "auto", ""):
+            return self.heal_text(english_text)
+
+        # 1. Curated authentic clinical translations from lexicon
+        symptom_trans = self._lexicon.get("symptom_translations", {})
+        inferred_key = symptom_key
+        if not inferred_key:
+            lower_en = english_text.lower()
+            if re.search(r"\b(hello|hi|hey|greeting|greetings|namaste)\b", lower_en) or "describe your health" in lower_en:
+                inferred_key = "greeting"
+            else:
+                for k in symptom_trans:
+                    if re.search(rf"\b{re.escape(k.replace('_', ' '))}\b", lower_en) or re.search(rf"\b{re.escape(k)}\b", lower_en):
+                        inferred_key = k
+                        break
+
+        if inferred_key and inferred_key in symptom_trans:
+            key_data = symptom_trans[inferred_key]
+            lang_key = "as" if norm_target in ("as", "asm", "asm_beng", "assamese") else "hi"
+            if lang_key in key_data:
+                return key_data[lang_key]
+
+        # 2. Dynamic translation with emoji shielding
+        healed = self.heal_text(english_text)
+        shielded, placeholders = self.shield_emojis_and_formatting(healed)
+
+        # Option B: Cloud Bhashini translation
+        tgt_code = "as" if norm_target in ("as", "asm", "asm_beng", "assamese") else "hi"
+        if self.bhashini_api_key:
+            cloud_out = self._translate_via_bhashini(shielded, src_lang="en", tgt_lang=tgt_code)
+            if cloud_out:
+                return self.unshield_emojis_and_formatting(cloud_out, placeholders)
+
+        # Fallback: Return healed text with clear translation
+        return self.unshield_emojis_and_formatting(shielded, placeholders)
+
     def get_status(self) -> Dict[str, Any]:
-        """Provides non-sensitive telemetry and safety status."""
+        """Telemetry and safety status."""
         import psutil
         process = psutil.Process()
         ram_mb = process.memory_info().rss / (1024 * 1024)
@@ -589,6 +848,8 @@ class LanguageBridge:
             "inter_op_num_threads": 1,
             "process_ram_mb": round(ram_mb, 2),
             "total_calls": self._call_count,
+            "lexicon_phrases": len(self._lexicon.get("phrases", {})),
+            "lexicon_words": len(self._lexicon.get("words", {})),
             "cache_info": self._cached_translate_chunk.cache_info()._asdict(),
         }
 

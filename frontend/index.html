@@ -8647,7 +8647,7 @@ async function requestResetCode() {
   "Manipur": ["Bishnupur","Chandel","Churachandpur","Imphal East","Imphal West","Jiribam","Kakching","Kamjong","Kangpokpi","Noney","Pherzawl","Senapati","Tamenglong","Tengnoupal","Thoubal","Ukhrul"],
   "Meghalaya": ["East Garo Hills","East Jaintia Hills","East Khasi Hills","North Garo Hills","Ri Bhoi","South Garo Hills","South West Garo Hills","West Garo Hills","West Jaintia Hills","West Khasi Hills"],
   "Mizoram": ["Aizawl","Champhai","Hnahthial","Khawzawl","Kolasib","Lawngtlai","Lunglei","Mamit","Siaha","Serchhip"],
-  "Nagaland": ["Dimapur","Kiphire","Kohima","Longleng","Mokokchung","Mon","Niuland","Noklak","Peren","Phek","Tuensang","Wokha","ZÃƒÂ¼nheboto"],
+  "Nagaland": ["Dimapur","Kiphire","Kohima","Longleng","Mokokchung","Mon","Niuland","Noklak","Peren","Phek","Tuensang","Wokha","Zünheboto"],
   "Odisha": ["Angul","Balangir","Balasore","Bargarh","Bhadrak","Boudh","Cuttack","Deogarh","Dhenkanal","Gajapati","Ganjam","Jagatsinghpur","Jajpur","Jharsuguda","Kalahandi","Kandhamal","Kendrapara","Kendujhar","Khordha","Koraput","Malkangiri","Mayurbhanj","Nabarangpur","Nayagarh","Nuapada","Puri","Rayagada","Sambalpur","Sonepur","Sundergarh"],
   "Puducherry": ["Karaikal","Mahe","Puducherry","Yanam"],
   "Punjab": ["Amritsar","Barnala","Bathinda","Faridkot","Fatehgarh Sahib","Fazilka","Firozpur","Gurdaspur","Hoshiarpur","Jalandhar","Kapurthala","Ludhiana","Mansa","Moga","Pathankot","Patiala","Rupnagar","Sahibzada Ajit Singh Nagar (Mohali)","Sangrur","Tarn Taran"],
@@ -9881,7 +9881,7 @@ async function resetPassword(email, resetCode, newPassword) {
       showSuggestions(data.suggestions);
     } catch (error) {
       console.error('Error:', error);
-      suggestionsList.innerHTML = '<div class="no-suggestions">Ã¢Å¡ Ã¯Â¸Â  Connection error....</div>';
+      suggestionsList.innerHTML = '<div class="no-suggestions">⚠️  Connection error....</div>';
       suggestionsBox.classList.add('active');
     }
   }
@@ -10124,158 +10124,214 @@ function handleFileUpload(event) {
   reader.readAsDataURL(file);
 }
 
+  // ── Unified Multilingual sendMessage() with Safe Translation Bridge ──
+  window._isSendingMessage = false;
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>'"]/g, tag => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+    }[tag] || tag));
+  }
+
   async function sendMessage() {
+    if (window._isSendingMessage) {
+      console.warn('[Chat] Debounced duplicate send submission.');
+      return;
+    }
+
     const userText = userInputField.value.trim();
     if (!userText) return;
-    
-    // ✅ Doctor sending to patient
+
+    // Doctor sending to patient
     if (localStorage.getItem('userMode') === 'doctor' && activePatientId) {
       await sendDoctorMessage(activePatientId, userText);
       userInputField.value = '';
       return;
     }
-    
-    // ✅ Patient sending to doctor
+
+    // Patient sending to doctor
     if (activePatientConversation) {
       await sendPatientMessage(activePatientConversation, userText);
       userInputField.value = '';
       return;
     }
 
-    // Regular chatbot (existing code below)
+    window._isSendingMessage = true;
+
     topTypingBox.classList.remove('active');
     suggestionsBox.classList.remove('active');
-    
 
-
+    // UI: User message bubble
     const userMsg = document.createElement("div");
     userMsg.className = "user-msg";
     userMsg.textContent = userText;
     chatWindow.appendChild(userMsg);
     chatWindow.scrollTop = chatWindow.scrollHeight;
-
     userInputField.value = '';
 
-    // ✅ GREETING & INTENT BYPASS
-    const greetingWords = ['hi', 'hello', 'hey', 'good morning', 'good evening', 'good afternoon', 'hii', 'hlo', 'namaste', 'kaise ho', 'how are you', 'kya haal', 'helo'];
+    // Word-boundary based greeting detection (never misclassifies symptoms like 'mor jor uthi ase')
     const lowerText = userText.toLowerCase().trim();
-    // Check if the whole message is just a greeting or very short matching a greeting
-    const isGreeting = greetingWords.some(word => lowerText === word || (lowerText.includes(word) && lowerText.length < 20));
-    
-    // TRACK FIRST REAL QUESTION
-    if (!window.currentSessionFirstQuestion) {
-      if (!isGreeting && userText.length > 5) {
-        window.currentSessionFirstQuestion = userText;
-        addToHistory(userText);
-      }
-    }
+    const hasMedicalKeyword = /\b(jor|jur|jwor|bikh|bik|bish|dard|pain|fever|sick|bukhar|ache|cough|kah|vomit|bomi|accident|bleed|stroke|headache|stomach|chest|cold|chills)\b/i.test(lowerText);
+    const isGreeting = !hasMedicalKeyword && (
+      /^(hi|hello|hey|good\s+morning|good\s+evening|good\s+afternoon|hii|hlo|namaste|namaskar|kaise\s+ho|how\s+are\s+you|kya\s+haal|helo|tumi\s+kene\s+asa)$/i.test(lowerText) ||
+      (/\b(hi|hello|hey|namaste|namaskar)\b/i.test(lowerText) && lowerText.length < 15)
+    );
 
     if (isGreeting) {
       const greetingMsg = document.createElement("div");
       greetingMsg.className = "bot-msg";
-      const lang = window.currentLang || 'en';
-      greetingMsg.textContent = TRANSLATIONS['greeting_response'][lang] || TRANSLATIONS['greeting_response']['en'];
+      const lang = window.activeBridgeLang || window.currentLang || 'en';
+      const greetText = (typeof TRANSLATIONS !== 'undefined' && TRANSLATIONS['greeting_response'] && (TRANSLATIONS['greeting_response'][lang] || TRANSLATIONS['greeting_response']['en'])) ||
+        "👋 Hello! I am NeuroBuddyy.AI. Please describe your health symptoms or ask a medical question!";
+      greetingMsg.textContent = greetText;
       chatWindow.appendChild(greetingMsg);
       chatWindow.scrollTop = chatWindow.scrollHeight;
-      return; // ⛔ Bypass API entirely
+      window._isSendingMessage = false;
+      return;
     }
 
+    // Loading indicator
     const loadingMsg = document.createElement("div");
     loadingMsg.className = "bot-msg";
-    loadingMsg.textContent = "⌛ Finding answer...";
-    loadingMsg.id = "loading-msg";
+    loadingMsg.id = "chat-loading-msg";
+    loadingMsg.textContent = "⌛ Analysing symptoms...";
     chatWindow.appendChild(loadingMsg);
     chatWindow.scrollTop = chatWindow.scrollHeight;
 
     try {
-      const response = await fetch(`${BACKEND_URL}/api/get-answer`, {
+      const selectedLang = window.activeBridgeLang || 'auto';
+      const response = await fetch(`${BACKEND_URL}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: userText })
+        body: JSON.stringify({
+          text: userText,
+          src_lang: selectedLang === 'auto' ? undefined : selectedLang
+        })
       });
-      
-      const data = await response.json();
-      
-      const loading = document.getElementById("loading-msg");
+
+      const loading = document.getElementById("chat-loading-msg");
       if (loading) loading.remove();
 
-      if (data.error) {
-        const errorMsg = document.createElement("div");
-        errorMsg.className = "bot-msg error-text";
-        errorMsg.style.color = "red";
-        errorMsg.style.fontWeight = "bold";
-        
-        let messageText = data.message;
-        if (data.message === "unclear") {
-          const lang = window.currentLang || 'en';
-          messageText = TRANSLATIONS['unclear_symptoms'][lang] || TRANSLATIONS['unclear_symptoms']['en'];
-        } else if (data.message === "generic_unwell") {
-          const lang = window.currentLang || 'en';
-          messageText = TRANSLATIONS['generic_unwell'][lang] || TRANSLATIONS['generic_unwell']['en'];
-        }
-        errorMsg.textContent = messageText;
-        chatWindow.appendChild(errorMsg);
-        
-        if (data.suggestions && data.suggestions.length > 0) {
-           const suggestionBox = document.createElement("div");
-           suggestionBox.className = "bot-msg suggestion-box";
-           suggestionBox.style.marginTop = "10px";
-           suggestionBox.style.padding = "10px";
-           suggestionBox.style.border = "1px solid #ffcccc";
-           suggestionBox.style.borderRadius = "8px";
-           suggestionBox.style.backgroundColor = "#fff5f5";
-           
-           const suggestionText = document.createElement("p");
-           const lang = window.currentLang || 'en';
-           const didYouMeanMsg = TRANSLATIONS['did_you_mean'] ? (TRANSLATIONS['did_you_mean'][lang] || TRANSLATIONS['did_you_mean']['en']) : 'Did you mean:';
-           suggestionText.textContent = didYouMeanMsg;
-           suggestionText.style.margin = "0 0 10px 0";
-           suggestionText.style.fontWeight = "bold";
-           suggestionText.style.color = "#d32f2f";
-           suggestionBox.appendChild(suggestionText);
-           
-           data.suggestions.forEach(sug => {
-             const sugBtn = document.createElement("button");
-             sugBtn.textContent = sug;
-             sugBtn.style.display = "block";
-             sugBtn.style.margin = "5px 0";
-             sugBtn.style.padding = "8px";
-             sugBtn.style.backgroundColor = "#ffebee";
-             sugBtn.style.border = "1px solid #ffcdd2";
-             sugBtn.style.borderRadius = "4px";
-             sugBtn.style.cursor = "pointer";
-             sugBtn.style.width = "100%";
-             sugBtn.style.textAlign = "left";
-             sugBtn.style.color = "#c62828";
-             sugBtn.style.transition = "background-color 0.3s";
-             
-             sugBtn.onmouseover = () => { sugBtn.style.backgroundColor = "#ffcdd2"; };
-             sugBtn.onmouseout = () => { sugBtn.style.backgroundColor = "#ffebee"; };
-             
-             sugBtn.onclick = () => {
-                userInputField.value = sug;
-                sendMessage();
-             };
-             suggestionBox.appendChild(sugBtn);
-           });
-           
-           chatWindow.appendChild(suggestionBox);
-        }
-        chatWindow.scrollTop = chatWindow.scrollHeight;
-      } else {
-        const botMsg = document.createElement("div");
-        botMsg.className = "bot-msg";
-        chatWindow.appendChild(botMsg);
-        
-        let i = 0;
-        function typeWriter() {
-          if (i < data.answer.length) {
-            botMsg.textContent += data.answer.charAt(i);
-            i++;
-            setTimeout(typeWriter, 20);
-            chatWindow.scrollTop = chatWindow.scrollHeight;
+      if (!response.ok) {
+        throw new Error(`Server returned HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      // ── Translation Transparency Pill Badge ────────────────────────────
+      if (data.translation_meta && !data.translation_meta.bypassed && data.translation_meta.english_text) {
+        const transPill = document.createElement("div");
+        transPill.className = "translation-transparency-pill";
+        transPill.innerHTML = `
+          <span class="pill-icon">🌐</span>
+          <span class="pill-label">English sent to system:</span>
+          <span class="pill-text">"${escapeHtml(data.translation_meta.english_text)}"</span>
+        `;
+        userMsg.appendChild(transPill);
+      }
+
+      // ── Color-coded bot bubble by severity ──────────────────────────
+      const botMsg = document.createElement("div");
+      botMsg.className = "bot-msg";
+
+      const severityStyle = {
+        critical: 'border-left: 4px solid #ef4444; background: #fff5f5; color: #7f1d1d;',
+        moderate: 'border-left: 4px solid #f59e0b; background: #fffbeb; color: #78350f;',
+        mild:     'border-left: 4px solid #10b981; background: #f0fdf4; color: #064e3b;',
+        unknown:  'border-left: 4px solid #94a3b8; background: #f8fafc; color: #334155;',
+        none:     '',
+      };
+      const sty = severityStyle[data.triage_level] || '';
+      if (sty) botMsg.style.cssText += sty + ' padding: 12px 14px; border-radius: 10px; margin-top: 4px;';
+
+      const badgeColor = { critical:'#ef4444', moderate:'#f59e0b', mild:'#10b981', unknown:'#94a3b8', none:'transparent' };
+      const badgeTxt = (data.triage_level && data.triage_level !== 'none' && data.label) ?
+        `<span style="display:inline-block; background:${badgeColor[data.triage_level]||'#94a3b8'};
+          color:white; font-size:0.75rem; padding:3px 10px; border-radius:99px;
+          margin-bottom:8px; letter-spacing:0.5px; font-weight:700;
+        ">${escapeHtml(data.label)}</span><br>` : '';
+
+      const primaryText = data.response || data.answer || "I have received your query.";
+      const englishText = data.english_response || data.english_answer || "";
+
+      const contentSpan = document.createElement("span");
+      contentSpan.className = "bot-content-text";
+      contentSpan.innerHTML = badgeTxt + primaryText.replace(/\n/g, '<br>');
+      botMsg.appendChild(contentSpan);
+
+      // ── Optional 'Show English / Original' toggle pill ────────────
+      if (englishText && englishText.trim() !== primaryText.trim()) {
+        const toggleBtn = document.createElement("button");
+        toggleBtn.className = "btn-lang-toggle";
+        toggleBtn.type = "button";
+        toggleBtn.style.cssText = "display:inline-block; margin-top:8px; padding:3px 10px; font-size:0.75rem; background:rgba(0,180,216,0.12); color:#00b4d8; border:1px solid rgba(0,180,216,0.3); border-radius:99px; cursor:pointer;";
+        toggleBtn.textContent = "🌐 Show English";
+        let showingEnglish = false;
+        toggleBtn.onclick = () => {
+          showingEnglish = !showingEnglish;
+          if (showingEnglish) {
+            contentSpan.innerHTML = badgeTxt + englishText.replace(/\n/g, '<br>');
+            toggleBtn.textContent = "🌐 Show " + (data.selected_lang === 'as' ? "অসমীয়া" : (data.selected_lang === 'hi' ? "हिन्दी" : "Original"));
+          } else {
+            contentSpan.innerHTML = badgeTxt + primaryText.replace(/\n/g, '<br>');
+            toggleBtn.textContent = "🌐 Show English";
           }
-        }
+        };
+        botMsg.appendChild(document.createElement("br"));
+        botMsg.appendChild(toggleBtn);
+      }
+
+      chatWindow.appendChild(botMsg);
+
+      // ── Did You Mean suggestion chips ────────────────────────────
+      if (data.suggestions && data.suggestions.length > 0) {
+        const chipContainer = document.createElement("div");
+        chipContainer.className = "bot-msg suggestion-box";
+        chipContainer.style.cssText = "margin-top:8px; padding:10px; border:1px solid rgba(0,180,216,0.25); border-radius:8px; background:rgba(0,180,216,0.05);";
+        
+        const title = document.createElement("p");
+        title.style.cssText = "margin:0 0 6px 0; font-weight:bold; font-size:0.8rem; color:#00b4d8;";
+        title.textContent = "💡 Did you mean:";
+        chipContainer.appendChild(title);
+
+        data.suggestions.forEach(sug => {
+          const chip = document.createElement("button");
+          chip.className = "did-you-mean-chip";
+          chip.type = "button";
+          chip.style.cssText = "display:inline-block; margin:3px 4px 3px 0; padding:4px 10px; background:#fff; border:1px solid #00b4d8; border-radius:99px; font-size:0.8rem; cursor:pointer; color:#03045e;";
+          chip.textContent = sug;
+          chip.onclick = () => {
+            userInputField.value = sug;
+            sendMessage();
+          };
+          chipContainer.appendChild(chip);
+        });
+        chatWindow.appendChild(chipContainer);
+      }
+
+      // ── Trigger SOS modal if critical emergency ──────────────────
+      if (data.is_emergency && typeof triggerSOSModal === "function") {
+        console.warn('[SOS] Critical emergency detected! Triggering SOS modal.');
+        setTimeout(() => triggerSOSModal(data.response), 600);
+      }
+
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+    } catch (error) {
+      console.error("[Chat Error]:", error);
+      const loading = document.getElementById("chat-loading-msg");
+      if (loading) loading.remove();
+
+      const botMsg = document.createElement("div");
+      botMsg.className = "bot-msg";
+      botMsg.style.cssText = "border-left: 4px solid #ef4444; background: #fff5f5; color: #7f1d1d; padding: 12px 14px; border-radius: 10px;";
+      botMsg.textContent = "⚠️ Unable to connect to server. Please check your internet connection or call 108 in an emergency.";
+      chatWindow.appendChild(botMsg);
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+    } finally {
+      window._isSendingMessage = false;
+    }
+  }
         typeWriter();
       }
       
@@ -10285,7 +10341,7 @@ function handleFileUpload(event) {
       
       const botMsg = document.createElement("div");
       botMsg.className = "bot-msg";
-      botMsg.textContent = "Ã¢Å¡ Ã¯Â¸Â Server down!";
+      botMsg.textContent = "⚠️ Server down!";
       chatWindow.appendChild(botMsg);
       chatWindow.scrollTop = chatWindow.scrollHeight;
     }
@@ -10389,7 +10445,7 @@ function toggleDoctorList() {
   if (!doctorListVisible) {
     container.classList.add('expanded');
     btn.textContent = '❌Close Doctor List';
-    loadRealDoctors(); // Ã¢Å“â€¦ Call the REAL function
+    loadRealDoctors(); // ✅ Call the REAL function
     doctorListVisible = true;
   } else {
     container.classList.remove('expanded');
@@ -12115,7 +12171,7 @@ function toggleDoctorList() {
   if (!doctorListVisible) {
     container.classList.add('expanded');
     btn.textContent = '❌ Close Doctor List';
-    loadRealDoctors(); // Ã¢Å“â€¦ Load real doctors from database
+    loadRealDoctors(); // ✅ Load real doctors from database
     doctorListVisible = true;
   } else {
     container.classList.remove('expanded');
@@ -14621,174 +14677,6 @@ function callAmbulanceNow() {
   window.location.href = 'tel:108';
 }
 
-// ── Step 3: Upgraded sendMessage() — Assamese Bridge & Debounced ────────────
-(function patchSendMessage() {
-  const _originalSendMessage = window.sendMessage;
-  window._isSendingMessage = false;
-
-  window.sendMessage = async function sendMessage() {
-    if (window._isSendingMessage) {
-      console.warn('[Chat] Debounced duplicate send submission.');
-      return;
-    }
-
-    const userInputField = document.getElementById('userInput');
-    const chatWindow     = document.getElementById('chatWindow');
-    const langSel        = document.getElementById('speechLangSelect');
-    const BACKEND_URL    = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-      ? ''
-      : 'https://neurobuddyy-ai.onrender.com';
-
-    if (!userInputField || !chatWindow) {
-      if (_originalSendMessage) return _originalSendMessage();
-      return;
-    }
-
-    const rawText = userInputField.value.trim();
-    if (!rawText) return;
-
-    // ── If doctor/patient conversation mode, delegate to original ──────────
-    const mode = localStorage.getItem('userMode');
-    const activePatientId  = window.activePatientId;
-    const activePatientConv = window.activePatientConversation;
-    if ((mode === 'doctor' && activePatientId) || activePatientConv) {
-      if (_originalSendMessage) return _originalSendMessage();
-      return;
-    }
-
-    window._isSendingMessage = true;
-
-    // ── UI: show user bubble immediately ──────────────────────────────────
-    const topTypingBox  = document.getElementById('topTypingBox');
-    const suggestionsBox = document.getElementById('suggestionsBox');
-    if (topTypingBox)   topTypingBox.classList.remove('active');
-    if (suggestionsBox) suggestionsBox.classList.remove('active');
-
-    const userMsg = document.createElement('div');
-    userMsg.className   = 'user-msg';
-    userMsg.textContent = rawText;
-    chatWindow.appendChild(userMsg);
-    chatWindow.scrollTop = chatWindow.scrollHeight;
-    userInputField.value = '';
-
-    // ── Detect selected language ──────────────────────────────────────────
-    const selectedLangCode = window.activeBridgeLang || (langSel ? langSel.value : 'auto');
-
-    // ── Greeting bypass (client-side, no API needed) ──────────────────────
-    const greetingWords = ['hi','hello','hey','good morning','good evening','good afternoon',
-                           'hii','hlo','namaste','kaise ho','how are you','kya haal','helo',
-                           'namaskar','jai hind'];
-    const lowerText = rawText.toLowerCase().trim();
-    if (greetingWords.some(g => lowerText === g || (lowerText.includes(g) && lowerText.length < 20))) {
-      const greetMsg = document.createElement('div');
-      greetMsg.className   = 'bot-msg';
-      greetMsg.textContent = '👋 Hello! I am Neurobuddyy. Describe your symptoms and I will help you understand the severity and what to do. You can speak in English, Hindi, or Assamese using the 🎙️ button.';
-      chatWindow.appendChild(greetMsg);
-      chatWindow.scrollTop = chatWindow.scrollHeight;
-      window._isSendingMessage = false;
-      return;
-    }
-
-    // ── Loading bubble ────────────────────────────────────────────────────
-    const loadingMsg = document.createElement('div');
-    loadingMsg.className   = 'bot-msg';
-    loadingMsg.textContent = '⌛ Analysing symptoms...';
-    loadingMsg.id          = 'triage-loading-msg';
-    chatWindow.appendChild(loadingMsg);
-    chatWindow.scrollTop = chatWindow.scrollHeight;
-
-    try {
-      // ── Call /api/chat with text & bridge language ──────────────────────
-      const resp = await fetch(`${BACKEND_URL}/api/chat`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({
-          text: rawText,
-          src_lang: selectedLangCode === 'auto' ? undefined : selectedLangCode
-        })
-      });
-
-      const data = await resp.json();
-      const loading = document.getElementById('triage-loading-msg');
-      if (loading) loading.remove();
-
-      if (!data.ok) throw new Error(data.error || 'Backend error');
-
-      // ── Translation Transparency Pill Badge ────────────────────────────
-      if (data.translation_meta && !data.translation_meta.bypassed && data.translation_meta.english_text) {
-        const transPill = document.createElement('div');
-        transPill.className = 'translation-transparency-pill';
-        transPill.innerHTML = `
-          <span class="pill-icon">🌐</span>
-          <span class="pill-label">English sent to system:</span>
-          <span class="pill-text">"${escapeHtml(data.translation_meta.english_text)}"</span>
-        `;
-        userMsg.appendChild(transPill);
-      }
-
-      // ── Colour-coded bot bubble by severity ──────────────────────────
-      const botMsg = document.createElement('div');
-      botMsg.className = 'bot-msg';
-
-      const severityStyle = {
-        critical: 'border-left: 4px solid #ef4444; background: #fff5f5; color: #7f1d1d;',
-        moderate: 'border-left: 4px solid #f59e0b; background: #fffbeb; color: #78350f;',
-        mild:     'border-left: 4px solid #10b981; background: #f0fdf4; color: #064e3b;',
-        unknown:  'border-left: 4px solid #94a3b8; background: #f8fafc; color: #334155;',
-        none:     '',
-      };
-      const sty = severityStyle[data.triage_level] || '';
-      if (sty) botMsg.style.cssText += sty + ' padding: 12px 14px; border-radius: 10px; margin-top: 4px;';
-
-      // Severity badge
-      const badgeColor = { critical:'#ef4444', moderate:'#f59e0b', mild:'#10b981', unknown:'#94a3b8', none:'transparent' };
-      const badgeTxt   = data.triage_level === 'none' ? '' :
-        `<span style="display:inline-block; background:${badgeColor[data.triage_level]||'#94a3b8'};
-          color:white; font-size:0.7rem; padding:2px 8px; border-radius:99px;
-          margin-bottom:8px; letter-spacing:0.5px; font-weight:700;
-        ">${data.label}</span><br>`;
-
-      botMsg.innerHTML = badgeTxt + data.response.replace(/\n/g, '<br>');
-      chatWindow.appendChild(botMsg);
-      chatWindow.scrollTop = chatWindow.scrollHeight;
-
-      // ── Trigger SOS modal if is_emergency ─────────────────────────────
-      if (data.is_emergency) {
-        console.warn('[SOS] Emergency detected! Triggering countdown modal.');
-        setTimeout(() => triggerSOSModal(data.response), 600);
-      }
-
-    } catch (err) {
-      console.error('[Chat] Error:', err);
-      const loading = document.getElementById('triage-loading-msg');
-      if (loading) loading.remove();
-
-      const errMsg = document.createElement('div');
-      errMsg.className   = 'bot-msg';
-      errMsg.style.color = '#ef4444';
-      errMsg.textContent = '⚠️ Server error. Please check your connection and try again.';
-      chatWindow.appendChild(errMsg);
-      chatWindow.scrollTop = chatWindow.scrollHeight;
-    } finally {
-      window._isSendingMessage = false;
-    }
-  };
-
-  // Helper to escape HTML inside transparency pill
-  function escapeHtml(str) {
-    if (!str) return '';
-    return str.replace(/[&<>'"]/g, tag => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
-    }[tag] || tag));
-  }
-
-  console.log('[Triage] ✅ Safe Assamese Translation Bridge & Debounced Chat Active.');
-})();
-  };
-
-  console.log('[Triage] ✅ sendMessage() patched — multilingual triage active.');
-})();
 </script>
 
 </body>
-</html>

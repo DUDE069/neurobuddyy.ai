@@ -654,8 +654,55 @@
 
       const botMsg = document.createElement("div");
       botMsg.className = "bot-msg";
-      botMsg.textContent = data.response || data.answer || "No response received.";
+      const primaryText = data.response || data.answer || "No response received.";
+      const englishText = data.english_response || data.english_answer || "";
+
+      const contentSpan = document.createElement("span");
+      contentSpan.innerHTML = primaryText.replace(/\n/g, '<br>');
+      botMsg.appendChild(contentSpan);
+
+      // Optional 'Show English / Original' toggle pill
+      if (englishText && englishText.trim() !== primaryText.trim()) {
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.style.cssText = "display:inline-block; margin-top:8px; padding:3px 10px; font-size:0.75rem; background:rgba(0,180,216,0.12); color:#00b4d8; border:1px solid rgba(0,180,216,0.3); border-radius:99px; cursor:pointer;";
+        toggleBtn.textContent = "🌐 Show English";
+        let showingEnglish = false;
+        toggleBtn.onclick = () => {
+          showingEnglish = !showingEnglish;
+          if (showingEnglish) {
+            contentSpan.innerHTML = englishText.replace(/\n/g, '<br>');
+            toggleBtn.textContent = "🌐 Show " + (data.selected_lang === 'as' ? "অসমীয়া" : (data.selected_lang === 'hi' ? "हिन्दी" : "Original"));
+          } else {
+            contentSpan.innerHTML = primaryText.replace(/\n/g, '<br>');
+            toggleBtn.textContent = "🌐 Show English";
+          }
+        };
+        botMsg.appendChild(document.createElement("br"));
+        botMsg.appendChild(toggleBtn);
+      }
+
       chatWindow.appendChild(botMsg);
+
+      // Did You Mean suggestions
+      if (data.suggestions && data.suggestions.length > 0) {
+        const chipBox = document.createElement("div");
+        chipBox.className = "bot-msg suggestion-box";
+        chipBox.style.cssText = "margin-top:8px; padding:8px 12px; border:1px solid rgba(0,180,216,0.25); border-radius:8px; background:rgba(0,180,216,0.05);";
+        chipBox.innerHTML = `<span style="font-size:0.8rem; color:#00b4d8; font-weight:bold;">💡 Did you mean:</span> `;
+        data.suggestions.forEach(sug => {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.style.cssText = "display:inline-block; margin:2px 4px; padding:3px 8px; background:#fff; border:1px solid #00b4d8; border-radius:99px; font-size:0.75rem; cursor:pointer; color:#03045e;";
+          chip.textContent = sug;
+          chip.onclick = () => {
+            input.value = sug;
+            sendMessage();
+          };
+          chipBox.appendChild(chip);
+        });
+        chatWindow.appendChild(chipBox);
+      }
       chatWindow.scrollTop = chatWindow.scrollHeight;
     } catch (error) {
       loadingMsg.remove();

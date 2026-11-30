@@ -13,6 +13,8 @@ import sys
 import hashlib
 import uuid
 import logging
+from typing import Optional, Dict, Any, List
+
 
 # Ensure api directory is in sys.path for Gunicorn/Render module resolution
 _API_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -37,6 +39,16 @@ except ImportError:
 load_dotenv()
 
 app = Flask(__name__, static_folder='../frontend', static_url_path='')
+app.config['JSON_AS_ASCII'] = False
+
+@app.after_request
+def enforce_utf8_charset(response):
+    ctype = response.headers.get("Content-Type", "")
+    if "charset" not in ctype.lower():
+        if "application/json" in ctype or "text/html" in ctype:
+            response.headers["Content-Type"] = f"{ctype}; charset=utf-8"
+    return response
+
 
 # ============================================
 # ENHANCED CORS & SECURITY CONFIGURATION
@@ -2227,24 +2239,73 @@ def chat():
     if not raw_text:
         return jsonify({"ok": False, "error": "'text' field is required"}), 400
 
-    # ── Step 0A: Language Bridge Translation (Assamese/Indic -> Plain English) ──
-    bridge_res = language_bridge.translate_to_english(raw_text, forced_lang=forced_lang)
+    # ── Step 0A: Language Bridge Translation (Universal Multi-Script -> Plain English) ──
+    bridge_res = language_bridge.to_plain_english(raw_text, selected_lang=forced_lang)
     text = bridge_res.get("english_text") or raw_text
+    lex_key = bridge_res.get("symptom_key")
 
-    # Step 0: Greeting passthrough
-    greeting_resp = check_greeting(text.lower())
-    if greeting_resp:
+    target_lang = forced_lang or (
+        "as" if bridge_res.get("detected_mode") in ("axomish", "asm_Beng") else (
+            "hi" if bridge_res.get("detected_mode") in ("hinglish", "hin_Deva") else "en"
+        )
+    )
+
+    label_map = {
+        "critical": "Critical / Emergency",
+        "moderate": "Consult a Doctor",
+        "mild":     "Minor / Self-Care",
+        "none":     "Information"
+    }
+
+    def _format_reply(
+        response_en: str,
+        triage_level: str = "none",
+        is_emergency: bool = False,
+        label: str = "Information",
+        symptom_key: Optional[str] = None,
+        matched_phrase: Optional[str] = None,
+        source: str = "knowledge_base"
+    ):
+        localized_response = language_bridge.to_target_language(
+            response_en, target_lang=target_lang, symptom_key=symptom_key
+        )
         return jsonify({
             "ok":               True,
-            "is_emergency":     False,
-            "triage_level":     "none",
-            "label":            "Greeting",
-            "response":         greeting_resp,
-            "symptom_key":      None,
-            "matched_phrase":   None,
-            "source":           "greeting",
-            "translation_meta": bridge_res
+            "is_emergency":     is_emergency,
+            "triage_level":     triage_level,
+            "label":            label,
+            "response":         localized_response,
+            "english_response": response_en,
+            "selected_lang":    target_lang,
+            "symptom_key":      symptom_key,
+            "matched_phrase":   matched_phrase,
+            "source":           source,
+            "translation_meta": bridge_res,
+            "suggestions":      bridge_res.get("did_you_mean", [])
         })
+
+    # Step 0: Greeting passthrough
+    if lex_key == "greeting":
+        greeting_resp = check_greeting("hello") or "👋 Hello! I am NeuroBuddyy.AI. Please describe your health symptoms or ask a medical question!"
+        return _format_reply(greeting_resp, label="Greeting", source="greeting", symptom_key="greeting")
+
+    greeting_resp = check_greeting(text.lower())
+    if greeting_resp:
+        return _format_reply(greeting_resp, label="Greeting", source="greeting", symptom_key="greeting")
+
+    # Step 0B: Lexicon direct symptom match (Fast high-accuracy path)
+    if lex_key and lex_key in _SYMPTOM_INFO:
+        sev, resp_text = _SYMPTOM_INFO[lex_key]
+        emer = lex_key in _CRITICAL_SYMPTOMS
+        return _format_reply(
+            resp_text,
+            triage_level=sev,
+            is_emergency=emer,
+            label=label_map.get(sev, sev.title()),
+            symptom_key=lex_key,
+            matched_phrase=bridge_res.get("original_text"),
+            source="phonetic_lexicon"
+        )
 
     # Step 1.5: General Knowledge Base Lookup (Exact/Fuzzy match)
     import re, difflib
@@ -2294,16 +2355,13 @@ def chat():
                 kb_match = best_q
                 
     if kb_match:
-        return jsonify({
-            "ok":            True,
-            "is_emergency":  False,
-            "triage_level":  "none",  # Maps to a neutral chat bubble color
-            "label":         "Information",
-            "response":      kb_match,
-            "symptom_key":   None,
-            "matched_phrase": None,
-            "source":        "general_knowledge"
-        })
+        return _format_reply(
+            kb_match,
+            triage_level="none",
+            is_emergency=False,
+            label="Information",
+            source="general_knowledge"
+        )
 
     # Step 1: Synonym → canonical key lookup
     symptom_key, matched_phrase = _extract_symptom_from_text(text)
@@ -2311,21 +2369,15 @@ def chat():
     if symptom_key and symptom_key in _SYMPTOM_INFO:
         severity, response_text = _SYMPTOM_INFO[symptom_key]
         is_emergency = symptom_key in _CRITICAL_SYMPTOMS
-        label_map = {
-            "critical": "Critical / Emergency",
-            "moderate": "Consult a Doctor",
-            "mild":     "Minor / Self-Care",
-        }
-        return jsonify({
-            "ok":            True,
-            "is_emergency":  is_emergency,
-            "triage_level":  severity,
-            "label":         label_map.get(severity, severity.title()),
-            "response":      response_text,
-            "symptom_key":   symptom_key,
-            "matched_phrase": matched_phrase,
-            "source":        "knowledge_base"
-        })
+        return _format_reply(
+            response_text,
+            triage_level=severity,
+            is_emergency=is_emergency,
+            label=label_map.get(severity, severity.title()),
+            symptom_key=symptom_key,
+            matched_phrase=matched_phrase,
+            source="knowledge_base"
+        )
 
     # Step 2: NLP keyword extraction → try each keyword against synonym map
     extracted_kws = extract_medical_keywords(text)
@@ -2336,21 +2388,15 @@ def chat():
             if sym_key and sym_key in _SYMPTOM_INFO:
                 severity, response_text = _SYMPTOM_INFO[sym_key]
                 is_emergency = sym_key in _CRITICAL_SYMPTOMS
-                label_map = {
-                    "critical": "Critical / Emergency",
-                    "moderate": "Consult a Doctor",
-                    "mild":     "Minor / Self-Care"
-                }
-                return jsonify({
-                    "ok":            True,
-                    "is_emergency":  is_emergency,
-                    "triage_level":  severity,
-                    "label":         label_map.get(severity, severity.title()),
-                    "response":      response_text,
-                    "symptom_key":   sym_key,
-                    "matched_phrase": phrase,
-                    "source":        "knowledge_base"
-                })
+                return _format_reply(
+                    response_text,
+                    triage_level=severity,
+                    is_emergency=is_emergency,
+                    label=label_map.get(severity, severity.title()),
+                    symptom_key=sym_key,
+                    matched_phrase=phrase,
+                    source="knowledge_base"
+                )
 
         # Keywords found but no knowledge-base match → use _keyword_triage
         tr = _keyword_triage(text)
@@ -2362,20 +2408,19 @@ def chat():
         sev, emer, lbl = level_to_triage.get(
             tr["triage_level"], ("mild", False, "Minor / Self-Care")
         )
-        return jsonify({
-            "ok":            True,
-            "is_emergency":  emer,
-            "triage_level":  sev,
-            "label":         lbl,
-            "response":      tr["advice"],
-            "symptom_key":   None,
-            "matched_phrase": None,
-            "source":        "triage_fallback"
-        })
+        return _format_reply(
+            tr["advice"],
+            triage_level=sev,
+            is_emergency=emer,
+            label=lbl,
+            source="triage_fallback"
+        )
 
     # Step 3: Nothing detected in DB / triage -> Hybrid Routing Layer (AI Fallback Hook)
     ai_result = ai_fallback_adapter.route_query(text)
-    return jsonify(ai_result)
+    ai_resp = ai_result.get("response", "")
+    return _format_reply(ai_resp, label="AI Assistance", source=ai_result.get("source", "ai_fallback"))
+
 
 
 # ── End of NLP & Triage Engine ───────────────────────────────────────────
@@ -2439,19 +2484,40 @@ def get_answer():
         raw_question = request.json.get('question', '').strip()
         forced_lang  = request.json.get('src_lang')
 
-        # ── Language Bridge Translation (Assamese/Indic -> Plain English) ──
-        bridge_res = language_bridge.translate_to_english(raw_question, forced_lang=forced_lang)
+        # ── Language Bridge Translation (Universal Multi-Script -> Plain English) ──
+        bridge_res = language_bridge.to_plain_english(raw_question, selected_lang=forced_lang)
         question = bridge_res.get('english_text') or raw_question
+        target_lang = forced_lang or (
+            "as" if bridge_res.get("detected_mode") in ("axomish", "asm_Beng") else (
+                "hi" if bridge_res.get("detected_mode") in ("hinglish", "hin_Deva") else "en"
+            )
+        )
         
         print("=" * 60)
-        print(f"🔍 Question received: '{raw_question}' -> Translated: '{question}'")
+        print(f"🔍 Question received: '{raw_question}' -> Translated: '{question}' (mode={bridge_res.get('detected_mode')})")
         print(f"📊 Database size: {len(questions_database)} questions")
+
+        # Check symptom key from lexicon or NLP first
+        sym_key = bridge_res.get('symptom_key')
+        if not sym_key:
+            sym_key, _ = _extract_symptom_from_text(question)
+        if sym_key and sym_key in _SYMPTOM_INFO:
+            _, sym_advice = _SYMPTOM_INFO[sym_key]
+            localized_advice = language_bridge.to_target_language(sym_advice, target_lang=target_lang, symptom_key=sym_key)
+            return jsonify({
+                'answer': localized_advice,
+                'english_answer': sym_advice,
+                'translation_meta': bridge_res,
+                'symptom_key': sym_key
+            })
         
         # Check greeting first
         greeting = check_greeting(question)
         if greeting:
             print("✅ Greeting match found")
-            return jsonify({'answer': greeting, 'translation_meta': bridge_res})
+            localized_greet = language_bridge.to_target_language(greeting, target_lang=target_lang, symptom_key="greeting")
+            return jsonify({'answer': localized_greet, 'english_answer': greeting, 'translation_meta': bridge_res})
+
         
         # Clean and normalize
         clean_question = question.lower().strip()
@@ -2953,18 +3019,31 @@ def get_neuroscore_history(user_id):
 @app.route('/api/translate', methods=['POST'])
 def api_translate():
     """
-    Dedicated endpoint for Assamese/Indic -> Plain English Translation Bridge.
-    Receives {"text": "...", "src_lang": "asm_Beng" (optional)}
+    Bidirectional translation endpoint:
+    - To English: {"text": "...", "src_lang": "as" (optional)}
+    - To Target Lang: {"text": "...", "tgt_lang": "as", "symptom_key": "fever"}
     """
     data = request.get_json(silent=True) or {}
     raw_text = (data.get("text") or "").strip()
-    forced_lang = data.get("src_lang")
+    src_lang = data.get("src_lang")
+    tgt_lang = data.get("tgt_lang", "en")
+    symptom_key = data.get("symptom_key")
 
     if not raw_text:
         return jsonify({"ok": False, "error": "'text' field is required"}), 400
 
-    result = language_bridge.translate_to_english(raw_text, forced_lang=forced_lang)
-    return jsonify(result)
+    if tgt_lang in ("en", "eng_Latn", "english"):
+        result = language_bridge.to_plain_english(raw_text, selected_lang=src_lang)
+        return jsonify(result)
+    else:
+        out = language_bridge.to_target_language(raw_text, target_lang=tgt_lang, symptom_key=symptom_key)
+        return jsonify({
+            "ok": True,
+            "original_text": raw_text,
+            "translated_text": out,
+            "target_lang": tgt_lang
+        })
+
 
 
 @app.route('/api/translate-status', methods=['GET'])
