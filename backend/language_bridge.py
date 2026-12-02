@@ -476,6 +476,23 @@ class LanguageBridge:
     # =========================================================================
     # 5. ONNX CPU INFERENCE SESSION
     # =========================================================================
+    def _can_load_onnx(self) -> bool:
+        """Prevent loading ~400 MB ONNX models inside 512 MB Render containers."""
+        if os.getenv("FORCE_LOCAL_ONNX", "").strip().lower() == "true":
+            return True
+        if os.getenv("DISABLE_LOCAL_ONNX", "").strip().lower() == "true":
+            return False
+        if os.getenv("RENDER", "").strip().lower() == "true" or os.getenv("RENDER_SERVICE_ID") or os.getenv("RENDER_INSTANCE_ID"):
+            return False
+        try:
+            import psutil
+            total_mb = psutil.virtual_memory().total / (1024 * 1024)
+            if total_mb < 1024:
+                return False
+        except Exception:
+            pass
+        return True
+
     def _init_onnx_sessions(self) -> None:
         """Loads INT8 ONNX encoder and decoder models once on CPU."""
         if self._onnx_sessions_loaded:
@@ -544,7 +561,18 @@ class LanguageBridge:
         return feed
 
     def _infer_single_sentence_onnx(self, text: str, src_lang: str = "asm_Beng", max_tokens: int = 128) -> str:
-        self._init_onnx_sessions()
+        if not self._onnx_sessions_loaded and not self._can_load_onnx():
+            bhashini_out = self._translate_via_bhashini(text, src_lang=src_lang, tgt_lang="en")
+            if bhashini_out:
+                return bhashini_out
+            logger.warning("Skipping local 200M ONNX load on low-memory/Render host to avoid 512MB OOM.")
+            return text
+
+        try:
+            self._init_onnx_sessions()
+        except (MemoryError, Exception) as exc:
+            logger.warning("ONNX session load skipped/failed (%s); returning fallback text.", exc)
+            return text
 
         prompt = f"{src_lang} eng_Latn {text}"
         encoded = self._src_tokenizer.encode(prompt)
@@ -650,13 +678,17 @@ class LanguageBridge:
 
     @lru_cache(maxsize=512)
     def _cached_translate_chunk(self, chunk: str, src_lang: str) -> str:
-        if self.engine in ("bhashini", "cloud"):
+        if self.engine in ("bhashini", "cloud") or (not self._onnx_sessions_loaded and not self._can_load_onnx()):
             bhashini_out = self._translate_via_bhashini(chunk, src_lang=src_lang, tgt_lang="en")
             if bhashini_out:
                 return bhashini_out
+            if not self._onnx_sessions_loaded and not self._can_load_onnx():
+                logger.warning("Skipping local 200M ONNX load on low-memory/Render host; returning original chunk.")
+                return chunk
 
         transliterated = self.transliterate_to_devanagari(chunk)
-        return self._infer_single_sentence_onnx(transliterated, src_lang=src_lang)
+        out = self._infer_single_sentence_onnx(transliterated, src_lang=src_lang)
+        return chunk if out == transliterated and not self._onnx_sessions_loaded else out
 
     # =========================================================================
     # 7. PUBLIC MULTILINGUAL INBOUND API: to_plain_english()

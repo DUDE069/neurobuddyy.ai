@@ -143,6 +143,18 @@ class BackendVitalsAndEmergencyTests(unittest.TestCase):
         self.assertEqual(resp_legacy.status_code, 200, resp_legacy.get_data(as_text=True))
         self.assertTrue(resp_legacy.get_json()["success"])
 
+    def test_chat_skips_heavy_onnx_on_render_512mb_env(self):
+        with patch.dict(os.environ, {"RENDER": "true"}):
+            api_module.language_bridge._cached_translate_chunk.cache_clear()
+            with patch.object(api_module.language_bridge, "_init_onnx_sessions") as mock_onnx:
+                resp = self.api_client.post(
+                    "/api/chat",
+                    json={"text": "I have mild headache today", "src_lang": "as-IN"},
+                )
+                self.assertEqual(resp.status_code, 200, resp.get_data(as_text=True))
+                self.assertTrue(resp.get_json()["ok"])
+                mock_onnx.assert_not_called()
+
 
 class FrontendAnalyzerJsTests(unittest.TestCase):
     def test_all_frontend_inline_scripts_valid_syntax_and_analyzer_behavior(self):
