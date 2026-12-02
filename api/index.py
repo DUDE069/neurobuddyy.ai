@@ -34,6 +34,11 @@ except ImportError:
     except ImportError:
         from language_bridge import language_bridge
 
+try:
+    from api.vitals_monitor import vitals_store
+except ImportError:
+    from vitals_monitor import vitals_store
+
 
 # Load environment variables
 load_dotenv()
@@ -2662,6 +2667,34 @@ def save_user_location():
         return jsonify({"success": True, "hospital": hospitals, "message": "Location saved successfully"})
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/api/vitals', methods=['POST'])
+def ingest_vitals():
+    payload = request.get_json(silent=True)
+    result, status = vitals_store.record_reading(payload)
+    return jsonify(result), status
+
+
+@app.route('/api/vitals/latest', methods=['GET'])
+def get_latest_vitals():
+    device_id = request.args.get('deviceId')
+    return jsonify(vitals_store.get_latest(device_id=device_id))
+
+
+@app.route('/api/vitals/stream', methods=['GET'])
+def stream_vitals():
+    device_id = request.args.get('deviceId')
+    headers = {
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+        'X-Accel-Buffering': 'no',
+    }
+    return Response(
+        vitals_store.stream_events(device_id=device_id),
+        mimetype='text/event-stream',
+        headers=headers,
+    )
+
 
 @app.route('/api/emergency-alert', methods=['POST'])
 @app.route('/api/emergency', methods=['POST'])

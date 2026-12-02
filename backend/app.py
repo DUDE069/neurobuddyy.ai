@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, Response
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -36,6 +36,11 @@ try:
     from backend.language_bridge import language_bridge
 except ImportError:
     from language_bridge import language_bridge
+
+try:
+    from backend.vitals_monitor import vitals_store
+except ImportError:
+    from vitals_monitor import vitals_store
 
 
 app = Flask(__name__)
@@ -580,6 +585,41 @@ def save_user_location():
 
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
+
+
+# ========================================
+# LIVE ESP VITALS STREAM ENDPOINTS
+# Exempt from default rate limiter (ESP posts every 3s)
+# ========================================
+@app.route('/api/vitals', methods=['POST'])
+@limiter.exempt
+def ingest_vitals():
+    payload = request.get_json(silent=True)
+    result, status = vitals_store.record_reading(payload)
+    return jsonify(result), status
+
+
+@app.route('/api/vitals/latest', methods=['GET'])
+@limiter.exempt
+def get_latest_vitals():
+    device_id = request.args.get('deviceId')
+    return jsonify(vitals_store.get_latest(device_id=device_id))
+
+
+@app.route('/api/vitals/stream', methods=['GET'])
+@limiter.exempt
+def stream_vitals():
+    device_id = request.args.get('deviceId')
+    headers = {
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+        'X-Accel-Buffering': 'no',
+    }
+    return Response(
+        vitals_store.stream_events(device_id=device_id),
+        mimetype='text/event-stream',
+        headers=headers,
+    )
 
 
 # ========================================

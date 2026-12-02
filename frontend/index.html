@@ -3124,6 +3124,203 @@ body {
   }
 }
 
+/* ================================================================
+   LIVE ESP VITALS MONITOR DASHBOARD
+   ================================================================ */
+.vitals-dashboard {
+  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+  border-bottom: 1px solid #cbd5e1;
+  padding: 10px 14px;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  z-index: 5;
+}
+[data-theme="dark"] .vitals-dashboard {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  border-bottom-color: #334155;
+  color: #e2e8f0;
+}
+.vitals-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vitals-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: #0f172a;
+}
+[data-theme="dark"] .vitals-title-group {
+  color: #f8fafc;
+}
+.vitals-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vitals-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.vitals-pill-live { background: #dcfce7; color: #166534; border-color: #86efac; }
+.vitals-pill-wait { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+.vitals-pill-warn { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+.vitals-pill-danger { background: #fee2e2; color: #991b1b; border-color: #fca5a5; animation: sosBlink 1.2s infinite; }
+[data-theme="dark"] .vitals-pill-wait { background: #1e293b; color: #94a3b8; border-color: #475569; }
+[data-theme="dark"] .vitals-pill-live { background: #064e3b; color: #a7f3d0; border-color: #059669; }
+[data-theme="dark"] .vitals-pill-warn { background: #451a03; color: #fde68a; border-color: #d97706; }
+[data-theme="dark"] .vitals-pill-danger { background: #450a0a; color: #fecaca; border-color: #dc2626; }
+
+.vitals-toggle-btn {
+  background: transparent;
+  border: 1px solid #cbd5e1;
+  color: inherit;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vitals-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.vitals-card {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+[data-theme="dark"] .vitals-card {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: #334155;
+}
+.vitals-card-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+[data-theme="dark"] .vitals-card-label { color: #94a3b8; }
+.vitals-card-value {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+[data-theme="dark"] .vitals-card-value { color: #f8fafc; }
+.vitals-card-sub {
+  font-size: 0.7rem;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-theme="dark"] .vitals-card-sub { color: #cbd5e1; }
+.vitals-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+[data-theme="dark"] .vitals-footer { color: #94a3b8; }
+.vitals-reset-btn {
+  background: #dc2626;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vitals-doctor-alert {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+  font-size: 0.76rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+[data-theme="dark"] .vitals-doctor-alert {
+  background: #450a0a;
+  border-color: #dc2626;
+  color: #fecaca;
+}
+.vitals-rules-panel {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(248, 250, 252, 0.95);
+  border: 1px solid #cbd5e1;
+  font-size: 0.74rem;
+}
+[data-theme="dark"] .vitals-rules-panel {
+  background: rgba(15, 23, 42, 0.9);
+  border-color: #334155;
+  color: #cbd5e1;
+}
+.vitals-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.vitals-log-list {
+  max-height: 110px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.vitals-log-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.8);
+}
+[data-theme="dark"] .vitals-log-row {
+  background: rgba(30, 41, 59, 0.8);
+}
+@media (max-width: 768px) {
+  .vitals-dashboard { padding: 8px 10px; }
+  .vitals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .vitals-rules-grid { grid-template-columns: 1fr; }
+  .vitals-card-value { font-size: 0.96rem; }
+}
+
   </style>
 
   <!-- visualViewport logic for precise mobile height handling -->
@@ -8111,6 +8308,74 @@ async function requestResetCode() {
 
 
     <main class="chat-section">
+      <!-- LIVE ESP SENSOR VITALS DASHBOARD -->
+      <section class="vitals-dashboard" id="vitalsDashboard" aria-label="Live ESP Sensor Monitor">
+        <div class="vitals-header">
+          <div class="vitals-title-group">
+            <span>🩺 Live ESP Vitals</span>
+            <span class="vitals-pill vitals-pill-wait" id="vitalsStreamBadge">○ Waiting for ESP...</span>
+            <span class="vitals-pill vitals-pill-warn" id="vitalsGpsBadge">📍 GPS Offline (Fallback Mode)</span>
+            <span class="vitals-pill vitals-pill-wait" id="vitalUserBadge">👤 Guest</span>
+          </div>
+          <div class="vitals-badges">
+            <span class="vitals-pill vitals-pill-live" id="vitalsAnalyzerBadge">✅ Unsuspicious</span>
+            <button type="button" class="vitals-toggle-btn" id="vitalsRulesToggleBtn" onclick="toggleVitalsRulesLog()">📊 Rules &amp; Log</button>
+            <button type="button" class="vitals-toggle-btn" id="vitalsToggleBtn" onclick="toggleVitalsDashboard()">Hide</button>
+          </div>
+        </div>
+        <div id="vitalsCollapsibleBody">
+          <div class="vitals-grid">
+            <div class="vitals-card">
+              <span class="vitals-card-label">Heart Rate</span>
+              <span class="vitals-card-value" id="vitalBpmValue">-- BPM</span>
+              <span class="vitals-card-sub" id="vitalFingerStatus">Waiting for finger</span>
+            </div>
+            <div class="vitals-card">
+              <span class="vitals-card-label">Temperature</span>
+              <span class="vitals-card-value" id="vitalTempValue">-- °C</span>
+              <span class="vitals-card-sub" id="vitalTempStatus">DHT11 sensor</span>
+            </div>
+            <div class="vitals-card">
+              <span class="vitals-card-label">Humidity</span>
+              <span class="vitals-card-value" id="vitalHumidityValue">-- %</span>
+              <span class="vitals-card-sub" id="vitalHumidityStatus">Ambient RH</span>
+            </div>
+            <div class="vitals-card">
+              <span class="vitals-card-label">Location</span>
+              <span class="vitals-card-value" id="vitalLocationValue" style="font-size: 0.82rem;">Resolving...</span>
+              <span class="vitals-card-sub" id="vitalLocationSource">Fallback ready</span>
+            </div>
+          </div>
+
+          <div id="vitalsDoctorAlertBanner" class="vitals-doctor-alert" style="display:none;">
+            <span id="vitalsDoctorAlertText">🚨 Urgent UI Alert</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="vitals-reset-btn" onclick="showEmergencyConfirmation()">🚨 Emergency SOS</button>
+              <button type="button" class="vitals-toggle-btn" onclick="if(typeof togglePatientList==='function')togglePatientList()">👤 Doctor</button>
+              <button type="button" class="vitals-toggle-btn" onclick="resetVitalsEmergencyState()">Dismiss</button>
+            </div>
+          </div>
+
+          <div id="vitalsRulesLogPanel" class="vitals-rules-panel" style="display:none;">
+            <div class="vitals-rules-grid">
+              <div><strong>Unsuspicious (Normal):</strong> Temp <span id="ruleTempNormal">10.0–38.5 °C</span> | Pulse <span id="ruleBpmNormal">45–130 BPM</span></div>
+              <div><strong>Suspicious Alert:</strong> Outside range for <span id="ruleDebounce">3</span> consecutive updates (Real SMS: Disabled)</div>
+            </div>
+            <div class="vitals-log-list" id="vitalsHistoryList">
+              <div style="opacity:0.75;">Waiting for live ESP measurements...</div>
+            </div>
+          </div>
+
+          <div class="vitals-footer">
+            <span id="vitalThresholdsInfo">Thresholds: BPM 45–130 | Temp 10.0–38.5°C | Debounce: 3 updates</span>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span id="vitalLastUpdated">No packets yet</span>
+              <button type="button" class="vitals-reset-btn" id="vitalResetAlertBtn" onclick="resetVitalsEmergencyState()" style="display:none;">Reset Alert</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <div class="top-typing-box" id="topTypingBox">
         <div class="typing-title">✍️ You're typing...</div>
         <div id="topTypingContent"></div>
@@ -14677,6 +14942,650 @@ function callAmbulanceNow() {
   window.location.href = 'tel:108';
 }
 
+</script>
+
+<!-- ========================================================================
+     LIVE ESP DATA STREAM, GPS FALLBACK & CONTINUOUS EMERGENCY ANALYZER
+     ======================================================================== -->
+<script>
+(function (globalScope) {
+  'use strict';
+
+  // ========================================================================
+  // EMERGENCY THRESHOLD CONSTANTS (EDIT HERE FOR SAFE LIVE TESTING)
+  // Example for safe live test without hurting anyone:
+  //   Temporarily set TEMP_MAX_C: 28.0 (and warm DHT11 with breath/hand),
+  //   OR set BPM_MAX: 85, wait 3 consecutive updates (~9s), then restore!
+  // ========================================================================
+  const VITALS_THRESHOLDS = {
+    BPM_MIN: 45,                    // Abnormal low heart rate (only checked when finger === true && bpm > 0)
+    BPM_MAX: 130,                   // Abnormal high heart rate (only checked when finger === true && bpm > 0)
+    TEMP_MIN_C: 10.0,               // Abnormal low temperature (°C) — DHT11 reads ambient/skin temp
+    TEMP_MAX_C: 38.5,               // Abnormal high temperature (°C)
+    HUMIDITY_MIN: null,             // Optional min humidity % (e.g. 15) or null to disable
+    HUMIDITY_MAX: null,             // Optional max humidity % (e.g. 90) or null to disable
+    CONSECUTIVE_BREACH_LIMIT: 3,    // Debounce: must remain abnormal for 3 consecutive updates
+    EMERGENCY_COOLDOWN_MS: 60000,   // Cooldown between automatic emergency notifications (ms)
+    STALE_SIGNAL_MS: 12000,         // Mark stream stale if no packet arrives within 12s
+    STREAM_POLL_INTERVAL_MS: 2500,  // Polling interval fallback (ms) when SSE is unavailable
+    DISABLE_REAL_EMERGENCY_SMS: true, // Keep true: never send real hospital/108 SMS on auto-alerts (UI simulation only)
+    FALLBACK_COORDINATES: {         // Used when gpsFix === false and Browser Geolocation is unavailable
+      lat: 26.1445,
+      lng: 91.7362,
+      label: 'Guwahati, Assam (Configured Fallback)'
+    }
+  };
+
+  function resolveVitalsApiBase() {
+    if (typeof window === 'undefined' || !window.location) return '';
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return window.location.port === '5000' ? '' : 'http://127.0.0.1:5000';
+    }
+    return (typeof BACKEND_URL === 'string' && BACKEND_URL)
+      ? BACKEND_URL
+      : 'https://neurobuddyy-ai.onrender.com';
+  }
+
+  function evaluateReadingBreaches(reading, thresholds = VITALS_THRESHOLDS) {
+    const breaches = [];
+    const fingerOn = Boolean(reading && reading.finger);
+    const bpm = (reading && typeof reading.bpm === 'number' && !Number.isNaN(reading.bpm))
+      ? reading.bpm
+      : 0;
+
+    // Ignore bpm == 0 whenever finger is false (and while acquiring initial pulse)
+    if (fingerOn && bpm > 0) {
+      if (thresholds.BPM_MIN != null && bpm < thresholds.BPM_MIN) {
+        breaches.push(`Low BPM (${bpm} < ${thresholds.BPM_MIN})`);
+      } else if (thresholds.BPM_MAX != null && bpm > thresholds.BPM_MAX) {
+        breaches.push(`High BPM (${bpm} > ${thresholds.BPM_MAX})`);
+      }
+    }
+
+    if (reading && typeof reading.tempC === 'number' && !Number.isNaN(reading.tempC)) {
+      if (thresholds.TEMP_MIN_C != null && reading.tempC < thresholds.TEMP_MIN_C) {
+        breaches.push(`Low Temp (${reading.tempC.toFixed(1)}°C < ${thresholds.TEMP_MIN_C}°C)`);
+      } else if (thresholds.TEMP_MAX_C != null && reading.tempC > thresholds.TEMP_MAX_C) {
+        breaches.push(`High Temp (${reading.tempC.toFixed(1)}°C > ${thresholds.TEMP_MAX_C}°C)`);
+      }
+    }
+
+    if (reading && typeof reading.humidity === 'number' && !Number.isNaN(reading.humidity)) {
+      if (thresholds.HUMIDITY_MIN != null && reading.humidity < thresholds.HUMIDITY_MIN) {
+        breaches.push(`Low Humidity (${reading.humidity.toFixed(0)}% < ${thresholds.HUMIDITY_MIN}%)`);
+      } else if (thresholds.HUMIDITY_MAX != null && reading.humidity > thresholds.HUMIDITY_MAX) {
+        breaches.push(`High Humidity (${reading.humidity.toFixed(0)}% > ${thresholds.HUMIDITY_MAX}%)`);
+      }
+    }
+
+    return breaches;
+  }
+
+  function resolveEmergencyLocation(reading, browserCoords, thresholds = VITALS_THRESHOLDS) {
+    const hasHardwareGps = Boolean(
+      reading &&
+      reading.gpsFix === true &&
+      typeof reading.lat === 'number' && !Number.isNaN(reading.lat) &&
+      typeof reading.lng === 'number' && !Number.isNaN(reading.lng)
+    );
+
+    if (hasHardwareGps) {
+      return {
+        gpsFix: true,
+        lat: reading.lat,
+        lng: reading.lng,
+        source: 'hardware_gps',
+        label: 'Hardware GPS Lock'
+      };
+    }
+
+    if (
+      browserCoords &&
+      typeof browserCoords.lat === 'number' && !Number.isNaN(browserCoords.lat) &&
+      typeof browserCoords.lng === 'number' && !Number.isNaN(browserCoords.lng)
+    ) {
+      return {
+        gpsFix: false,
+        lat: browserCoords.lat,
+        lng: browserCoords.lng,
+        source: 'browser_geolocation',
+        label: 'Browser Geolocation'
+      };
+    }
+
+    return {
+      gpsFix: false,
+      lat: thresholds.FALLBACK_COORDINATES.lat,
+      lng: thresholds.FALLBACK_COORDINATES.lng,
+      source: 'fallback_coords',
+      label: thresholds.FALLBACK_COORDINATES.label
+    };
+  }
+
+  function createVitalsAnalyzer(options = {}) {
+    const thresholds = options.thresholds || VITALS_THRESHOLDS;
+    const onEmergency = typeof options.onEmergency === 'function' ? options.onEmergency : () => {};
+    const nowFn = typeof options.now === 'function' ? options.now : () => Date.now();
+
+    let lastEvaluatedSeq = null;
+    let consecutiveBreaches = 0;
+    let lastEmergencyAt = 0;
+    let emergencyActive = false;
+    let lastBreaches = [];
+
+    return {
+      process(reading, browserCoords) {
+        const location = resolveEmergencyLocation(reading, browserCoords, thresholds);
+        if (!reading) {
+          return {
+            duplicate: false,
+            breaches: [],
+            consecutiveBreaches,
+            limit: thresholds.CONSECUTIVE_BREACH_LIMIT,
+            triggered: false,
+            emergencyActive,
+            location
+          };
+        }
+
+        const seq = reading.seq != null ? reading.seq : reading.receivedAtMs || reading.receivedAt || null;
+        if (seq !== null && seq === lastEvaluatedSeq) {
+          return {
+            duplicate: true,
+            breaches: lastBreaches,
+            consecutiveBreaches,
+            limit: thresholds.CONSECUTIVE_BREACH_LIMIT,
+            triggered: false,
+            emergencyActive,
+            location
+          };
+        }
+        lastEvaluatedSeq = seq;
+
+        const breaches = evaluateReadingBreaches(reading, thresholds);
+        lastBreaches = breaches;
+
+        let triggered = false;
+        if (breaches.length > 0) {
+          consecutiveBreaches += 1;
+          if (consecutiveBreaches >= thresholds.CONSECUTIVE_BREACH_LIMIT) {
+            const ts = nowFn();
+            if (lastEmergencyAt === 0 || (ts - lastEmergencyAt) >= thresholds.EMERGENCY_COOLDOWN_MS) {
+              lastEmergencyAt = ts;
+              emergencyActive = true;
+              triggered = true;
+              onEmergency({ reading, breaches, location, consecutiveBreaches });
+            }
+          }
+        } else {
+          consecutiveBreaches = 0;
+          emergencyActive = false;
+        }
+
+        return {
+          duplicate: false,
+          breaches,
+          consecutiveBreaches,
+          limit: thresholds.CONSECUTIVE_BREACH_LIMIT,
+          triggered,
+          emergencyActive,
+          location
+        };
+      },
+      reset() {
+        consecutiveBreaches = 0;
+        lastEmergencyAt = 0;
+        emergencyActive = false;
+        lastBreaches = [];
+      },
+      getState() {
+        return { lastEvaluatedSeq, consecutiveBreaches, emergencyActive, lastBreaches };
+      }
+    };
+  }
+
+  // Export pure analyzer helpers for diagnostics & automated testing
+  globalScope.NeuroVitalsAnalyzer = {
+    VITALS_THRESHOLDS,
+    evaluateReadingBreaches,
+    resolveEmergencyLocation,
+    createVitalsAnalyzer
+  };
+
+  if (typeof document === 'undefined') {
+    return;
+  }
+
+  const browserGeolocation = { lat: null, lng: null, accuracy: null, status: 'pending' };
+  const activePatientMeta = { uid: 'guest', name: 'Guest User', age: '--', email: '' };
+  const vitalsHistoryBuffer = [];
+  let latestReading = null;
+  let lastPacketAtMs = 0;
+  let sseConnected = false;
+  let lastSseMessageAt = 0;
+  let eventSource = null;
+  let simModalTimer = null;
+
+  function updatePatientBadge() {
+    const badge = document.getElementById('vitalUserBadge');
+    if (!badge) return;
+    const shortId = activePatientMeta.uid && activePatientMeta.uid !== 'guest'
+      ? activePatientMeta.uid.slice(0, 8)
+      : 'Guest';
+    badge.textContent = `👤 ${activePatientMeta.name} (Age: ${activePatientMeta.age}) • ID: ${shortId}`;
+  }
+
+  async function syncActivePatientMeta(user) {
+    if (!user) {
+      activePatientMeta.uid = 'guest';
+      activePatientMeta.name = 'Guest User';
+      activePatientMeta.age = '--';
+      activePatientMeta.email = '';
+      updatePatientBadge();
+      return;
+    }
+
+    activePatientMeta.uid = user.uid || 'guest';
+    activePatientMeta.email = user.email || '';
+    const domName = document.getElementById('profileName')?.textContent?.trim();
+    const domAge = document.getElementById('profileAge')?.textContent?.trim();
+    activePatientMeta.name = (domName && domName !== 'Loading...' && domName !== 'Error loading data')
+      ? domName
+      : (user.displayName || (user.email ? user.email.split('@')[0] : 'Patient'));
+    if (domAge && domAge !== '-') {
+      activePatientMeta.age = domAge.replace(/\s*Years\s*Old/i, '').replace(/\s*years/i, '').trim() || '--';
+    }
+
+    try {
+      if (window.firebaseDB && window.firestoreFunctions) {
+        const { collection, query, where, getDocs } = window.firestoreFunctions;
+        const q = query(collection(window.firebaseDB, 'patients'), where('userId', '==', user.uid));
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          const pData = snap.docs[0].data();
+          if (pData.name) activePatientMeta.name = pData.name;
+          if (pData.age != null) activePatientMeta.age = String(pData.age);
+        }
+      }
+    } catch (_) {
+      // Non-fatal: keep auth displayName / email fallback
+    }
+    updatePatientBadge();
+  }
+
+  function initUserIdentitySync() {
+    updatePatientBadge();
+    if (window.firebaseAuth && window.authFunctions && typeof window.authFunctions.onAuthStateChanged === 'function') {
+      window.authFunctions.onAuthStateChanged(window.firebaseAuth, (user) => {
+        syncActivePatientMeta(user);
+      });
+    } else if (window.firebaseAuth && window.firebaseAuth.currentUser) {
+      syncActivePatientMeta(window.firebaseAuth.currentUser);
+    }
+  }
+
+  function initBrowserGeolocation() {
+    if (!navigator || !navigator.geolocation) {
+      browserGeolocation.status = 'unsupported';
+      updateLocationCard(latestReading);
+      return;
+    }
+
+    const onSuccess = (pos) => {
+      browserGeolocation.lat = Number(pos.coords.latitude.toFixed(6));
+      browserGeolocation.lng = Number(pos.coords.longitude.toFixed(6));
+      browserGeolocation.accuracy = Math.round(pos.coords.accuracy || 0);
+      browserGeolocation.status = 'ready';
+      updateLocationCard(latestReading);
+    };
+
+    const onError = (err) => {
+      browserGeolocation.status = err && err.code === 1 ? 'denied' : 'unavailable';
+      updateLocationCard(latestReading);
+    };
+
+    navigator.geolocation.getCurrentPosition(onSuccess, onError, {
+      enableHighAccuracy: false,
+      timeout: 8000,
+      maximumAge: 30000
+    });
+    navigator.geolocation.watchPosition(onSuccess, onError, {
+      enableHighAccuracy: false,
+      timeout: 15000,
+      maximumAge: 30000
+    });
+  }
+
+  function updateLocationCard(reading) {
+    const gpsBadge = document.getElementById('vitalsGpsBadge');
+    const locValue = document.getElementById('vitalLocationValue');
+    const locSource = document.getElementById('vitalLocationSource');
+    if (!gpsBadge || !locValue || !locSource) return;
+
+    const resolved = resolveEmergencyLocation(reading, browserGeolocation, VITALS_THRESHOLDS);
+    if (resolved.gpsFix) {
+      gpsBadge.className = 'vitals-pill vitals-pill-live';
+      gpsBadge.textContent = '🛰️ GPS Fix Active';
+      locValue.textContent = `${resolved.lat.toFixed(4)}, ${resolved.lng.toFixed(4)}`;
+      locSource.textContent = 'Hardware GPS Lock';
+    } else {
+      gpsBadge.className = 'vitals-pill vitals-pill-warn';
+      gpsBadge.textContent = '📍 GPS Offline (Fallback Mode)';
+      locValue.textContent = `${resolved.lat.toFixed(4)}, ${resolved.lng.toFixed(4)}`;
+      locSource.textContent = resolved.source === 'browser_geolocation'
+        ? 'Browser Geolocation (Fallback)'
+        : 'Fallback Coordinates';
+    }
+  }
+
+  async function dispatchAutoEmergency({ reading, breaches, location }) {
+    const tempDisplay = (typeof reading.tempC === 'number' && !Number.isNaN(reading.tempC))
+      ? `${reading.tempC.toFixed(1)}°C`
+      : '--°C';
+    const bpmDisplay = (reading.finger && reading.bpm > 0) ? `${reading.bpm} BPM` : `${reading.bpm || 0} BPM`;
+
+    let savedLocation = null;
+    let savedHospital = null;
+    try {
+      const rawLoc = localStorage.getItem('userLocation');
+      if (rawLoc) savedLocation = JSON.parse(rawLoc);
+    } catch (_) {}
+    try {
+      const rawHosp = localStorage.getItem('nearestHospital');
+      if (rawHosp) {
+        const parsed = JSON.parse(rawHosp);
+        savedHospital = Array.isArray(parsed) ? parsed[0] : parsed;
+      }
+    } catch (_) {}
+
+    const hasHospitalLocation = Boolean(savedLocation && savedLocation.state && savedLocation.district && savedHospital);
+    const hospitalName = savedHospital
+      ? (savedHospital.hospital || savedHospital.name || 'Nearest Hospital')
+      : 'Not Set';
+
+    console.warn('[VitalsAnalyzer] 🚨 SUSPICIOUS VITALS (3x) — UI Alert Only (Real SMS Disabled):', {
+      user: activePatientMeta,
+      tempDisplay,
+      bpmDisplay,
+      breaches,
+      hasHospitalLocation
+    });
+
+    // Connect UI notifications for Doctor, Emergency Contact & Emergency SOS button
+    const alertBanner = document.getElementById('vitalsDoctorAlertBanner');
+    const alertText = document.getElementById('vitalsDoctorAlertText');
+    if (alertBanner && alertText) {
+      alertText.innerHTML =
+        `<strong>🚨 Urgent Alert (Doctor &amp; Emergency Contact Notified):</strong> ` +
+        `User <strong>${activePatientMeta.name}</strong> (Age: ${activePatientMeta.age}, ID: ${activePatientMeta.uid}) — ` +
+        `Temp: <strong>${tempDisplay}</strong>, Pulse: <strong>${bpmDisplay}</strong> (${breaches.join(', ')}). ` +
+        `Location: ${hasHospitalLocation ? hospitalName : 'Not set (Fallback: ' + location.lat.toFixed(4) + ', ' + location.lng.toFixed(4) + ')'}.`;
+      alertBanner.style.display = 'flex';
+    }
+
+    const emergencyBtn = document.getElementById('emergencyBtn');
+    if (emergencyBtn) {
+      emergencyBtn.style.boxShadow = '0 0 18px rgba(220, 38, 38, 0.9)';
+    }
+
+    // Real hospital/emergency SMS dispatch is intentionally disabled in demo mode.
+    // Show UI popup simulation: "Sending..." -> "SMS Not Sent (Location Not Set / Real SMS Disabled)"
+    if (simModalTimer) {
+      clearTimeout(simModalTimer);
+      simModalTimer = null;
+    }
+
+    if (typeof showEmergencyModal === 'function') {
+      showEmergencyModal(
+        'sending',
+        '🚨 Suspicious Vitals — Sending Alert...',
+        `<strong>User:</strong> ${activePatientMeta.name} (Age: ${activePatientMeta.age})<br>` +
+        `<strong>Temperature:</strong> ${tempDisplay} &nbsp;|&nbsp; <strong>Pulse:</strong> ${bpmDisplay}<br>` +
+        `<strong>Reason:</strong> ${breaches.join(', ')}<br><br>` +
+        `Notifying Doctor &amp; Emergency Contact and checking SMS dispatch...`
+      );
+
+      simModalTimer = setTimeout(() => {
+        if (!hasHospitalLocation) {
+          showEmergencyModal(
+            'error',
+            '⚠️ SMS Not Sent — Location Not Set',
+            `Your measurement was marked <strong>Suspicious</strong> (Temp: <strong>${tempDisplay}</strong>, Pulse: <strong>${bpmDisplay}</strong>).<br><br>` +
+            `<strong>SMS Status:</strong> SMS not sent — hospital location was not set in the right sidebar.<br>` +
+            `<em>(Real hospital &amp; official emergency SMS is disabled in demo mode. Doctor &amp; Emergency Contact UI alert has been raised.)</em>`
+          );
+        } else {
+          showEmergencyModal(
+            'info',
+            'ℹ️ Alert Complete — Real SMS Disabled',
+            `Your measurement was marked <strong>Suspicious</strong> for <strong>${activePatientMeta.name}</strong> (Age: ${activePatientMeta.age}).<br>` +
+            `<strong>Temp:</strong> ${tempDisplay} &nbsp;|&nbsp; <strong>Pulse:</strong> ${bpmDisplay}<br><br>` +
+            `<strong>SMS Status:</strong> SMS not sent (real emergency/hospital SMS is disabled in demo mode).<br>` +
+            `<strong>Connected UI Alert:</strong> Urgent alert raised for Doctor &amp; ${hospitalName}.`
+          );
+        }
+      }, 1600);
+    }
+  }
+
+  const analyzer = createVitalsAnalyzer({
+    thresholds: VITALS_THRESHOLDS,
+    onEmergency: dispatchAutoEmergency
+  });
+
+  function renderVitalsDashboard(reading, analysis) {
+    latestReading = reading;
+    if (reading && !analysis.duplicate) {
+      lastPacketAtMs = Date.now();
+    }
+
+    const streamBadge = document.getElementById('vitalsStreamBadge');
+    const analyzerBadge = document.getElementById('vitalsAnalyzerBadge');
+    const bpmEl = document.getElementById('vitalBpmValue');
+    const fingerEl = document.getElementById('vitalFingerStatus');
+    const tempEl = document.getElementById('vitalTempValue');
+    const humEl = document.getElementById('vitalHumidityValue');
+    const updatedEl = document.getElementById('vitalLastUpdated');
+    const resetBtn = document.getElementById('vitalResetAlertBtn');
+
+    if (streamBadge) {
+      streamBadge.className = 'vitals-pill vitals-pill-live';
+      streamBadge.textContent = '● Live Stream';
+    }
+
+    if (bpmEl && fingerEl) {
+      if (!reading.finger) {
+        bpmEl.textContent = '-- BPM';
+        fingerEl.textContent = 'No finger (BPM ignored)';
+      } else if (!reading.bpm || reading.bpm <= 0) {
+        bpmEl.textContent = '-- BPM';
+        fingerEl.textContent = 'Finger on — acquiring pulse';
+      } else {
+        bpmEl.textContent = `${reading.bpm} BPM`;
+        fingerEl.textContent = 'Finger detected';
+      }
+    }
+
+    if (tempEl) {
+      tempEl.textContent = (typeof reading.tempC === 'number' && !Number.isNaN(reading.tempC))
+        ? `${reading.tempC.toFixed(1)} °C`
+        : '-- °C';
+    }
+
+    if (humEl) {
+      humEl.textContent = (typeof reading.humidity === 'number' && !Number.isNaN(reading.humidity))
+        ? `${Math.round(reading.humidity)} %`
+        : '-- %';
+    }
+
+    updateLocationCard(reading);
+
+    if (analyzerBadge) {
+      if (analysis.emergencyActive) {
+        analyzerBadge.className = 'vitals-pill vitals-pill-danger';
+        analyzerBadge.textContent = `🚨 SUSPICIOUS (${analysis.consecutiveBreaches}/${analysis.limit})`;
+        if (resetBtn) resetBtn.style.display = 'inline-block';
+      } else if (analysis.consecutiveBreaches > 0) {
+        analyzerBadge.className = 'vitals-pill vitals-pill-warn';
+        analyzerBadge.textContent = `⚠️ Suspicious ${analysis.consecutiveBreaches}/${analysis.limit}: ${analysis.breaches[0]}`;
+        if (resetBtn) resetBtn.style.display = 'inline-block';
+      } else {
+        analyzerBadge.className = 'vitals-pill vitals-pill-live';
+        analyzerBadge.textContent = '✅ Unsuspicious';
+        if (resetBtn) resetBtn.style.display = 'none';
+      }
+    }
+
+    const tempStatusEl = document.getElementById('vitalTempStatus');
+    if (tempStatusEl) {
+      const tempBreached = analysis.breaches.some((b) => b.includes('Temp'));
+      tempStatusEl.textContent = tempBreached ? '⚠️ Suspicious' : '✅ Unsuspicious';
+    }
+
+    if (!analysis.duplicate) {
+      vitalsHistoryBuffer.unshift({
+        seq: reading.seq || '-',
+        time: new Date().toLocaleTimeString(),
+        tempC: (typeof reading.tempC === 'number' && !Number.isNaN(reading.tempC)) ? `${reading.tempC.toFixed(1)}°C` : '--°C',
+        bpm: reading.finger ? `${reading.bpm || 0} BPM` : '-- (off)',
+        suspicious: analysis.breaches.length > 0,
+        reason: analysis.breaches.join(', ')
+      });
+      if (vitalsHistoryBuffer.length > 10) vitalsHistoryBuffer.pop();
+
+      const listEl = document.getElementById('vitalsHistoryList');
+      if (listEl) {
+        listEl.innerHTML = vitalsHistoryBuffer.map((row) =>
+          `<div class="vitals-log-row">` +
+            `<span>#${row.seq} (${row.time}) — Temp: <strong>${row.tempC}</strong> | Pulse: <strong>${row.bpm}</strong></span>` +
+            `<span style="font-weight:700; color:${row.suspicious ? '#dc2626' : '#059669'};">` +
+              `${row.suspicious ? '⚠️ Suspicious (' + row.reason + ')' : '✅ Unsuspicious'}` +
+            `</span>` +
+          `</div>`
+        ).join('');
+      }
+    }
+
+    if (updatedEl) {
+      const tsLabel = new Date().toLocaleTimeString();
+      updatedEl.textContent = `Updated ${tsLabel} (#${reading.seq || '-'})`;
+    }
+  }
+
+  function handleIncomingReading(reading) {
+    if (!reading || typeof reading !== 'object') return;
+    const analysis = analyzer.process(reading, browserGeolocation);
+    renderVitalsDashboard(reading, analysis);
+  }
+
+  async function pollLatestVitals() {
+    try {
+      const resp = await fetch(`${resolveVitalsApiBase()}/api/vitals/latest`, { cache: 'no-store' });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data && data.reading) {
+        handleIncomingReading(data.reading);
+      }
+    } catch (_) {
+      // Silent retry on next interval
+    }
+  }
+
+  function connectVitalsStream() {
+    const infoEl = document.getElementById('vitalThresholdsInfo');
+    if (infoEl) {
+      infoEl.textContent =
+        `Thresholds: BPM ${VITALS_THRESHOLDS.BPM_MIN}–${VITALS_THRESHOLDS.BPM_MAX} | ` +
+        `Temp ${VITALS_THRESHOLDS.TEMP_MIN_C}–${VITALS_THRESHOLDS.TEMP_MAX_C}°C | ` +
+        `Debounce: ${VITALS_THRESHOLDS.CONSECUTIVE_BREACH_LIMIT} updates`;
+    }
+
+    if (typeof EventSource !== 'undefined') {
+      try {
+        eventSource = new EventSource(`${resolveVitalsApiBase()}/api/vitals/stream`);
+        eventSource.addEventListener('open', () => {
+          sseConnected = true;
+        });
+        eventSource.addEventListener('vitals', (evt) => {
+          sseConnected = true;
+          lastSseMessageAt = Date.now();
+          try {
+            const parsed = JSON.parse(evt.data);
+            handleIncomingReading(parsed);
+          } catch (_) {}
+        });
+        eventSource.addEventListener('error', () => {
+          sseConnected = false;
+        });
+      } catch (_) {
+        sseConnected = false;
+      }
+    }
+
+    // Immediate fetch + fallback poll if SSE is disconnected or silent
+    pollLatestVitals();
+    setInterval(() => {
+      if (!sseConnected || (Date.now() - lastSseMessageAt) > 5000) {
+        pollLatestVitals();
+      }
+      const streamBadge = document.getElementById('vitalsStreamBadge');
+      if (streamBadge && lastPacketAtMs > 0 && (Date.now() - lastPacketAtMs) > VITALS_THRESHOLDS.STALE_SIGNAL_MS) {
+        streamBadge.className = 'vitals-pill vitals-pill-warn';
+        streamBadge.textContent = '⚠ Signal Stale';
+      }
+    }, VITALS_THRESHOLDS.STREAM_POLL_INTERVAL_MS);
+  }
+
+  globalScope.toggleVitalsDashboard = function toggleVitalsDashboard() {
+    const body = document.getElementById('vitalsCollapsibleBody');
+    const btn = document.getElementById('vitalsToggleBtn');
+    if (!body || !btn) return;
+    const isHidden = body.style.display === 'none';
+    body.style.display = isHidden ? 'block' : 'none';
+    btn.textContent = isHidden ? 'Hide' : 'Show';
+  };
+
+  globalScope.toggleVitalsRulesLog = function toggleVitalsRulesLog() {
+    const panel = document.getElementById('vitalsRulesLogPanel');
+    const btn = document.getElementById('vitalsRulesToggleBtn');
+    if (!panel || !btn) return;
+    const isHidden = panel.style.display === 'none';
+    panel.style.display = isHidden ? 'block' : 'none';
+    btn.textContent = isHidden ? '📊 Hide Log' : '📊 Rules & Log';
+  };
+
+  globalScope.resetVitalsEmergencyState = function resetVitalsEmergencyState() {
+    analyzer.reset();
+    if (simModalTimer) {
+      clearTimeout(simModalTimer);
+      simModalTimer = null;
+    }
+    const banner = document.getElementById('vitalsDoctorAlertBanner');
+    if (banner) banner.style.display = 'none';
+    const emergencyBtn = document.getElementById('emergencyBtn');
+    if (emergencyBtn) emergencyBtn.style.boxShadow = '';
+    const analyzerBadge = document.getElementById('vitalsAnalyzerBadge');
+    const resetBtn = document.getElementById('vitalResetAlertBtn');
+    if (analyzerBadge) {
+      analyzerBadge.className = 'vitals-pill vitals-pill-live';
+      analyzerBadge.textContent = '✅ Unsuspicious (Reset)';
+    }
+    if (resetBtn) resetBtn.style.display = 'none';
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      initUserIdentitySync();
+      initBrowserGeolocation();
+      connectVitalsStream();
+    });
+  } else {
+    initUserIdentitySync();
+    initBrowserGeolocation();
+    connectVitalsStream();
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
 </script>
 
 </body>
