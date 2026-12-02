@@ -1,15 +1,15 @@
 """
-Real-time ESP vitals ingestion, SSE streaming, and coordinate-based hospital lookup.
+Real-time ESP vitals ingestion and per-device pairing-code access control.
 """
 
 from collections import deque
 from datetime import datetime, timezone
+import hmac
 import json
 import math
-import queue
 import threading
 import time
-from typing import Any, Dict, Generator, List, Optional, Tuple
+from typing import Any, Dict, Generator, Optional, Tuple
 
 
 def _parse_optional_float(value: Any) -> Optional[float]:
@@ -24,20 +24,28 @@ def _parse_optional_float(value: Any) -> Optional[float]:
 
 
 class VitalsStreamStore:
-    """Thread-safe in-memory store for live ESP sensor readings and SSE subscribers."""
+    """Thread-safe in-memory store for live ESP sensor readings scoped by Device ID + Pairing Code."""
 
     def __init__(self, history_maxlen: int = 50) -> None:
         self._lock = threading.Lock()
         self._seq = 0
         self._history_maxlen = history_maxlen
-        self._latest_global: Optional[Dict[str, Any]] = None
         self._latest_by_device: Dict[str, Dict[str, Any]] = {}
         self._history_by_device: Dict[str, deque] = {}
-        self._subscribers: List[queue.Queue] = []
+        self._device_keys: Dict[str, str] = {}
 
     def record_reading(self, payload: Any) -> Tuple[Dict[str, Any], int]:
         if not isinstance(payload, dict):
             return {"success": False, "error": "Expected a JSON object payload"}, 400
+
+        device_id = str(payload.get("deviceId") or "").strip()[:64]
+        pairing_code = str(payload.get("pairingCode") or payload.get("deviceKey") or "").strip()[:64]
+
+        if not device_id or not pairing_code:
+            return {
+                "success": False,
+                "error": "deviceId and pairingCode are required",
+            }, 400
 
         try:
             temp_c = _parse_optional_float(payload.get("tempC"))
@@ -61,9 +69,12 @@ class VitalsStreamStore:
             lat = None
             lng = None
 
-        device_id = str(payload.get("deviceId") or "esp-default").strip()[:64] or "esp-default"
-
         with self._lock:
+            existing_key = self._device_keys.get(device_id)
+            if existing_key is not None and not hmac.compare_digest(existing_key, pairing_code):
+                return {"success": False, "error": "Invalid pairingCode for deviceId"}, 403
+            self._device_keys[device_id] = pairing_code
+
             self._seq += 1
             reading: Dict[str, Any] = {
                 "seq": self._seq,
@@ -78,116 +89,79 @@ class VitalsStreamStore:
                 "receivedAt": datetime.now(timezone.utc).isoformat(),
                 "receivedAtMs": int(time.time() * 1000),
             }
-            self._latest_global = reading
             self._latest_by_device[device_id] = reading
             if device_id not in self._history_by_device:
                 self._history_by_device[device_id] = deque(maxlen=self._history_maxlen)
             self._history_by_device[device_id].append(reading)
 
-            encoded = json.dumps(reading)
-            dead_queues: List[queue.Queue] = []
-            for sub_q in self._subscribers:
-                try:
-                    sub_q.put_nowait(encoded)
-                except queue.Full:
-                    try:
-                        sub_q.get_nowait()
-                        sub_q.put_nowait(encoded)
-                    except Exception:
-                        dead_queues.append(sub_q)
-            for dead in dead_queues:
-                if dead in self._subscribers:
-                    self._subscribers.remove(dead)
-
         return {"success": True, "reading": reading}, 200
 
-    def get_latest(self, device_id: Optional[str] = None) -> Dict[str, Any]:
+    def get_latest(
+        self,
+        device_id: Optional[str] = None,
+        pairing_code: Optional[str] = None,
+    ) -> Tuple[Dict[str, Any], int]:
+        dev = (device_id or "").strip()[:64]
+        code = (pairing_code or "").strip()[:64]
+        if not dev or not code:
+            return {
+                "success": False,
+                "linked": False,
+                "reading": None,
+                "history": [],
+                "error": "deviceId and pairingCode are required to view vitals",
+            }, 403
+
         with self._lock:
-            if device_id:
-                reading = self._latest_by_device.get(device_id)
-                history = list(self._history_by_device.get(device_id, ()))
-            else:
-                reading = self._latest_global
-                dev = reading["deviceId"] if reading else "esp-default"
-                history = list(self._history_by_device.get(dev, ()))
+            expected_key = self._device_keys.get(dev)
+            if expected_key is None:
+                return {
+                    "success": True,
+                    "linked": True,
+                    "waitingForDevice": True,
+                    "reading": None,
+                    "history": [],
+                    "serverTimeMs": int(time.time() * 1000),
+                }, 200
+
+            if not hmac.compare_digest(expected_key, code):
+                return {
+                    "success": False,
+                    "linked": False,
+                    "reading": None,
+                    "history": [],
+                    "error": "Invalid pairingCode for this deviceId",
+                }, 403
+
+            reading = self._latest_by_device.get(dev)
+            history = list(self._history_by_device.get(dev, ()))
 
         return {
             "success": True,
+            "linked": True,
+            "waitingForDevice": reading is None,
             "reading": reading,
             "history": history,
             "serverTimeMs": int(time.time() * 1000),
-        }
+        }, 200
 
-    def subscribe(self) -> queue.Queue:
-        sub_q: queue.Queue = queue.Queue(maxsize=32)
-        with self._lock:
-            self._subscribers.append(sub_q)
-        return sub_q
+    def stream_snapshot_sse(
+        self,
+        device_id: Optional[str] = None,
+        pairing_code: Optional[str] = None,
+    ) -> Tuple[Generator[str, None, None], int]:
+        """Return a single non-blocking SSE snapshot (never pins sync Gunicorn workers)."""
+        payload, status = self.get_latest(device_id=device_id, pairing_code=pairing_code)
+        if status != 200:
+            def err_gen() -> Generator[str, None, None]:
+                yield f"event: error\ndata: {json.dumps(payload)}\n\n"
+            return err_gen(), status
 
-    def unsubscribe(self, sub_q: queue.Queue) -> None:
-        with self._lock:
-            if sub_q in self._subscribers:
-                self._subscribers.remove(sub_q)
-
-    def stream_events(self, device_id: Optional[str] = None) -> Generator[str, None, None]:
-        sub_q = self.subscribe()
-        try:
+        def snap_gen() -> Generator[str, None, None]:
             yield "retry: 3000\n\n"
-            snapshot = self.get_latest(device_id=device_id)
-            if snapshot.get("reading"):
-                yield f"event: vitals\ndata: {json.dumps(snapshot['reading'])}\n\n"
-
-            while True:
-                try:
-                    encoded = sub_q.get(timeout=15.0)
-                    if device_id:
-                        parsed = json.loads(encoded)
-                        if parsed.get("deviceId") != device_id:
-                            continue
-                    yield f"event: vitals\ndata: {encoded}\n\n"
-                except queue.Empty:
-                    yield ": keepalive\n\n"
-        finally:
-            self.unsubscribe(sub_q)
-
-
-def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
-    r = 6371.0
-    p1 = math.radians(lat1)
-    p2 = math.radians(lat2)
-    dp = math.radians(lat2 - lat1)
-    dl = math.radians(lng2 - lng1)
-    a = math.sin(dp / 2.0) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2.0) ** 2
-    return r * 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
-
-
-def find_nearest_hospital(
-    hospitals_db: Dict[str, Any],
-    lat: float,
-    lng: float,
-) -> Optional[Tuple[str, str, Dict[str, Any], float]]:
-    """Find the closest hospital entry with coordinates in hospitals_db."""
-    best: Optional[Tuple[str, str, Dict[str, Any], float]] = None
-    for state, districts in hospitals_db.items():
-        if not isinstance(districts, dict):
-            continue
-        for district, entries in districts.items():
-            items = entries if isinstance(entries, list) else [entries]
-            for h in items:
-                if not isinstance(h, dict):
-                    continue
-                coords = h.get("coordinates")
-                if not isinstance(coords, dict):
-                    continue
-                try:
-                    h_lat = float(coords["lat"])
-                    h_lng = float(coords["lng"])
-                except (KeyError, TypeError, ValueError):
-                    continue
-                dist = _haversine_km(lat, lng, h_lat, h_lng)
-                if best is None or dist < best[3]:
-                    best = (state, district, h, round(dist, 2))
-    return best
+            if payload.get("reading"):
+                yield f"event: vitals\ndata: {json.dumps(payload['reading'])}\n\n"
+        return snap_gen(), 200
 
 
 vitals_store = VitalsStreamStore()

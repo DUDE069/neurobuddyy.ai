@@ -324,7 +324,7 @@
 
     .btn:hover { transform: scale(1.05); }
     .mic { background: #95b1ea; }
-    .upload { background: #fef8df; }
+    .upload { background: #eff6ff; }
     .send { background: #6b7280; }
 
     .rightbar {
@@ -1660,12 +1660,12 @@ body {
 /* ── Theme Tokens (Light Mode — Default) ── */
 :root {
   /* Core palette */
-  --nb-bg-primary: #f0f4f8;
+  --nb-bg-primary: #eef4fb;
   --nb-bg-secondary: #ffffff;
-  --nb-bg-tertiary: #f9fafb;
-  --nb-text-primary: #1e293b;
+  --nb-bg-tertiary: linear-gradient(180deg, #edf4ff 0%, #f5f9ff 100%);
+  --nb-text-primary: #0f172a;
   --nb-text-secondary: #475569;
-  --nb-text-muted: #94a3b8;
+  --nb-text-muted: #64748b;
   --nb-accent: #2563eb;
   --nb-accent-glow: rgba(37, 99, 235, 0.25);
   --nb-accent-light: #dbeafe;
@@ -1691,8 +1691,8 @@ body {
   /* Chat bubbles */
   --nb-bot-bg: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
   --nb-bot-text: #ffffff;
-  --nb-user-bg: linear-gradient(135deg, #e0f2fe 0%, #d1fae5 100%);
-  --nb-user-text: #1e293b;
+  --nb-user-bg: linear-gradient(135deg, #dbeafe 0%, #e0f2fe 100%);
+  --nb-user-text: #0f172a;
 
   /* Input */
   --nb-input-bg: rgba(248, 250, 252, 0.9);
@@ -3314,6 +3314,50 @@ body {
 [data-theme="dark"] .vitals-log-row {
   background: rgba(30, 41, 59, 0.8);
 }
+.vitals-pairing-bar {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(239, 246, 255, 0.9);
+  border: 1px solid #bfdbfe;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: #1e3a8a;
+}
+[data-theme="dark"] .vitals-pairing-bar {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: #334155;
+  color: #bfdbfe;
+}
+.vitals-pair-input {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #93c5fd;
+  font-size: 0.76rem;
+  background: #ffffff;
+  color: #0f172a;
+  width: 120px;
+}
+[data-theme="dark"] .vitals-pair-input {
+  background: #0f172a;
+  border-color: #475569;
+  color: #f8fafc;
+}
+.vitals-pair-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vitals-pair-btn:hover { background: #1d4ed8; }
 @media (max-width: 768px) {
   .vitals-dashboard { padding: 8px 10px; }
   .vitals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -8324,7 +8368,17 @@ async function requestResetCode() {
           </div>
         </div>
         <div id="vitalsCollapsibleBody">
-          <div class="vitals-grid">
+          <div id="vitalsPairingBar" class="vitals-pairing-bar">
+            <span id="vitalsPairingMsg">🔒 Log in to link your physical model (private to your account).</span>
+            <div id="vitalsPairingControls" style="display:none; align-items:center; gap:6px; flex-wrap:wrap;">
+              <input type="text" id="linkDeviceIdInput" class="vitals-pair-input" placeholder="Device ID (NB-MODEL-01)" autocomplete="off">
+              <input type="password" id="linkPairingCodeInput" class="vitals-pair-input" placeholder="Pairing Code" autocomplete="off">
+              <button type="button" class="vitals-pair-btn" onclick="linkPhysicalModel()">🔗 Link Model</button>
+            </div>
+            <button type="button" id="vitalsLoginPromptBtn" class="vitals-pair-btn" onclick="if(typeof handleAuthClick==='function')handleAuthClick()">🔐 Login to Link</button>
+            <button type="button" id="vitalsUnlinkBtn" class="vitals-toggle-btn" onclick="unlinkPhysicalModel()" style="display:none;">Unlink</button>
+          </div>
+          <div class="vitals-grid" id="vitalsMetricsGrid" style="display:none;">
             <div class="vitals-card">
               <span class="vitals-card-label">Heart Rate</span>
               <span class="vitals-card-value" id="vitalBpmValue">-- BPM</span>
@@ -10502,9 +10556,9 @@ function handleFileUpload(event) {
 
       const severityStyle = {
         critical: 'border-left: 4px solid #ef4444; background: #fff5f5; color: #7f1d1d;',
-        moderate: 'border-left: 4px solid #f59e0b; background: #fffbeb; color: #78350f;',
+        moderate: 'border-left: 4px solid #3b82f6; background: #eff6ff; color: #1e3a8a;',
         mild:     'border-left: 4px solid #10b981; background: #f0fdf4; color: #064e3b;',
-        unknown:  'border-left: 4px solid #94a3b8; background: #f8fafc; color: #334155;',
+        unknown:  'border-left: 4px solid #64748b; background: #f1f5f9; color: #1e293b;',
         none:     '',
       };
       const sty = severityStyle[data.triage_level] || '';
@@ -10595,20 +10649,6 @@ function handleFileUpload(event) {
       chatWindow.scrollTop = chatWindow.scrollHeight;
     } finally {
       window._isSendingMessage = false;
-    }
-  }
-        typeWriter();
-      }
-      
-    } catch (error) {
-      const loading = document.getElementById("loading-msg");
-      if (loading) loading.remove();
-      
-      const botMsg = document.createElement("div");
-      botMsg.className = "bot-msg";
-      botMsg.textContent = "⚠️ Server down!";
-      chatWindow.appendChild(botMsg);
-      chatWindow.scrollTop = chatWindow.scrollHeight;
     }
   }
 
@@ -15162,10 +15202,87 @@ function callAmbulanceNow() {
   const vitalsHistoryBuffer = [];
   let latestReading = null;
   let lastPacketAtMs = 0;
-  let sseConnected = false;
-  let lastSseMessageAt = 0;
-  let eventSource = null;
   let simModalTimer = null;
+
+  function getLinkedDeviceStorageKey(uid) {
+    if (!uid || uid === 'guest') return null;
+    return `nb_linked_device_${uid}`;
+  }
+
+  function getLinkedDevice() {
+    const key = getLinkedDeviceStorageKey(activePatientMeta.uid);
+    if (!key) return null;
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.deviceId && parsed.pairingCode) {
+        return { deviceId: String(parsed.deviceId).trim(), pairingCode: String(parsed.pairingCode).trim() };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function clearVitalsDisplay(streamText) {
+    latestReading = null;
+    lastPacketAtMs = 0;
+    vitalsHistoryBuffer.length = 0;
+    analyzer.reset();
+    const bpmEl = document.getElementById('vitalBpmValue');
+    const fingerEl = document.getElementById('vitalFingerStatus');
+    const tempEl = document.getElementById('vitalTempValue');
+    const humEl = document.getElementById('vitalHumidityValue');
+    const streamBadge = document.getElementById('vitalsStreamBadge');
+    const listEl = document.getElementById('vitalsHistoryList');
+    const updatedEl = document.getElementById('vitalLastUpdated');
+    if (bpmEl) bpmEl.textContent = '-- BPM';
+    if (fingerEl) fingerEl.textContent = 'Waiting for finger';
+    if (tempEl) tempEl.textContent = '-- °C';
+    if (humEl) humEl.textContent = '-- %';
+    if (updatedEl) updatedEl.textContent = 'No packets yet';
+    if (listEl) listEl.innerHTML = '<div style="opacity:0.75;">Link your physical model to view live analysis...</div>';
+    if (streamBadge && streamText) {
+      streamBadge.className = 'vitals-pill vitals-pill-wait';
+      streamBadge.textContent = streamText;
+    }
+  }
+
+  function refreshPairingUI() {
+    const msgEl = document.getElementById('vitalsPairingMsg');
+    const controlsEl = document.getElementById('vitalsPairingControls');
+    const loginBtn = document.getElementById('vitalsLoginPromptBtn');
+    const unlinkBtn = document.getElementById('vitalsUnlinkBtn');
+    const metricsGrid = document.getElementById('vitalsMetricsGrid');
+    if (!msgEl || !controlsEl || !loginBtn || !unlinkBtn || !metricsGrid) return;
+
+    const isLoggedIn = Boolean(activePatientMeta.uid && activePatientMeta.uid !== 'guest');
+    if (!isLoggedIn) {
+      msgEl.textContent = '🔒 Log in to your account and enter your Device ID + Pairing Code to view private live readings.';
+      controlsEl.style.display = 'none';
+      loginBtn.style.display = 'inline-block';
+      unlinkBtn.style.display = 'none';
+      metricsGrid.style.display = 'none';
+      clearVitalsDisplay('🔒 Login Required');
+      return;
+    }
+
+    const linked = getLinkedDevice();
+    if (!linked) {
+      msgEl.textContent = '🔗 Link your physical model (Device ID + Pairing Code) to this account:';
+      controlsEl.style.display = 'flex';
+      loginBtn.style.display = 'none';
+      unlinkBtn.style.display = 'none';
+      metricsGrid.style.display = 'none';
+      clearVitalsDisplay('○ Not Linked');
+      return;
+    }
+
+    msgEl.textContent = `🔗 Linked Device: ${linked.deviceId} (Private to ${activePatientMeta.name})`;
+    controlsEl.style.display = 'none';
+    loginBtn.style.display = 'none';
+    unlinkBtn.style.display = 'inline-block';
+    metricsGrid.style.display = 'grid';
+  }
 
   function updatePatientBadge() {
     const badge = document.getElementById('vitalUserBadge');
@@ -15183,6 +15300,7 @@ function callAmbulanceNow() {
       activePatientMeta.age = '--';
       activePatientMeta.email = '';
       updatePatientBadge();
+      refreshPairingUI();
       return;
     }
 
@@ -15212,10 +15330,13 @@ function callAmbulanceNow() {
       // Non-fatal: keep auth displayName / email fallback
     }
     updatePatientBadge();
+    refreshPairingUI();
+    pollLatestVitals();
   }
 
   function initUserIdentitySync() {
     updatePatientBadge();
+    refreshPairingUI();
     if (window.firebaseAuth && window.authFunctions && typeof window.authFunctions.onAuthStateChanged === 'function') {
       window.authFunctions.onAuthStateChanged(window.firebaseAuth, (user) => {
         syncActivePatientMeta(user);
@@ -15480,12 +15601,26 @@ function callAmbulanceNow() {
   }
 
   async function pollLatestVitals() {
+    const linked = getLinkedDevice();
+    if (!linked) return;
     try {
-      const resp = await fetch(`${resolveVitalsApiBase()}/api/vitals/latest`, { cache: 'no-store' });
+      const qs = `deviceId=${encodeURIComponent(linked.deviceId)}&pairingCode=${encodeURIComponent(linked.pairingCode)}`;
+      const resp = await fetch(`${resolveVitalsApiBase()}/api/vitals/latest?${qs}`, { cache: 'no-store' });
+      const streamBadge = document.getElementById('vitalsStreamBadge');
+      if (resp.status === 403) {
+        if (streamBadge) {
+          streamBadge.className = 'vitals-pill vitals-pill-warn';
+          streamBadge.textContent = '🔒 Invalid Pairing Code';
+        }
+        return;
+      }
       if (!resp.ok) return;
       const data = await resp.json();
       if (data && data.reading) {
         handleIncomingReading(data.reading);
+      } else if (streamBadge) {
+        streamBadge.className = 'vitals-pill vitals-pill-wait';
+        streamBadge.textContent = '○ Waiting for ESP...';
       }
     } catch (_) {
       // Silent retry on next interval
@@ -15501,34 +15636,10 @@ function callAmbulanceNow() {
         `Debounce: ${VITALS_THRESHOLDS.CONSECUTIVE_BREACH_LIMIT} updates`;
     }
 
-    if (typeof EventSource !== 'undefined') {
-      try {
-        eventSource = new EventSource(`${resolveVitalsApiBase()}/api/vitals/stream`);
-        eventSource.addEventListener('open', () => {
-          sseConnected = true;
-        });
-        eventSource.addEventListener('vitals', (evt) => {
-          sseConnected = true;
-          lastSseMessageAt = Date.now();
-          try {
-            const parsed = JSON.parse(evt.data);
-            handleIncomingReading(parsed);
-          } catch (_) {}
-        });
-        eventSource.addEventListener('error', () => {
-          sseConnected = false;
-        });
-      } catch (_) {
-        sseConnected = false;
-      }
-    }
-
-    // Immediate fetch + fallback poll if SSE is disconnected or silent
+    // Use short non-blocking polling (never holds open long-lived connections on Render workers)
     pollLatestVitals();
     setInterval(() => {
-      if (!sseConnected || (Date.now() - lastSseMessageAt) > 5000) {
-        pollLatestVitals();
-      }
+      pollLatestVitals();
       const streamBadge = document.getElementById('vitalsStreamBadge');
       if (streamBadge && lastPacketAtMs > 0 && (Date.now() - lastPacketAtMs) > VITALS_THRESHOLDS.STALE_SIGNAL_MS) {
         streamBadge.className = 'vitals-pill vitals-pill-warn';
@@ -15536,6 +15647,33 @@ function callAmbulanceNow() {
       }
     }, VITALS_THRESHOLDS.STREAM_POLL_INTERVAL_MS);
   }
+
+  globalScope.linkPhysicalModel = function linkPhysicalModel() {
+    const key = getLinkedDeviceStorageKey(activePatientMeta.uid);
+    if (!key) {
+      alert('Please log in to your account first before linking your physical model.');
+      return;
+    }
+    const devInput = document.getElementById('linkDeviceIdInput');
+    const codeInput = document.getElementById('linkPairingCodeInput');
+    const deviceId = devInput ? devInput.value.trim() : '';
+    const pairingCode = codeInput ? codeInput.value.trim() : '';
+    if (!deviceId || !pairingCode) {
+      alert('Please enter both Device ID and Pairing Code from your ESP sketch.');
+      return;
+    }
+    localStorage.setItem(key, JSON.stringify({ deviceId, pairingCode }));
+    if (devInput) devInput.value = '';
+    if (codeInput) codeInput.value = '';
+    refreshPairingUI();
+    pollLatestVitals();
+  };
+
+  globalScope.unlinkPhysicalModel = function unlinkPhysicalModel() {
+    const key = getLinkedDeviceStorageKey(activePatientMeta.uid);
+    if (key) localStorage.removeItem(key);
+    refreshPairingUI();
+  };
 
   globalScope.toggleVitalsDashboard = function toggleVitalsDashboard() {
     const body = document.getElementById('vitalsCollapsibleBody');

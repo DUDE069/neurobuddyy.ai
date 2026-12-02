@@ -603,20 +603,24 @@ def ingest_vitals():
 @limiter.exempt
 def get_latest_vitals():
     device_id = request.args.get('deviceId')
-    return jsonify(vitals_store.get_latest(device_id=device_id))
+    pairing_code = request.args.get('pairingCode') or request.headers.get('X-Device-Pairing-Code')
+    result, status = vitals_store.get_latest(device_id=device_id, pairing_code=pairing_code)
+    return jsonify(result), status
 
 
 @app.route('/api/vitals/stream', methods=['GET'])
 @limiter.exempt
 def stream_vitals():
     device_id = request.args.get('deviceId')
+    pairing_code = request.args.get('pairingCode') or request.headers.get('X-Device-Pairing-Code')
     headers = {
         'Cache-Control': 'no-cache',
-        'Connection': 'keep-alive',
         'X-Accel-Buffering': 'no',
     }
+    gen, status = vitals_store.stream_snapshot_sse(device_id=device_id, pairing_code=pairing_code)
     return Response(
-        vitals_store.stream_events(device_id=device_id),
+        gen,
+        status=status,
         mimetype='text/event-stream',
         headers=headers,
     )
