@@ -16,10 +16,13 @@ import logging
 from typing import Optional, Dict, Any, List
 
 
-# Ensure api directory is in sys.path for Gunicorn/Render module resolution
+# Ensure api directory and repo root are in sys.path for Gunicorn/Render module resolution
 _API_DIR = os.path.dirname(os.path.abspath(__file__))
+_REPO_ROOT = os.path.dirname(_API_DIR)
 if _API_DIR not in sys.path:
     sys.path.insert(0, _API_DIR)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 try:
     from api.ai_fallback_adapter import ai_fallback_adapter
@@ -38,6 +41,16 @@ try:
     from api.vitals_monitor import vitals_store
 except ImportError:
     from vitals_monitor import vitals_store
+
+try:
+    from services.hospital_store import default_hospital_store
+    from services.locationResolver import default_location_resolver
+    from services.mapsUrl import build_directions_url, build_google_maps_url
+except ImportError:
+    default_hospital_store = None
+    default_location_resolver = None
+    build_directions_url = None
+    build_google_maps_url = None
 
 
 # Load environment variables
@@ -79,7 +92,7 @@ CORS(app,
          r"/*": {
              "origins": ALLOWED_ORIGINS,
              "methods": ["GET", "POST", "OPTIONS", "PUT", "DELETE", "PATCH"],
-             "allow_headers": ["Content-Type", "Authorization", "Accept", "X-Requested-With"],
+             "allow_headers": ["Content-Type", "Authorization", "Accept", "X-Requested-With", "X-Device-Pairing-Code"],
              "expose_headers": ["Content-Type"],
              "supports_credentials": False,
              "send_wildcard": False,
@@ -99,7 +112,7 @@ def handle_options():
             response = make_response('', 204)
             response.headers['Access-Control-Allow-Origin'] = origin if origin else ALLOWED_ORIGINS[0]
             response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS, PATCH'
-            response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Accept, X-Requested-With'
+            response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Accept, X-Requested-With, X-Device-Pairing-Code'
             response.headers['Access-Control-Max-Age'] = '3600'
             response.headers['Access-Control-Allow-Credentials'] = 'false'
             return response
@@ -116,7 +129,7 @@ def add_cors_and_security_headers(response):
     if origin in ALLOWED_ORIGINS:
         response.headers['Access-Control-Allow-Origin'] = origin
         response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS, PATCH'
-        response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Accept, X-Requested-With'
+        response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Accept, X-Requested-With, X-Device-Pairing-Code'
         response.headers['Access-Control-Expose-Headers'] = 'Content-Type'
     elif not origin:
         response.headers['Access-Control-Allow-Origin'] = ALLOWED_ORIGINS[0]
@@ -157,29 +170,8 @@ def health_check():
 
 
 # ============================================================
-# KEEP-ALIVE ENDPOINT  —  /api/health-check
+# HEALTH CHECK ENDPOINT  —  /api/health-check
 # ============================================================
-# PURPOSE:
-#   Render.com free-tier web services spin down after 15 minutes
-#   of inactivity. This ultra-lightweight endpoint is the ONLY
-#   target the backend self-ping loop should call.
-#
-# DESIGN DECISIONS:
-#   - No database query — returns a static JSON blob in memory.
-#   - No rate-limiter applied — the loop runs from the same process
-#     so it never hits per-IP limits.
-#   - Responds to GET only; no auth required (public health probe).
-#   - CORS headers added by the global after_request hook, so
-#     external uptime monitors also work fine.
-#
-# FUTURE / AI-AGENT NOTE:
-#   When an AI scheduling agent or autonomous task-runner is added
-#   (e.g., a nightly brain-health report generator or a real-time
-#   NeuroScore analyser), it will call this same endpoint to confirm
-#   the server is responsive before dispatching work. The uptime_s
-#   field is already here so that agent can calculate drift.
-# ============================================================
-import threading
 import time as _time
 
 _SERVER_START_TIME = _time.time()
@@ -187,11 +179,10 @@ _SERVER_START_TIME = _time.time()
 @app.route('/api/health-check', methods=['GET'])
 def keep_alive_check():
     """
-    Zero-impact keep-alive probe.
+    Lightweight passive health probe.
 
-    Returns a 200 OK with a tiny JSON body. Does NOT touch the
-    database, does NOT load any JSON file, and does NOT run any
-    NLP logic. Safe to call thousands of times without side-effects.
+    Returns a 200 OK with a tiny JSON body without touching the database
+    or running NLP logic. Allows Render to sleep cleanly when idle.
     """
     return jsonify({
         'ok':       True,
@@ -199,101 +190,6 @@ def keep_alive_check():
         'uptime_s': round(_time.time() - _SERVER_START_TIME, 1),
         'project':  'NEUROBUDDYY.AI'
     }), 200
-
-
-# ============================================================
-# BACKEND SELF-PING LOOP  (14-minute keep-alive)
-# ============================================================
-# WHY 14 MINUTES:
-#   Render free tier sleeps after 15 min of inbound silence.
-#   Pinging every 14 min gives a 1-minute safety buffer without
-#   wasting bandwidth or inflating server logs.
-#
-# WHY A DAEMON THREAD:
-#   A daemon thread is automatically killed when the main Python
-#   process exits — no zombie threads, no resource leaks.
-#   It does NOT block gunicorn from accepting user traffic.
-#
-# WHY NOT IN THE FRONTEND:
-#   The site will be wrapped in a Web APK / WebView. If the ping
-#   lived in JS, every mobile-app user would independently call
-#   the server, turning a keep-alive into a DDoS. Backend-only
-#   means one ping per server instance, always.
-#
-# WHY /api/health-check AND NOT /robots.txt:
-#   Render intercepts /robots.txt even while the dyno is sleeping,
-#   so it never actually wakes the container. Our custom endpoint
-#   forces the web process to handle the request.
-#
-# FUTURE / AI-AGENT NOTE:
-#   When an autonomous scheduling agent (e.g., daily NeuroScore
-#   batch processor, AI-driven appointment reminder system, or
-#   real-time anomaly detector) is deployed alongside this server,
-#   _keep_alive_loop() can be extended to also:
-#     1. POST a heartbeat to the agent's own /ping route.
-#     2. Check a Redis/Firestore flag that the agent sets to signal
-#        it is still healthy.
-#     3. Trigger a lightweight "is_data_stale" check on the JSON
-#        question databases without blocking user traffic.
-#   The 14-minute cadence is already a natural heartbeat slot for
-#   such lightweight background coordination.
-# ============================================================
-
-_KEEP_ALIVE_URL      = 'https://neurobuddyy-ai.onrender.com/api/health-check'
-_KEEP_ALIVE_INTERVAL = 14 * 60   # 840 seconds = 14 minutes
-_KEEP_ALIVE_TIMEOUT  = 10        # give up after 10 s — never block forever
-
-
-def _keep_alive_loop():
-    """
-    Daemon thread: pings /api/health-check every 14 minutes.
-
-    Error handling:
-      - Network errors (timeout, DNS, refused) are caught and logged
-        as a single WARNING line — the loop always continues.
-      - A failed ping never raises an exception that could crash the
-        main gunicorn worker or disrupt in-flight user requests.
-      - Logging is intentionally minimal: one INFO on success,
-        one WARNING on failure. No DEBUG dumps; production logs stay clean.
-    """
-    import logging as _logging
-    _ka_log = _logging.getLogger('neurobuddyy.keepalive')
-
-    # Give the server a 20-second warm-up before the very first ping
-    _time.sleep(20)
-
-    while True:
-        try:
-            resp = requests.get(
-                _KEEP_ALIVE_URL,
-                timeout=_KEEP_ALIVE_TIMEOUT,
-                headers={'User-Agent': 'NeuroBuddyy-KeepAlive/1.0'}
-            )
-            if resp.status_code == 200:
-                _ka_log.info('[KeepAlive] Ping OK — server is awake (uptime: %ss).',
-                             resp.json().get('uptime_s', '?'))
-            else:
-                _ka_log.warning('[KeepAlive] Ping returned HTTP %s.', resp.status_code)
-        except requests.exceptions.Timeout:
-            _ka_log.warning('[KeepAlive] Ping timed out after %ss.', _KEEP_ALIVE_TIMEOUT)
-        except requests.exceptions.ConnectionError as exc:
-            _ka_log.warning('[KeepAlive] Connection error: %s', exc)
-        except Exception as exc:
-            _ka_log.warning('[KeepAlive] Unexpected error: %s', exc)
-
-        # Sleep exactly 14 minutes before the next ping
-        _time.sleep(_KEEP_ALIVE_INTERVAL)
-
-
-# Launch the keep-alive daemon when this module is imported by gunicorn.
-# daemon=True ensures the thread dies automatically with the worker process.
-_ka_thread = threading.Thread(
-    target=_keep_alive_loop,
-    name='NeuroKeepAlive',
-    daemon=True
-)
-_ka_thread.start()
-print('🔄 [KeepAlive] Background self-ping thread started (14-min interval).')
 
 # ================================
 # NEUROSCORE ASSESSMENT ENDPOINT
@@ -2647,6 +2543,33 @@ def get_answer():
 
 
 
+def _enrich_hospitals_from_store(hospitals_list, district="", state=""):
+    enriched = []
+    for h in hospitals_list:
+        item = dict(h) if isinstance(h, dict) else {"hospital": str(h)}
+        name = item.get("hospital") or item.get("name") or ""
+        if default_hospital_store is not None and name:
+            rec = default_hospital_store.find_by_name_and_area(name, district=district or "", state=state or "")
+            if rec and rec.get("latitude") is not None and rec.get("longitude") is not None:
+                item.update({
+                    "place_id": rec.get("place_id"),
+                    "mappls_eloc": rec.get("mappls_eloc"),
+                    "formatted_address": rec.get("formatted_address"),
+                    "google_maps_uri": rec.get("google_maps_uri"),
+                    "coord_source": rec.get("coord_source"),
+                    "confidence_score": rec.get("confidence_score"),
+                    "is_verified": rec.get("is_verified"),
+                    "latitude": rec.get("latitude"),
+                    "longitude": rec.get("longitude"),
+                    "coordinates": {"lat": rec["latitude"], "lng": rec["longitude"]},
+                })
+        if build_google_maps_url is not None:
+            item["maps_url"] = build_google_maps_url(item)
+            item["directions_url"] = build_directions_url(item)
+        enriched.append(item)
+    return enriched
+
+
 @app.route('/api/save-user-location', methods=['POST'])
 def save_user_location():
     try:
@@ -2663,10 +2586,36 @@ def save_user_location():
         
         if not hospitals:
             return jsonify({"success": False, "message": "No hospital found for this location"}), 404
-        
-        return jsonify({"success": True, "hospital": hospitals, "message": "Location saved successfully"})
+
+        enriched_hospitals = _enrich_hospitals_from_store(hospitals, district=district or "", state=state or "")
+        return jsonify({"success": True, "hospital": enriched_hospitals, "message": "Location saved successfully"})
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route('/api/hospitals/resolve', methods=['GET', 'POST'])
+def resolve_hospital_location():
+    """DB-first hospital location resolver endpoint (never exposes API keys)."""
+    if default_location_resolver is None:
+        return jsonify({"success": False, "error": "Location resolver service unavailable"}), 503
+    data = (request.get_json(silent=True) or {}) if request.method == 'POST' else request.args
+    query_text = str(data.get('query') or '').strip()
+    name = str(data.get('name') or '').strip()
+    town = str(data.get('town') or '').strip()
+    district = str(data.get('district') or '').strip()
+    state = str(data.get('state') or '').strip()
+
+    if not query_text and not name:
+        return jsonify({"success": False, "error": "'query' or 'name' parameter is required"}), 400
+
+    resolved = default_location_resolver.resolve_location(
+        query_text=query_text,
+        name=name,
+        town=town,
+        district=district,
+        state=state,
+    )
+    return jsonify({"success": True, "hospital": resolved})
 
 @app.route('/api/vitals', methods=['POST'])
 def ingest_vitals():

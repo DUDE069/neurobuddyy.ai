@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 import hmac
 import json
 import math
+import os
+import tempfile
 import threading
 import time
 from typing import Any, Dict, Generator, Optional, Tuple
@@ -24,15 +26,80 @@ def _parse_optional_float(value: Any) -> Optional[float]:
 
 
 class VitalsStreamStore:
-    """Thread-safe in-memory store for live ESP sensor readings scoped by Device ID + Pairing Code."""
+    """Thread-safe store for live ESP sensor readings scoped by Device ID + Pairing Code."""
 
-    def __init__(self, history_maxlen: int = 50) -> None:
+    def __init__(self, history_maxlen: int = 50, state_file: Optional[str] = None) -> None:
         self._lock = threading.Lock()
         self._seq = 0
         self._history_maxlen = history_maxlen
         self._latest_by_device: Dict[str, Dict[str, Any]] = {}
         self._history_by_device: Dict[str, deque] = {}
         self._device_keys: Dict[str, str] = {}
+        self._state_file = state_file or os.getenv("VITALS_STATE_FILE") or os.path.join(
+            tempfile.gettempdir(), "neurobuddy_vitals_state.json"
+        )
+        self._last_loaded_mtime_ns: int = -1
+        self._sync_from_disk()
+
+    def _sync_from_disk(self) -> None:
+        if not self._state_file:
+            return
+        try:
+            st = os.stat(self._state_file)
+            if st.st_mtime_ns == self._last_loaded_mtime_ns:
+                return
+            with open(self._state_file, "r", encoding="utf-8") as fp:
+                data = json.load(fp)
+            if not isinstance(data, dict):
+                return
+            self._seq = max(self._seq, int(data.get("seq", 0)))
+            keys = data.get("deviceKeys") or {}
+            latest = data.get("latestByDevice") or {}
+            history = data.get("historyByDevice") or {}
+            if isinstance(keys, dict):
+                for k, v in keys.items():
+                    if isinstance(k, str) and isinstance(v, str):
+                        self._device_keys[k] = v
+            if isinstance(latest, dict):
+                for k, v in latest.items():
+                    if isinstance(k, str) and isinstance(v, dict):
+                        cur = self._latest_by_device.get(k)
+                        if cur is None or int(v.get("seq", 0)) >= int(cur.get("seq", 0)):
+                            self._latest_by_device[k] = v
+            if isinstance(history, dict):
+                for k, items in history.items():
+                    if isinstance(k, str) and isinstance(items, list):
+                        self._history_by_device[k] = deque(items[-self._history_maxlen:], maxlen=self._history_maxlen)
+            self._last_loaded_mtime_ns = st.st_mtime_ns
+        except Exception:
+            pass
+
+    def _persist_to_disk(self) -> None:
+        if not self._state_file:
+            return
+        try:
+            parent = os.path.dirname(self._state_file)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            snapshot = {
+                "seq": self._seq,
+                "deviceKeys": self._device_keys,
+                "latestByDevice": self._latest_by_device,
+                "historyByDevice": {k: list(v) for k, v in self._history_by_device.items()},
+            }
+            fd, tmp_path = tempfile.mkstemp(prefix=".vitals_", suffix=".tmp", dir=parent or None)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as fp:
+                    json.dump(snapshot, fp)
+                os.replace(tmp_path, self._state_file)
+                self._last_loaded_mtime_ns = os.stat(self._state_file).st_mtime_ns
+            except Exception:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+        except Exception:
+            pass
 
     def record_reading(self, payload: Any) -> Tuple[Dict[str, Any], int]:
         if not isinstance(payload, dict):
@@ -70,6 +137,7 @@ class VitalsStreamStore:
             lng = None
 
         with self._lock:
+            self._sync_from_disk()
             existing_key = self._device_keys.get(device_id)
             if existing_key is not None and not hmac.compare_digest(existing_key, pairing_code):
                 return {"success": False, "error": "Invalid pairingCode for deviceId"}, 403
@@ -93,6 +161,7 @@ class VitalsStreamStore:
             if device_id not in self._history_by_device:
                 self._history_by_device[device_id] = deque(maxlen=self._history_maxlen)
             self._history_by_device[device_id].append(reading)
+            self._persist_to_disk()
 
         return {"success": True, "reading": reading}, 200
 
@@ -113,6 +182,7 @@ class VitalsStreamStore:
             }, 403
 
         with self._lock:
+            self._sync_from_disk()
             expected_key = self._device_keys.get(dev)
             if expected_key is None:
                 return {

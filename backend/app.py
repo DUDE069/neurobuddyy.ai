@@ -16,10 +16,13 @@ import sys
 from typing import Optional, Dict, Any, List
 from dotenv import load_dotenv
 
-# Ensure backend directory is in sys.path for Gunicorn/Render module resolution
+# Ensure backend directory and repo root are in sys.path for Gunicorn/Render module resolution
 _BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+_REPO_ROOT = os.path.dirname(_BACKEND_DIR)
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 # ========================================
 # LOAD ENVIRONMENT VARIABLES
@@ -41,6 +44,16 @@ try:
     from backend.vitals_monitor import vitals_store
 except ImportError:
     from vitals_monitor import vitals_store
+
+try:
+    from services.hospital_store import default_hospital_store
+    from services.locationResolver import default_location_resolver
+    from services.mapsUrl import build_directions_url, build_google_maps_url
+except ImportError:
+    default_hospital_store = None
+    default_location_resolver = None
+    build_directions_url = None
+    build_google_maps_url = None
 
 
 app = Flask(__name__)
@@ -552,6 +565,33 @@ def send_emergency_sms(phone_number, hospital_name, patient_location):
 # ========================================
 # SAVE USER LOCATION
 # ========================================
+def _enrich_hospitals_from_store(hospitals_list, district="", state=""):
+    enriched = []
+    for h in hospitals_list:
+        item = dict(h) if isinstance(h, dict) else {"hospital": str(h)}
+        name = item.get("hospital") or item.get("name") or ""
+        if default_hospital_store is not None and name:
+            rec = default_hospital_store.find_by_name_and_area(name, district=district or "", state=state or "")
+            if rec and rec.get("latitude") is not None and rec.get("longitude") is not None:
+                item.update({
+                    "place_id": rec.get("place_id"),
+                    "mappls_eloc": rec.get("mappls_eloc"),
+                    "formatted_address": rec.get("formatted_address"),
+                    "google_maps_uri": rec.get("google_maps_uri"),
+                    "coord_source": rec.get("coord_source"),
+                    "confidence_score": rec.get("confidence_score"),
+                    "is_verified": rec.get("is_verified"),
+                    "latitude": rec.get("latitude"),
+                    "longitude": rec.get("longitude"),
+                    "coordinates": {"lat": rec["latitude"], "lng": rec["longitude"]},
+                })
+        if build_google_maps_url is not None:
+            item["maps_url"] = build_google_maps_url(item)
+            item["directions_url"] = build_directions_url(item)
+        enriched.append(item)
+    return enriched
+
+
 @app.route('/api/save-user-location', methods=['POST'])
 def save_user_location():
     try:
@@ -563,6 +603,8 @@ def save_user_location():
         hospitals = None
         if state in hospitals_database and district in hospitals_database[state]:
             hospitals = hospitals_database[state][district]
+            if isinstance(hospitals, dict):
+                hospitals = [hospitals]
 
         if not hospitals:
             return jsonify({
@@ -570,21 +612,48 @@ def save_user_location():
                 "message": "No hospital found for this location"
             }), 404
 
+        enriched_hospitals = _enrich_hospitals_from_store(hospitals, district=district or "", state=state or "")
+
         print(f"\n✅ Location Saved:")
         print(f"   State: {state}")
         print(f"   District: {district}")
         print(f"   Area: {area}")
-        print(f"   Total Hospitals: {len(hospitals)}")
-        print(f"   Primary Hospital: {hospitals[0]['hospital']}")
+        print(f"   Total Hospitals: {len(enriched_hospitals)}")
+        print(f"   Primary Hospital: {enriched_hospitals[0]['hospital']}")
 
         return jsonify({
             "success": True,
-            "hospital": hospitals,
+            "hospital": enriched_hospitals,
             "message": "Location saved successfully"
         })
 
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route('/api/hospitals/resolve', methods=['GET', 'POST'])
+def resolve_hospital_location():
+    """DB-first hospital location resolver endpoint (never exposes API keys)."""
+    if default_location_resolver is None:
+        return jsonify({"success": False, "error": "Location resolver service unavailable"}), 503
+    data = (request.get_json(silent=True) or {}) if request.method == 'POST' else request.args
+    query_text = str(data.get('query') or '').strip()
+    name = str(data.get('name') or '').strip()
+    town = str(data.get('town') or '').strip()
+    district = str(data.get('district') or '').strip()
+    state = str(data.get('state') or '').strip()
+
+    if not query_text and not name:
+        return jsonify({"success": False, "error": "'query' or 'name' parameter is required"}), 400
+
+    resolved = default_location_resolver.resolve_location(
+        query_text=query_text,
+        name=name,
+        town=town,
+        district=district,
+        state=state,
+    )
+    return jsonify({"success": True, "hospital": resolved})
 
 
 # ========================================

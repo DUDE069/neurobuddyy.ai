@@ -8363,16 +8363,25 @@ async function requestResetCode() {
           </div>
           <div class="vitals-badges">
             <span class="vitals-pill vitals-pill-live" id="vitalsAnalyzerBadge">✅ Unsuspicious</span>
+            <button type="button" class="vitals-toggle-btn" id="vitalsAskAiBtn" onclick="askAiAboutLiveVitals()" style="display:none;">🩺 Ask AI</button>
+            <button type="button" class="vitals-toggle-btn" id="vitalsGuideToggleBtn" onclick="toggleVitalsGuide()">📖 Guide</button>
             <button type="button" class="vitals-toggle-btn" id="vitalsRulesToggleBtn" onclick="toggleVitalsRulesLog()">📊 Rules &amp; Log</button>
             <button type="button" class="vitals-toggle-btn" id="vitalsToggleBtn" onclick="toggleVitalsDashboard()">Hide</button>
           </div>
         </div>
         <div id="vitalsCollapsibleBody">
+          <div id="vitalsGuidePanel" class="vitals-rules-panel" style="display:none; margin-bottom:8px; line-height:1.45;">
+            <div><strong>📖 How to Monitor Your Health with the Physical Model:</strong></div>
+            <div>1. <strong>Power &amp; Wi-Fi:</strong> Power the NodeMCU via USB. It connects to any 2.4 GHz Wi-Fi and sends data to the cloud every 3s — your laptop/phone can be on a <strong>completely different Wi-Fi or mobile hotspot</strong>.</div>
+            <div>2. <strong>Login &amp; Pair:</strong> Click <strong>Login to Link</strong> (or log in via sidebar), then enter your Model ID (e.g. <code>NB-MODEL-01</code>) and Pairing Code (shown on LCD at startup and after <code>#</code> on Row 2, e.g. <code>749215</code>).</div>
+            <div>3. <strong>Measure BPM Accurately:</strong> Rest your fingertip gently on the pulse sensor without pressing hard, keep your hand still for 10–15 seconds, and wait for <code>B:</code> on the LCD to stabilize.</div>
+            <div>4. <strong>GPS &amp; Alerts:</strong> Take the model near a window/outdoors for <code>GPS:OK</code>. If Temp or BPM stays abnormal for 3 consecutive updates, an alert triggers automatically (demo UI alert; real SMS is disabled).</div>
+          </div>
           <div id="vitalsPairingBar" class="vitals-pairing-bar">
             <span id="vitalsPairingMsg">🔒 Log in to link your physical model (private to your account).</span>
             <div id="vitalsPairingControls" style="display:none; align-items:center; gap:6px; flex-wrap:wrap;">
-              <input type="text" id="linkDeviceIdInput" class="vitals-pair-input" placeholder="Device ID (NB-MODEL-01)" autocomplete="off">
-              <input type="password" id="linkPairingCodeInput" class="vitals-pair-input" placeholder="Pairing Code" autocomplete="off">
+              <input type="text" id="linkDeviceIdInput" class="vitals-pair-input" placeholder="Device ID (e.g. NB-MODEL-01)" autocomplete="off">
+              <input type="text" id="linkPairingCodeInput" class="vitals-pair-input" placeholder="Pairing Code (e.g. 749215)" maxlength="32" autocomplete="off">
               <button type="button" class="vitals-pair-btn" onclick="linkPhysicalModel()">🔗 Link Model</button>
             </div>
             <button type="button" id="vitalsLoginPromptBtn" class="vitals-pair-btn" onclick="if(typeof handleAuthClick==='function')handleAuthClick()">🔐 Login to Link</button>
@@ -8397,7 +8406,10 @@ async function requestResetCode() {
             <div class="vitals-card">
               <span class="vitals-card-label">Location</span>
               <span class="vitals-card-value" id="vitalLocationValue" style="font-size: 0.82rem;">Resolving...</span>
-              <span class="vitals-card-sub" id="vitalLocationSource">Fallback ready</span>
+              <span class="vitals-card-sub">
+                <span id="vitalLocationSource">Fallback ready</span>
+                <a id="vitalLocationMapLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none; margin-left:6px; color:#2563eb; font-weight:600; text-decoration:underline;">Map</a>
+              </span>
             </div>
           </div>
 
@@ -9533,6 +9545,44 @@ async function requestResetCode() {
     }
   }
 
+  function buildGoogleMapsUrl(hospital) {
+    if (!hospital || typeof hospital !== 'object') return '#';
+    const name = String(hospital.name || hospital.hospital || '').trim();
+    const formattedAddress = String(hospital.formatted_address || '').trim();
+    const placeId = String(hospital.place_id || '').trim();
+    const googleMapsUri = String(hospital.google_maps_uri || '').trim();
+    const lat = hospital.latitude != null ? hospital.latitude : (hospital.coordinates && hospital.coordinates.lat);
+    const lng = hospital.longitude != null ? hospital.longitude : (hospital.coordinates && hospital.coordinates.lng);
+
+    if (placeId) {
+      const q = [name, formattedAddress].filter(Boolean).join(', ') || placeId;
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}&query_place_id=${encodeURIComponent(placeId)}`;
+    }
+    if (googleMapsUri) {
+      return googleMapsUri;
+    }
+    if (lat != null && lng != null) {
+      return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+    }
+    return name ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}` : '#';
+  }
+
+  function buildDirectionsUrl(hospital) {
+    if (!hospital || typeof hospital !== 'object') return '#';
+    const name = String(hospital.name || hospital.hospital || '').trim();
+    const placeId = String(hospital.place_id || '').trim();
+    const lat = hospital.latitude != null ? hospital.latitude : (hospital.coordinates && hospital.coordinates.lat);
+    const lng = hospital.longitude != null ? hospital.longitude : (hospital.coordinates && hospital.coordinates.lng);
+
+    if (placeId) {
+      return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(name || placeId)}&destination_place_id=${encodeURIComponent(placeId)}&travelmode=driving`;
+    }
+    if (lat != null && lng != null) {
+      return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+    }
+    return name ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(name)}&travelmode=driving` : '#';
+  }
+
   function displaySavedLocation(location, hospitalData) {
     console.log("Displaying saved location:", location);
     console.log("Hospital data received:", hospitalData);
@@ -9558,10 +9608,9 @@ async function requestResetCode() {
       const bgColor = isPrimary ? '#d1fae5' : '#f9fafb';
       const borderColor = isPrimary ? '#10b981' : '#e5e7eb';
       
-      let mapsLink = '#';
-      if (hospital.coordinates) {
-        mapsLink = `https://www.google.com/maps/search/?api=1&query=${hospital.coordinates.lat},${hospital.coordinates.lng}`;
-      }
+      const mapsLink = hospital.maps_url || buildGoogleMapsUrl(hospital);
+      const directionsLink = hospital.directions_url || buildDirectionsUrl(hospital);
+      const hasMapTarget = mapsLink && mapsLink !== '#';
       
       html += `
         <div style="
@@ -9574,7 +9623,7 @@ async function requestResetCode() {
           <div style="display: flex; justify-content: space-between; align-items: start;">
             <div style="flex: 1;">
               <p style="font-weight: bold; color: #333; font-size: 0.95rem; margin-bottom: 5px;">
-                ${index + 1}. ${hospital.hospital}
+                ${index + 1}. ${hospital.hospital} ${hospital.is_verified ? '<span style="font-size:0.72rem;background:#dcfce7;color:#166534;padding:2px 6px;border-radius:999px;margin-left:4px;">✓ Verified</span>' : ''}
               </p>
               <p style="font-size: 0.85rem; color: #666; margin: 3px 0;">
                 ☎️${hospital.phone}
@@ -9582,21 +9631,34 @@ async function requestResetCode() {
               <p style="font-size: 0.85rem; color: #10b981; margin: 3px 0;">
                 🚑 ${hospital.distance}
               </p>
-              ${hospital.coordinates ? `
-                <a href="${mapsLink}" target="_blank" style="
-                  display: inline-block;
-                  margin-top: 8px;
-                  padding: 6px 12px;
-                  background: #2563eb;
-                  color: white;
-                  text-decoration: none;
-                  border-radius: 5px;
-                  font-size: 0.8rem;
-                  font-weight: bold;
-                  transition: 0.2s;
-                " onmouseover="this.style.background='#1d4ed8'" onmouseout="this.style.background='#2563eb'">
-                  📍 View on Map
-                </a>
+              ${hasMapTarget ? `
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+                  <a href="${mapsLink}" target="_blank" rel="noopener noreferrer" style="
+                    display: inline-block;
+                    padding: 6px 12px;
+                    background: #2563eb;
+                    color: white;
+                    text-decoration: none;
+                    border-radius: 5px;
+                    font-size: 0.8rem;
+                    font-weight: bold;
+                    transition: 0.2s;
+                  " onmouseover="this.style.background='#1d4ed8'" onmouseout="this.style.background='#2563eb'">
+                    📍 Locate in Actual Map
+                  </a>
+                  <a href="${directionsLink}" target="_blank" rel="noopener noreferrer" style="
+                    display: inline-block;
+                    padding: 6px 10px;
+                    background: #0f766e;
+                    color: white;
+                    text-decoration: none;
+                    border-radius: 5px;
+                    font-size: 0.8rem;
+                    font-weight: bold;
+                  ">
+                    🧭 Directions
+                  </a>
+                </div>
               ` : ''}
             </div>
             ${isPrimary ? `
@@ -15253,6 +15315,7 @@ function callAmbulanceNow() {
     const loginBtn = document.getElementById('vitalsLoginPromptBtn');
     const unlinkBtn = document.getElementById('vitalsUnlinkBtn');
     const metricsGrid = document.getElementById('vitalsMetricsGrid');
+    const askAiBtn = document.getElementById('vitalsAskAiBtn');
     if (!msgEl || !controlsEl || !loginBtn || !unlinkBtn || !metricsGrid) return;
 
     const isLoggedIn = Boolean(activePatientMeta.uid && activePatientMeta.uid !== 'guest');
@@ -15262,6 +15325,7 @@ function callAmbulanceNow() {
       loginBtn.style.display = 'inline-block';
       unlinkBtn.style.display = 'none';
       metricsGrid.style.display = 'none';
+      if (askAiBtn) askAiBtn.style.display = 'none';
       clearVitalsDisplay('🔒 Login Required');
       return;
     }
@@ -15273,15 +15337,17 @@ function callAmbulanceNow() {
       loginBtn.style.display = 'none';
       unlinkBtn.style.display = 'none';
       metricsGrid.style.display = 'none';
+      if (askAiBtn) askAiBtn.style.display = 'none';
       clearVitalsDisplay('○ Not Linked');
       return;
     }
 
-    msgEl.textContent = `🔗 Linked Device: ${linked.deviceId} (Private to ${activePatientMeta.name})`;
+    msgEl.textContent = `🔗 Linked Device: ${linked.deviceId} (Cloud Sync • Private to ${activePatientMeta.name})`;
     controlsEl.style.display = 'none';
     loginBtn.style.display = 'none';
     unlinkBtn.style.display = 'inline-block';
     metricsGrid.style.display = 'grid';
+    if (askAiBtn) askAiBtn.style.display = 'inline-block';
   }
 
   function updatePatientBadge() {
@@ -15382,6 +15448,7 @@ function callAmbulanceNow() {
     const gpsBadge = document.getElementById('vitalsGpsBadge');
     const locValue = document.getElementById('vitalLocationValue');
     const locSource = document.getElementById('vitalLocationSource');
+    const mapLink = document.getElementById('vitalLocationMapLink');
     if (!gpsBadge || !locValue || !locSource) return;
 
     const resolved = resolveEmergencyLocation(reading, browserGeolocation, VITALS_THRESHOLDS);
@@ -15397,6 +15464,10 @@ function callAmbulanceNow() {
       locSource.textContent = resolved.source === 'browser_geolocation'
         ? 'Browser Geolocation (Fallback)'
         : 'Fallback Coordinates';
+    }
+    if (mapLink) {
+      mapLink.href = `https://www.google.com/maps?q=${resolved.lat.toFixed(6)},${resolved.lng.toFixed(6)}`;
+      mapLink.style.display = 'inline';
     }
   }
 
@@ -15495,9 +15566,13 @@ function callAmbulanceNow() {
     onEmergency: dispatchAutoEmergency
   });
 
-  function renderVitalsDashboard(reading, analysis) {
+  function renderVitalsDashboard(reading, analysis, serverTimeMs) {
     latestReading = reading;
-    if (reading && !analysis.duplicate) {
+    const serverAgeMs = (typeof serverTimeMs === 'number' && typeof reading.receivedAtMs === 'number')
+      ? Math.max(0, serverTimeMs - reading.receivedAtMs)
+      : 0;
+    const isStale = serverAgeMs > VITALS_THRESHOLDS.STALE_SIGNAL_MS;
+    if (reading && !analysis.duplicate && !isStale) {
       lastPacketAtMs = Date.now();
     }
 
@@ -15511,8 +15586,16 @@ function callAmbulanceNow() {
     const resetBtn = document.getElementById('vitalResetAlertBtn');
 
     if (streamBadge) {
-      streamBadge.className = 'vitals-pill vitals-pill-live';
-      streamBadge.textContent = '● Live Stream';
+      if (isStale) {
+        const minsAgo = Math.max(1, Math.round(serverAgeMs / 60000));
+        streamBadge.className = 'vitals-pill vitals-pill-warn';
+        streamBadge.textContent = serverAgeMs >= 60000
+          ? `⚠ Signal Stale (${minsAgo}m ago)`
+          : '⚠ Signal Stale';
+      } else {
+        streamBadge.className = 'vitals-pill vitals-pill-live';
+        streamBadge.textContent = '● Live Stream';
+      }
     }
 
     if (bpmEl && fingerEl) {
@@ -15594,36 +15677,53 @@ function callAmbulanceNow() {
     }
   }
 
-  function handleIncomingReading(reading) {
+  function handleIncomingReading(reading, serverTimeMs) {
     if (!reading || typeof reading !== 'object') return;
     const analysis = analyzer.process(reading, browserGeolocation);
-    renderVitalsDashboard(reading, analysis);
+    renderVitalsDashboard(reading, analysis, serverTimeMs);
   }
 
   async function pollLatestVitals() {
     const linked = getLinkedDevice();
     if (!linked) return;
-    try {
-      const qs = `deviceId=${encodeURIComponent(linked.deviceId)}&pairingCode=${encodeURIComponent(linked.pairingCode)}`;
-      const resp = await fetch(`${resolveVitalsApiBase()}/api/vitals/latest?${qs}`, { cache: 'no-store' });
-      const streamBadge = document.getElementById('vitalsStreamBadge');
-      if (resp.status === 403) {
-        if (streamBadge) {
-          streamBadge.className = 'vitals-pill vitals-pill-warn';
-          streamBadge.textContent = '🔒 Invalid Pairing Code';
+    const qs = `deviceId=${encodeURIComponent(linked.deviceId)}&pairingCode=${encodeURIComponent(linked.pairingCode)}`;
+    const primaryBase = resolveVitalsApiBase();
+    const cloudBase = (typeof BACKEND_URL === 'string' && BACKEND_URL)
+      ? BACKEND_URL
+      : 'https://neurobuddyy-ai.onrender.com';
+    const bases = [primaryBase];
+    if (primaryBase !== cloudBase && !bases.includes(cloudBase)) {
+      bases.push(cloudBase);
+    }
+
+    const streamBadge = document.getElementById('vitalsStreamBadge');
+    let sawWaiting = false;
+
+    for (const base of bases) {
+      try {
+        const resp = await fetch(`${base}/api/vitals/latest?${qs}`, { cache: 'no-store' });
+        if (resp.status === 403) {
+          if (streamBadge) {
+            streamBadge.className = 'vitals-pill vitals-pill-warn';
+            streamBadge.textContent = '🔒 Invalid Pairing Code';
+          }
+          return;
         }
-        return;
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        if (data && data.reading) {
+          handleIncomingReading(data.reading, data.serverTimeMs);
+          return;
+        }
+        sawWaiting = true;
+      } catch (_) {
+        // Try next base (e.g. cloud fallback when running locally)
       }
-      if (!resp.ok) return;
-      const data = await resp.json();
-      if (data && data.reading) {
-        handleIncomingReading(data.reading);
-      } else if (streamBadge) {
-        streamBadge.className = 'vitals-pill vitals-pill-wait';
-        streamBadge.textContent = '○ Waiting for ESP...';
-      }
-    } catch (_) {
-      // Silent retry on next interval
+    }
+
+    if (sawWaiting && streamBadge) {
+      streamBadge.className = 'vitals-pill vitals-pill-wait';
+      streamBadge.textContent = '○ Waiting for ESP...';
     }
   }
 
@@ -15691,6 +15791,42 @@ function callAmbulanceNow() {
     const isHidden = panel.style.display === 'none';
     panel.style.display = isHidden ? 'block' : 'none';
     btn.textContent = isHidden ? '📊 Hide Log' : '📊 Rules & Log';
+  };
+
+  globalScope.toggleVitalsGuide = function toggleVitalsGuide() {
+    const panel = document.getElementById('vitalsGuidePanel');
+    const btn = document.getElementById('vitalsGuideToggleBtn');
+    if (!panel || !btn) return;
+    const isHidden = panel.style.display === 'none';
+    panel.style.display = isHidden ? 'block' : 'none';
+    btn.textContent = isHidden ? '📖 Hide Guide' : '📖 Guide';
+  };
+
+  globalScope.askAiAboutLiveVitals = function askAiAboutLiveVitals() {
+    const input = document.getElementById('userInput');
+    if (!input) return;
+    if (!latestReading) {
+      input.value = 'How do I check my live vitals from my ESP8266 health monitor?';
+    } else {
+      const tempText = (typeof latestReading.tempC === 'number' && !Number.isNaN(latestReading.tempC))
+        ? `${latestReading.tempC.toFixed(1)} °C`
+        : 'unavailable';
+      const humText = (typeof latestReading.humidity === 'number' && !Number.isNaN(latestReading.humidity))
+        ? `${Math.round(latestReading.humidity)}%`
+        : 'unavailable';
+      const bpmText = (latestReading.finger && latestReading.bpm > 0)
+        ? `${latestReading.bpm} BPM`
+        : 'no finger detected';
+      const locText = latestReading.gpsFix
+        ? `GPS fixed at ${Number(latestReading.lat).toFixed(4)}, ${Number(latestReading.lng).toFixed(4)}`
+        : 'GPS offline (using fallback)';
+      input.value = `Analyze my live health monitor readings: Temperature ${tempText}, Humidity ${humText}, Heart Rate ${bpmText}, Location ${locText}. Are these normal and what should I do?`;
+    }
+    if (typeof globalScope.sendMessage === 'function') {
+      globalScope.sendMessage();
+    } else {
+      input.focus();
+    }
   };
 
   globalScope.resetVitalsEmergencyState = function resetVitalsEmergencyState() {

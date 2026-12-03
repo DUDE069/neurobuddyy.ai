@@ -4,4 +4,7 @@ __pycache__
 .env
 *.zip
 neuro-health-biogpt-peft-finetuned/
+data/*.db
+data/*.db-*
+needs_manual_review.csv
 
