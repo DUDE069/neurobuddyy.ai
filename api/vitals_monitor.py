@@ -105,7 +105,7 @@ class VitalsStreamStore:
         if not isinstance(payload, dict):
             return {"success": False, "error": "Expected a JSON object payload"}, 400
 
-        device_id = str(payload.get("deviceId") or "").strip()[:64]
+        device_id = str(payload.get("deviceId") or "").strip().upper()[:64]
         pairing_code = str(payload.get("pairingCode") or payload.get("deviceKey") or "").strip()[:64]
 
         if not device_id or not pairing_code:
@@ -123,6 +123,13 @@ class VitalsStreamStore:
             bpm = int(round(float(bpm_raw))) if bpm_raw is not None else 0
         except (TypeError, ValueError) as exc:
             return {"success": False, "error": f"Invalid numeric field: {exc}"}, 400
+
+        # Discard physically implausible DHT11 / pulse spikes so sensor noise cannot trigger false alerts
+        if temp_c is not None and not (-20.0 <= temp_c <= 70.0):
+            temp_c = None
+        if humidity is not None and not (0.0 <= humidity <= 100.0):
+            humidity = None
+        bpm = max(0, min(260, bpm))
 
         finger = bool(payload.get("finger", False))
         gps_fix = bool(payload.get("gpsFix", False))
@@ -170,12 +177,13 @@ class VitalsStreamStore:
         device_id: Optional[str] = None,
         pairing_code: Optional[str] = None,
     ) -> Tuple[Dict[str, Any], int]:
-        dev = (device_id or "").strip()[:64]
+        dev = (device_id or "").strip().upper()[:64]
         code = (pairing_code or "").strip()[:64]
         if not dev or not code:
             return {
                 "success": False,
                 "linked": False,
+                "deviceRegistered": False,
                 "reading": None,
                 "history": [],
                 "error": "deviceId and pairingCode are required to view vitals",
@@ -188,6 +196,7 @@ class VitalsStreamStore:
                 return {
                     "success": True,
                     "linked": True,
+                    "deviceRegistered": False,
                     "waitingForDevice": True,
                     "reading": None,
                     "history": [],
@@ -198,6 +207,7 @@ class VitalsStreamStore:
                 return {
                     "success": False,
                     "linked": False,
+                    "deviceRegistered": True,
                     "reading": None,
                     "history": [],
                     "error": "Invalid pairingCode for this deviceId",
@@ -209,6 +219,7 @@ class VitalsStreamStore:
         return {
             "success": True,
             "linked": True,
+            "deviceRegistered": True,
             "waitingForDevice": reading is None,
             "reading": reading,
             "history": history,

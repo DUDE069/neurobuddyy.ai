@@ -82,7 +82,15 @@ ALLOWED_ORIGINS = _ENV_ORIGINS or [
     'http://127.0.0.1:5500'
 ]
 
-CORS(app, resources={r"/*": {"origins": ALLOWED_ORIGINS}})
+CORS(
+    app,
+    resources={
+        r"/*": {
+            "origins": ALLOWED_ORIGINS,
+            "allow_headers": ["Content-Type", "Authorization", "Accept", "X-Requested-With", "X-Device-Pairing-Code"],
+        }
+    },
+)
 
 @app.after_request
 def add_security_headers(response):
@@ -90,14 +98,30 @@ def add_security_headers(response):
     origin = request.headers.get('Origin')
     if origin in ALLOWED_ORIGINS:
         response.headers['Access-Control-Allow-Origin'] = origin
-    elif not origin:
-        response.headers['Access-Control-Allow-Origin'] = ALLOWED_ORIGINS[0]
+        response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Accept, X-Requested-With, X-Device-Pairing-Code'
+        response.headers['Vary'] = 'Origin'
 
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options'] = 'SAMEORIGIN'
     response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
     response.headers['Permissions-Policy'] = 'camera=(self), microphone=(self), geolocation=(self)'
     response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+    response.headers['Cross-Origin-Opener-Policy'] = 'same-origin-allow-popups'
+    response.headers['Cross-Origin-Resource-Policy'] = 'same-site'
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://unpkg.com https://cdn.jsdelivr.net https://apis.google.com; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
+        "img-src 'self' data: blob: https:; "
+        "media-src 'self' blob: https:; "
+        "connect-src 'self' https: wss:; "
+        "worker-src 'self' blob:; "
+        "frame-src 'self' https://neurobuddyy-ai-7f500.firebaseapp.com https://accounts.google.com https://*.google.com; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "frame-ancestors 'self';"
+    )
     return response
 
 @app.errorhandler(404)
@@ -1996,4 +2020,5 @@ if __name__ == '__main__':
     print(f"📱 SMS: {'Enabled ✅' if ENABLE_SMS else 'Disabled (Optional)'}")
     print(f"🔐 Env Vars: Loaded from .env ✅")
     print("="*70 + "\n")
-    app.run(debug=True, port=5000, host='127.0.0.1')
+    debug_mode = os.getenv("DEBUG", "False").lower() == "true"
+    app.run(debug=debug_mode, port=int(os.getenv("PORT", "5000")), host='127.0.0.1')

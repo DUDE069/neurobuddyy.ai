@@ -6187,13 +6187,17 @@ function displayPatients(patients) {
   
   // Create patient cards
   patients.forEach(patient => {
+    const safeName = typeof sanitizeHTML === 'function' ? sanitizeHTML(patient.patientName || 'Anonymous Patient') : String(patient.patientName || 'Anonymous Patient');
+    const safeAge = typeof sanitizeHTML === 'function' ? sanitizeHTML(patient.age || 'N/A') : String(patient.age || 'N/A');
+    const safeUrgency = typeof sanitizeHTML === 'function' ? sanitizeHTML(patient.urgency || 'Normal') : String(patient.urgency || 'Normal');
+    const safeMsg = typeof sanitizeHTML === 'function' ? sanitizeHTML(patient.message || 'Waiting for consultation') : String(patient.message || 'Waiting for consultation');
     const card = document.createElement('div');
     card.className = 'doctor-card';
     card.innerHTML = `
       <div class="doctor-info">
-        <div class="doctor-name">${patient.patientName || 'Anonymous Patient'}</div>
-        <div class="doctor-specialty">Age: ${patient.age || 'N/A'} ${patient.urgency || 'Normal'}</div>
-        <div style="font-size: 0.75rem; color: #666; margin-top: 4px;">${patient.message || 'Waiting for consultation'}</div>
+        <div class="doctor-name">${safeName}</div>
+        <div class="doctor-specialty">Age: ${safeAge} ${safeUrgency}</div>
+        <div style="font-size: 0.75rem; color: #666; margin-top: 4px;">${safeMsg}</div>
       </div>
       <div class="status-indicator status-available"></div>
     `;
@@ -6226,10 +6230,11 @@ function updateDoctorBanner(patientCount) {
   // Find and update the welcome banner
   const firstMessage = chatWindow.querySelector('.bot-msg');
   if (firstMessage) {
+    const safeDocName = typeof sanitizeHTML === 'function' ? sanitizeHTML(currentDoctor?.name || 'Doctor') : String(currentDoctor?.name || 'Doctor');
     firstMessage.innerHTML = `
-      <strong>🤝 Welcome, Dr. ${currentDoctor?.name || 'Doctor'}!</strong><br>
+      <strong>🤝 Welcome, Dr. ${safeDocName}!</strong><br>
       Ready to help patients today.<br>
-      <span style="font-size: 1.1rem; font-weight: bold;">📫 ${patientCount} patient(s) waiting</span>
+      <span style="font-size: 1.1rem; font-weight: bold;">📫 ${Number(patientCount) || 0} patient(s) waiting</span>
     `;
   }
 }
@@ -6386,14 +6391,15 @@ function startDoctorChat(patient) {
   // Update chat window with WAITING message
   const chatWindow = document.getElementById('chatWindow');
   if (chatWindow) {
+    const safePatientName = typeof sanitizeHTML === 'function' ? sanitizeHTML(patient.patientName || 'Patient') : String(patient.patientName || 'Patient');
     chatWindow.innerHTML = `
       <div class="bot-msg" style="background: #10b981;">
         <strong>✅ Request Accepted!</strong><br>
-        You have accepted <strong>${patient.patientName}</strong>'s consultation request.
+        You have accepted <strong>${safePatientName}</strong>'s consultation request.
       </div>
       <div class="bot-msg" style="background: #fbbf24; color: #92400e;">
         <strong>⏳ Waiting for Patient...</strong><br>
-        Waiting for ${patient.patientName} to join the conversation.<br>
+        Waiting for ${safePatientName} to join the conversation.<br>
         They will receive a notification to connect.
       </div>
     `;
@@ -6599,9 +6605,10 @@ async function sendDoctorMessage() {
   const chatWindow = document.getElementById('chatWindow');
   
   if (chatWindow) {
-    chatWindow.innerHTML += `
-      <div class="user-msg">${message}</div>
-    `;
+    const msgDiv = document.createElement('div');
+    msgDiv.className = 'user-msg';
+    msgDiv.textContent = message;
+    chatWindow.appendChild(msgDiv);
     chatWindow.scrollTop = chatWindow.scrollHeight;
   }
   
@@ -8385,6 +8392,7 @@ async function requestResetCode() {
               <button type="button" class="vitals-pair-btn" onclick="linkPhysicalModel()">🔗 Link Model</button>
             </div>
             <button type="button" id="vitalsLoginPromptBtn" class="vitals-pair-btn" onclick="if(typeof handleAuthClick==='function')handleAuthClick()">🔐 Login to Link</button>
+            <button type="button" id="vitalsRefreshBtn" class="vitals-toggle-btn" onclick="refreshVitalsNow()" style="display:none;">🔄 Refresh</button>
             <button type="button" id="vitalsUnlinkBtn" class="vitals-toggle-btn" onclick="unlinkPhysicalModel()" style="display:none;">Unlink</button>
           </div>
           <div class="vitals-grid" id="vitalsMetricsGrid" style="display:none;">
@@ -10638,7 +10646,7 @@ function handleFileUpload(event) {
 
       const contentSpan = document.createElement("span");
       contentSpan.className = "bot-content-text";
-      contentSpan.innerHTML = badgeTxt + primaryText.replace(/\n/g, '<br>');
+      contentSpan.innerHTML = badgeTxt + escapeHtml(primaryText).replace(/\n/g, '<br>');
       botMsg.appendChild(contentSpan);
 
       // ── Optional 'Show English / Original' toggle pill ────────────
@@ -10652,10 +10660,10 @@ function handleFileUpload(event) {
         toggleBtn.onclick = () => {
           showingEnglish = !showingEnglish;
           if (showingEnglish) {
-            contentSpan.innerHTML = badgeTxt + englishText.replace(/\n/g, '<br>');
+            contentSpan.innerHTML = badgeTxt + escapeHtml(englishText).replace(/\n/g, '<br>');
             toggleBtn.textContent = "🌐 Show " + (data.selected_lang === 'as' ? "অসমীয়া" : (data.selected_lang === 'hi' ? "हिन्दी" : "Original"));
           } else {
-            contentSpan.innerHTML = badgeTxt + primaryText.replace(/\n/g, '<br>');
+            contentSpan.innerHTML = badgeTxt + escapeHtml(primaryText).replace(/\n/g, '<br>');
             toggleBtn.textContent = "🌐 Show English";
           }
         };
@@ -13518,8 +13526,8 @@ async function signInWithGoogle(role) {
     console.log('✅ Google Sign-In success:', user.displayName, user.email);
 
     // Close auth modals
-    if (typeof closePatientAuth === 'function')     closePatientAuth();
-    if (typeof closeDoctorLoginModal === 'function') closeDoctorLoginModal();
+    if (typeof closePatientAuth === 'function') closePatientAuth();
+    if (typeof closeDoctorLogin === 'function') closeDoctorLogin();
 
     // Set role
     localStorage.setItem('userMode', role === 'doctor' ? 'doctor' : 'patient');
@@ -15265,6 +15273,8 @@ function callAmbulanceNow() {
   let latestReading = null;
   let lastPacketAtMs = 0;
   let simModalTimer = null;
+  let vitalsPollInFlight = false;
+  let vitalsConsecutiveErrors = 0;
 
   function getLinkedDeviceStorageKey(uid) {
     if (!uid || uid === 'guest') return null;
@@ -15279,10 +15289,24 @@ function callAmbulanceNow() {
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (parsed && parsed.deviceId && parsed.pairingCode) {
-        return { deviceId: String(parsed.deviceId).trim(), pairingCode: String(parsed.pairingCode).trim() };
+        return { deviceId: String(parsed.deviceId).trim().toUpperCase(), pairingCode: String(parsed.pairingCode).trim() };
       }
     } catch (_) {}
     return null;
+  }
+
+  async function syncLinkedDeviceToFirestore(uid, deviceObj) {
+    if (!uid || uid === 'guest' || !window.firebaseDB || !window.firestoreFunctions) return;
+    try {
+      const { collection, query, where, getDocs, updateDoc } = window.firestoreFunctions;
+      const q = query(collection(window.firebaseDB, 'patients'), where('userId', '==', uid));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        await updateDoc(snap.docs[0].ref, { linkedDevice: deviceObj || null });
+      }
+    } catch (_) {
+      // Non-fatal: localStorage remains active
+    }
   }
 
   function clearVitalsDisplay(streamText) {
@@ -15298,7 +15322,7 @@ function callAmbulanceNow() {
     const listEl = document.getElementById('vitalsHistoryList');
     const updatedEl = document.getElementById('vitalLastUpdated');
     if (bpmEl) bpmEl.textContent = '-- BPM';
-    if (fingerEl) fingerEl.textContent = 'Waiting for finger';
+    if (fingerEl) fingerEl.textContent = 'Place finger gently on sensor (10–15s)';
     if (tempEl) tempEl.textContent = '-- °C';
     if (humEl) humEl.textContent = '-- %';
     if (updatedEl) updatedEl.textContent = 'No packets yet';
@@ -15313,6 +15337,7 @@ function callAmbulanceNow() {
     const msgEl = document.getElementById('vitalsPairingMsg');
     const controlsEl = document.getElementById('vitalsPairingControls');
     const loginBtn = document.getElementById('vitalsLoginPromptBtn');
+    const refreshBtn = document.getElementById('vitalsRefreshBtn');
     const unlinkBtn = document.getElementById('vitalsUnlinkBtn');
     const metricsGrid = document.getElementById('vitalsMetricsGrid');
     const askAiBtn = document.getElementById('vitalsAskAiBtn');
@@ -15323,6 +15348,7 @@ function callAmbulanceNow() {
       msgEl.textContent = '🔒 Log in to your account and enter your Device ID + Pairing Code to view private live readings.';
       controlsEl.style.display = 'none';
       loginBtn.style.display = 'inline-block';
+      if (refreshBtn) refreshBtn.style.display = 'none';
       unlinkBtn.style.display = 'none';
       metricsGrid.style.display = 'none';
       if (askAiBtn) askAiBtn.style.display = 'none';
@@ -15332,9 +15358,10 @@ function callAmbulanceNow() {
 
     const linked = getLinkedDevice();
     if (!linked) {
-      msgEl.textContent = '🔗 Link your physical model (Device ID + Pairing Code) to this account:';
+      msgEl.textContent = '🔗 Enter the Device ID & Pairing Code shown on your ESP screen:';
       controlsEl.style.display = 'flex';
       loginBtn.style.display = 'none';
+      if (refreshBtn) refreshBtn.style.display = 'none';
       unlinkBtn.style.display = 'none';
       metricsGrid.style.display = 'none';
       if (askAiBtn) askAiBtn.style.display = 'none';
@@ -15345,6 +15372,7 @@ function callAmbulanceNow() {
     msgEl.textContent = `🔗 Linked Device: ${linked.deviceId} (Cloud Sync • Private to ${activePatientMeta.name})`;
     controlsEl.style.display = 'none';
     loginBtn.style.display = 'none';
+    if (refreshBtn) refreshBtn.style.display = 'inline-block';
     unlinkBtn.style.display = 'inline-block';
     metricsGrid.style.display = 'grid';
     if (askAiBtn) askAiBtn.style.display = 'inline-block';
@@ -15390,6 +15418,20 @@ function callAmbulanceNow() {
           const pData = snap.docs[0].data();
           if (pData.name) activePatientMeta.name = pData.name;
           if (pData.age != null) activePatientMeta.age = String(pData.age);
+          if (
+            !getLinkedDevice() &&
+            pData.linkedDevice &&
+            pData.linkedDevice.deviceId &&
+            pData.linkedDevice.pairingCode
+          ) {
+            const storageKey = getLinkedDeviceStorageKey(user.uid);
+            if (storageKey) {
+              localStorage.setItem(storageKey, JSON.stringify({
+                deviceId: String(pData.linkedDevice.deviceId).trim().toUpperCase(),
+                pairingCode: String(pData.linkedDevice.pairingCode).trim()
+              }));
+            }
+          }
         }
       }
     } catch (_) {
@@ -15601,10 +15643,10 @@ function callAmbulanceNow() {
     if (bpmEl && fingerEl) {
       if (!reading.finger) {
         bpmEl.textContent = '-- BPM';
-        fingerEl.textContent = 'No finger (BPM ignored)';
+        fingerEl.textContent = 'Place finger gently on sensor (10–15s)';
       } else if (!reading.bpm || reading.bpm <= 0) {
         bpmEl.textContent = '-- BPM';
-        fingerEl.textContent = 'Finger on — acquiring pulse';
+        fingerEl.textContent = 'Finger on — acquiring pulse...';
       } else {
         bpmEl.textContent = `${reading.bpm} BPM`;
         fingerEl.textContent = 'Finger detected';
@@ -15617,10 +15659,11 @@ function callAmbulanceNow() {
         : '-- °C';
     }
 
+    const humStatusEl = document.getElementById('vitalHumidityStatus');
     if (humEl) {
-      humEl.textContent = (typeof reading.humidity === 'number' && !Number.isNaN(reading.humidity))
-        ? `${Math.round(reading.humidity)} %`
-        : '-- %';
+      const hasHum = typeof reading.humidity === 'number' && !Number.isNaN(reading.humidity);
+      humEl.textContent = hasHum ? `${Math.round(reading.humidity)} %` : '-- %';
+      if (humStatusEl) humStatusEl.textContent = hasHum ? 'Ambient RH' : 'Waiting for DHT11';
     }
 
     updateLocationCard(reading);
@@ -15643,8 +15686,11 @@ function callAmbulanceNow() {
 
     const tempStatusEl = document.getElementById('vitalTempStatus');
     if (tempStatusEl) {
+      const hasTemp = typeof reading.tempC === 'number' && !Number.isNaN(reading.tempC);
       const tempBreached = analysis.breaches.some((b) => b.includes('Temp'));
-      tempStatusEl.textContent = tempBreached ? '⚠️ Suspicious' : '✅ Unsuspicious';
+      tempStatusEl.textContent = !hasTemp
+        ? 'DHT11 waiting / check pin'
+        : (tempBreached ? '⚠️ Suspicious' : '✅ Unsuspicious');
     }
 
     if (!analysis.duplicate) {
@@ -15683,10 +15729,14 @@ function callAmbulanceNow() {
     renderVitalsDashboard(reading, analysis, serverTimeMs);
   }
 
-  async function pollLatestVitals() {
+  async function pollLatestVitals(forceImmediate = false) {
+    if (!forceImmediate && typeof document !== 'undefined' && document.hidden) return;
+    if (vitalsPollInFlight) return;
     const linked = getLinkedDevice();
     if (!linked) return;
-    const qs = `deviceId=${encodeURIComponent(linked.deviceId)}&pairingCode=${encodeURIComponent(linked.pairingCode)}`;
+
+    vitalsPollInFlight = true;
+    const qs = `deviceId=${encodeURIComponent(linked.deviceId.toUpperCase())}`;
     const primaryBase = resolveVitalsApiBase();
     const cloudBase = (typeof BACKEND_URL === 'string' && BACKEND_URL)
       ? BACKEND_URL
@@ -15698,32 +15748,62 @@ function callAmbulanceNow() {
 
     const streamBadge = document.getElementById('vitalsStreamBadge');
     let sawWaiting = false;
+    let deviceRegistered = true;
+    let reachedServer = false;
 
-    for (const base of bases) {
-      try {
-        const resp = await fetch(`${base}/api/vitals/latest?${qs}`, { cache: 'no-store' });
-        if (resp.status === 403) {
-          if (streamBadge) {
-            streamBadge.className = 'vitals-pill vitals-pill-warn';
-            streamBadge.textContent = '🔒 Invalid Pairing Code';
+    try {
+      for (const base of bases) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+        try {
+          const resp = await fetch(`${base}/api/vitals/latest?${qs}`, {
+            cache: 'no-store',
+            headers: { 'X-Device-Pairing-Code': linked.pairingCode },
+            ...(controller ? { signal: controller.signal } : {})
+          });
+          reachedServer = true;
+          if (resp.status === 403) {
+            vitalsConsecutiveErrors = 0;
+            if (streamBadge) {
+              streamBadge.className = 'vitals-pill vitals-pill-warn';
+              streamBadge.textContent = '🔒 Wrong Pairing Code — check LCD Row 2';
+            }
+            return;
           }
-          return;
+          if (!resp.ok) continue;
+          vitalsConsecutiveErrors = 0;
+          const data = await resp.json();
+          if (data && data.reading) {
+            handleIncomingReading(data.reading, data.serverTimeMs);
+            return;
+          }
+          if (data && data.deviceRegistered === false) {
+            deviceRegistered = false;
+          }
+          sawWaiting = true;
+        } catch (_) {
+          // Try next base (e.g. cloud fallback when running locally)
+        } finally {
+          if (timer) clearTimeout(timer);
         }
-        if (!resp.ok) continue;
-        const data = await resp.json();
-        if (data && data.reading) {
-          handleIncomingReading(data.reading, data.serverTimeMs);
-          return;
-        }
-        sawWaiting = true;
-      } catch (_) {
-        // Try next base (e.g. cloud fallback when running locally)
       }
-    }
 
-    if (sawWaiting && streamBadge) {
-      streamBadge.className = 'vitals-pill vitals-pill-wait';
-      streamBadge.textContent = '○ Waiting for ESP...';
+      if (!reachedServer) {
+        vitalsConsecutiveErrors += 1;
+        if (streamBadge) {
+          streamBadge.className = 'vitals-pill vitals-pill-warn';
+          streamBadge.textContent = vitalsConsecutiveErrors >= 2
+            ? '⏳ Waking server / retrying...'
+            : '🔄 Connecting to server...';
+        }
+      } else if (sawWaiting && streamBadge) {
+        streamBadge.className = 'vitals-pill vitals-pill-wait';
+        streamBadge.textContent = deviceRegistered
+          ? '○ Waiting for first ESP reading...'
+          : '○ Linked! Power on ESP8266 & Wi-Fi';
+      }
+    } finally {
+      vitalsPollInFlight = false;
     }
   }
 
@@ -15737,18 +15817,33 @@ function callAmbulanceNow() {
     }
 
     // Use short non-blocking polling (never holds open long-lived connections on Render workers)
-    pollLatestVitals();
+    pollLatestVitals(true);
     setInterval(() => {
-      pollLatestVitals();
+      pollLatestVitals(false);
       const streamBadge = document.getElementById('vitalsStreamBadge');
       if (streamBadge && lastPacketAtMs > 0 && (Date.now() - lastPacketAtMs) > VITALS_THRESHOLDS.STALE_SIGNAL_MS) {
         streamBadge.className = 'vitals-pill vitals-pill-warn';
-        streamBadge.textContent = '⚠ Signal Stale';
+        streamBadge.textContent = '⚠ Signal Stale — check ESP power/Wi-Fi';
       }
     }, VITALS_THRESHOLDS.STREAM_POLL_INTERVAL_MS);
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) pollLatestVitals(true);
+      });
+    }
   }
 
-  globalScope.linkPhysicalModel = function linkPhysicalModel() {
+  globalScope.refreshVitalsNow = function refreshVitalsNow() {
+    const streamBadge = document.getElementById('vitalsStreamBadge');
+    if (streamBadge) {
+      streamBadge.className = 'vitals-pill vitals-pill-wait';
+      streamBadge.textContent = '🔄 Checking ESP...';
+    }
+    return pollLatestVitals(true);
+  };
+
+  globalScope.linkPhysicalModel = async function linkPhysicalModel() {
     const key = getLinkedDeviceStorageKey(activePatientMeta.uid);
     if (!key) {
       alert('Please log in to your account first before linking your physical model.');
@@ -15756,22 +15851,30 @@ function callAmbulanceNow() {
     }
     const devInput = document.getElementById('linkDeviceIdInput');
     const codeInput = document.getElementById('linkPairingCodeInput');
-    const deviceId = devInput ? devInput.value.trim() : '';
+    const deviceId = devInput ? devInput.value.trim().toUpperCase() : '';
     const pairingCode = codeInput ? codeInput.value.trim() : '';
     if (!deviceId || !pairingCode) {
-      alert('Please enter both Device ID and Pairing Code from your ESP sketch.');
+      alert('Please enter both Device ID and Pairing Code from your ESP screen.');
       return;
     }
-    localStorage.setItem(key, JSON.stringify({ deviceId, pairingCode }));
+    const deviceObj = { deviceId, pairingCode };
+    localStorage.setItem(key, JSON.stringify(deviceObj));
     if (devInput) devInput.value = '';
     if (codeInput) codeInput.value = '';
     refreshPairingUI();
-    pollLatestVitals();
+    const streamBadge = document.getElementById('vitalsStreamBadge');
+    if (streamBadge) {
+      streamBadge.className = 'vitals-pill vitals-pill-wait';
+      streamBadge.textContent = `🔄 Connecting to ${deviceId}...`;
+    }
+    syncLinkedDeviceToFirestore(activePatientMeta.uid, deviceObj);
+    await pollLatestVitals(true);
   };
 
   globalScope.unlinkPhysicalModel = function unlinkPhysicalModel() {
     const key = getLinkedDeviceStorageKey(activePatientMeta.uid);
     if (key) localStorage.removeItem(key);
+    syncLinkedDeviceToFirestore(activePatientMeta.uid, null);
     refreshPairingUI();
   };
 

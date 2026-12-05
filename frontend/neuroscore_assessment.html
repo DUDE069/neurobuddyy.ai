@@ -930,7 +930,10 @@
 
       console.log('📤 Sending to backend:', payload);
 
-      const response = await fetch('https://neurobuddyy-backend.onrender.com/api/neuroscore/submit', {
+      const apiBase = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+        ? (window.location.port === '5000' ? '' : 'http://127.0.0.1:5000')
+        : 'https://neurobuddyy-ai.onrender.com';
+      const response = await fetch(`${apiBase}/api/neuroscore/submit`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -1061,6 +1064,15 @@
     };
   }
 
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   // DISPLAY RESULTS IN FULLSCREEN MODAL
   function displayResults(result) {
     document.getElementById('totalScore').textContent = result.total_score;
@@ -1069,8 +1081,8 @@
     // Breakdown cards
     const breakdownHTML = Object.entries(result.breakdown).map(([key, value]) => `
       <div class="breakdown-card">
-        <h4>${key.replace('_', ' ')}</h4>
-        <div class="score">${value}<span style="font-size: 1.2rem; color: #9ca3af;">/20</span></div>
+        <h4>${escHtml(key.replace('_', ' '))}</h4>
+        <div class="score">${escHtml(value)}<span style="font-size: 1.2rem; color: #9ca3af;">/20</span></div>
       </div>
     `).join('');
     document.getElementById('breakdownContainer').innerHTML = breakdownHTML;
@@ -1081,7 +1093,7 @@
         <div class="insights-section">
           <h3>💡 What This Means For You:</h3>
           <ul class="simple-insights">
-            ${result.insights.map(i => `<li>${i}</li>`).join('')}
+            ${result.insights.map(i => `<li>${escHtml(i)}</li>`).join('')}
           </ul>
         </div>
       `;
@@ -1095,8 +1107,8 @@
           <h3>✅ What You Can Do:</h3>
           ${result.recommendations.map(rec => `
             <div class="recommendation-card">
-              <h4>${rec.area}</h4>
-              <p>${rec.tip}</p>
+              <h4>${escHtml(rec.area)}</h4>
+              <p>${escHtml(rec.tip)}</p>
             </div>
           `).join('')}
         </div>
@@ -1110,7 +1122,7 @@
         <div class="risk-flags">
           <h3>⚠️ Important Notes:</h3>
           <ul>
-            ${result.risk_flags.map(flag => `<li>${flag}</li>`).join('')}
+            ${result.risk_flags.map(flag => `<li>${escHtml(flag)}</li>`).join('')}
           </ul>
         </div>
       `;

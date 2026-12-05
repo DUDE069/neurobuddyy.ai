@@ -1,6 +1,9 @@
 from flask import Flask, request, jsonify, send_from_directory, Response, make_response
 from flask_cors import CORS
+from flask_limiter import Limiter
+from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
+import hmac
 import json
 import random
 from datetime import datetime
@@ -58,6 +61,21 @@ load_dotenv()
 
 app = Flask(__name__, static_folder='../frontend', static_url_path='')
 app.config['JSON_AS_ASCII'] = False
+
+def _client_ip():
+    xff = request.headers.get("X-Forwarded-For", "")
+    if xff:
+        first = xff.split(",")[0].strip()
+        if first:
+            return first
+    return request.remote_addr or "127.0.0.1"
+
+limiter = Limiter(
+    key_func=_client_ip,
+    app=app,
+    default_limits=[],
+    storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
+)
 
 @app.after_request
 def enforce_utf8_charset(response):
@@ -131,8 +149,7 @@ def add_cors_and_security_headers(response):
         response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS, PATCH'
         response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Accept, X-Requested-With, X-Device-Pairing-Code'
         response.headers['Access-Control-Expose-Headers'] = 'Content-Type'
-    elif not origin:
-        response.headers['Access-Control-Allow-Origin'] = ALLOWED_ORIGINS[0]
+        response.headers['Vary'] = 'Origin'
 
     # Essential Production Security Headers
     response.headers['X-Content-Type-Options'] = 'nosniff'
@@ -140,6 +157,22 @@ def add_cors_and_security_headers(response):
     response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
     response.headers['Permissions-Policy'] = 'camera=(self), microphone=(self), geolocation=(self)'
     response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+    response.headers['Cross-Origin-Opener-Policy'] = 'same-origin-allow-popups'
+    response.headers['Cross-Origin-Resource-Policy'] = 'same-site'
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://unpkg.com https://cdn.jsdelivr.net https://apis.google.com; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
+        "img-src 'self' data: blob: https:; "
+        "media-src 'self' blob: https:; "
+        "connect-src 'self' https: wss:; "
+        "worker-src 'self' blob:; "
+        "frame-src 'self' https://neurobuddyy-ai-7f500.firebaseapp.com https://accounts.google.com https://*.google.com; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "frame-ancestors 'self';"
+    )
     
     return response
 
@@ -196,6 +229,7 @@ def keep_alive_check():
 # ================================
 
 @app.route('/api/neuroscore/submit', methods=['POST', 'OPTIONS'])  # ← Added OPTIONS explicitly
+@limiter.limit("60 per minute")
 def submit_neuroscore():
     """Handle NeuroScore assessment submissions"""
     
@@ -240,12 +274,9 @@ def submit_neuroscore():
         
     except Exception as e:
         print(f"❌ Error in NeuroScore submission: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        
         return jsonify({
             'success': False,
-            'message': f'Server error: {str(e)}'
+            'message': 'An internal error occurred while calculating NeuroScore.'
         }), 500
 
 
@@ -601,8 +632,18 @@ def save_doctors(data):
     return False
 
 def hash_password(password):
-    """Hash password using SHA256"""
-    return hashlib.sha256(password.encode()).hexdigest()
+    """Hash password with salted PBKDF2-SHA256."""
+    return generate_password_hash(password)
+
+
+def verify_password(stored_hash, password):
+    """Verify salted password hash with constant-time legacy SHA-256 fallback."""
+    if not stored_hash or not password:
+        return False
+    if stored_hash.startswith(("pbkdf2:", "scrypt:")):
+        return check_password_hash(stored_hash, password)
+    legacy = hashlib.sha256(password.encode()).hexdigest()
+    return hmac.compare_digest(stored_hash, legacy)
 
 
 
@@ -2590,7 +2631,8 @@ def save_user_location():
         enriched_hospitals = _enrich_hospitals_from_store(hospitals, district=district or "", state=state or "")
         return jsonify({"success": True, "hospital": enriched_hospitals, "message": "Location saved successfully"})
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        logging.exception("Error in /api/save-user-location: %s", e)
+        return jsonify({"success": False, "error": "Unable to save location right now."}), 500
 
 
 @app.route('/api/hospitals/resolve', methods=['GET', 'POST'])
@@ -2651,6 +2693,7 @@ def stream_vitals():
 
 @app.route('/api/emergency-alert', methods=['POST'])
 @app.route('/api/emergency', methods=['POST'])
+@limiter.limit("10 per minute;30 per hour")
 def emergency_alert():
     try:
         data = request.json or {}
@@ -2692,7 +2735,8 @@ def emergency_alert():
             "sms_status": sms_result['status']
         })
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        logging.exception("Error in /api/emergency: %s", e)
+        return jsonify({"success": False, "error": "Unable to dispatch emergency alert. Please dial 108 or 112."}), 500
 
 @app.route('/test', methods=['GET'])
 def test():
@@ -2707,26 +2751,31 @@ def test():
 # ========== DOCTOR AUTHENTICATION API ==========
 
 @app.route('/api/doctor/register', methods=['POST'])
+@limiter.limit("10 per minute")
 def register_doctor():
     """Register new doctor"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
+        for field in ('name', 'email', 'password', 'specialty', 'phone', 'license'):
+            if not str(data.get(field) or '').strip():
+                return jsonify({'success': False, 'message': f'Missing required field: {field}'}), 400
         doctors_db = load_doctors()
+        email_norm = str(data['email']).strip().lower()
         
         # Check if email already exists
         for doc in doctors_db['doctors']:
-            if doc['email'] == data['email']:
+            if str(doc.get('email', '')).strip().lower() == email_norm:
                 return jsonify({'success': False, 'message': 'Email already registered'}), 400
         
         # Create new doctor
         new_doctor = {
             'id': str(uuid.uuid4()),
-            'name': data['name'],
-            'email': data['email'],
-            'password': hash_password(data['password']),
-            'specialty': data['specialty'],
-            'phone': data['phone'],
-            'license': data['license'],
+            'name': str(data['name']).strip(),
+            'email': email_norm,
+            'password': hash_password(str(data['password'])),
+            'specialty': str(data['specialty']).strip(),
+            'phone': str(data['phone']).strip(),
+            'license': str(data['license']).strip(),
             'status': 'available',
             'registered_at': datetime.now().isoformat()
         }
@@ -2748,21 +2797,24 @@ def register_doctor():
         })
     except Exception as e:
         print(f"❌ Registration error: {str(e)}")
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': 'Registration failed. Please try again.'}), 500
 
 @app.route('/api/doctor/login', methods=['POST'])
+@limiter.limit("20 per minute")
 def login_doctor():
     """Login doctor"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
         doctors_db = load_doctors()
         
-        email = data['email']
-        password = hash_password(data['password'])
+        email = str(data.get('email') or '').strip().lower()
+        raw_password = str(data.get('password') or '')
+        if not email or not raw_password:
+            return jsonify({'success': False, 'message': 'Email and password are required'}), 400
         
         # Find doctor
         for doc in doctors_db['doctors']:
-            if doc['email'] == email and doc['password'] == password:
+            if str(doc.get('email', '')).strip().lower() == email and verify_password(doc.get('password', ''), raw_password):
                 print(f"✅ Doctor logged in: {doc['name']} ({doc['email']})")
                 return jsonify({
                     'success': True,
@@ -2781,41 +2833,54 @@ def login_doctor():
         return jsonify({'success': False, 'message': 'Invalid email or password'}), 401
     except Exception as e:
         print(f"❌ Login error: {str(e)}")
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': 'Login failed. Please try again.'}), 500
 
 @app.route('/api/doctor/profile/<doctor_id>', methods=['GET'])
 def get_doctor_profile(doctor_id):
-    """Get doctor profile"""
+    """Get public doctor profile"""
     try:
         doctors_db = load_doctors()
         
         for doc in doctors_db['doctors']:
             if doc['id'] == doctor_id:
-                doc_copy = doc.copy()
-                doc_copy.pop('password')  # Don't send password
-                return jsonify({'success': True, 'doctor': doc_copy})
+                return jsonify({
+                    'success': True,
+                    'doctor': {
+                        'id': doc['id'],
+                        'name': doc.get('name', ''),
+                        'specialty': doc.get('specialty', ''),
+                        'status': doc.get('status', 'offline'),
+                    }
+                })
         
         return jsonify({'success': False, 'message': 'Doctor not found'}), 404
     except Exception as e:
-        return jsonify({'success': False, 'message': str(e)}), 500
+        logging.exception("Error getting doctor profile: %s", e)
+        return jsonify({'success': False, 'message': 'Unable to load doctor profile.'}), 500
 
 @app.route('/api/doctor/status', methods=['POST'])
+@limiter.limit("30 per minute")
 def update_doctor_status():
     """Update doctor status (available, engaged, offline)"""
     try:
-        data = request.json
+        data = request.get_json(silent=True) or {}
+        doctor_id = str(data.get('doctor_id') or '').strip()
+        new_status = str(data.get('status') or '').strip().lower()
+        if new_status not in ('available', 'engaged', 'offline'):
+            return jsonify({'success': False, 'message': 'Invalid status value'}), 400
         doctors_db = load_doctors()
         
         for doc in doctors_db['doctors']:
-            if doc['id'] == data['doctor_id']:
-                doc['status'] = data['status']
+            if doc['id'] == doctor_id:
+                doc['status'] = new_status
                 save_doctors(doctors_db)
-                print(f"✅ Status updated: {doc['name']} -> {data['status']}")
+                print(f"✅ Status updated: {doc['name']} -> {new_status}")
                 return jsonify({'success': True, 'message': 'Status updated'})
         
         return jsonify({'success': False, 'message': 'Doctor not found'}), 404
     except Exception as e:
-        return jsonify({'success': False, 'message': str(e)}), 500
+        logging.exception("Error updating doctor status: %s", e)
+        return jsonify({'success': False, 'message': 'Unable to update status.'}), 500
 
 @app.route('/api/doctor/list', methods=['GET'])
 def list_doctors():
@@ -2834,152 +2899,8 @@ def list_doctors():
         
         return jsonify({'success': True, 'doctors': doctors_list})
     except Exception as e:
-        return jsonify({'success': False, 'message': str(e)}), 500
-    
-# ========== NEUROSCORE FEATURE ==========
-
-def calculate_neuroscore(responses):
-    """
-    Calculate NeuroScore (0-100) from user responses
-    """
-    total_score = 0
-    insights = []
-    risk_flags = []
-    
-    # SLEEP SCORE (20 points)
-    sleep_hours = float(responses.get('sleep_hours', 7))
-    sleep_quality = int(responses.get('sleep_quality', 3))
-    sleep_issues = responses.get('sleep_issues', '')
-    
-    if 7 <= sleep_hours <= 9:
-        sleep_score = 12
-        insights.append("✅ Optimal sleep duration")
-    elif 6 <= sleep_hours < 7 or 9 < sleep_hours <= 10:
-        sleep_score = 8
-        insights.append("⚠️ Sleep could be improved")
-    else:
-        sleep_score = 4
-        risk_flags.append("Poor sleep")
-        insights.append("❌ Inadequate sleep")
-    
-    sleep_score += (sleep_quality * 1.6)
-    if sleep_issues:
-        sleep_score -= 2
-    
-    sleep_score = min(max(sleep_score, 0), 20)
-    total_score += sleep_score
-    
-    # STRESS SCORE (20 points)
-    stress_level = int(responses.get('stress_level', 3))
-    took_breaks = responses.get('took_breaks', False)
-    meditation = responses.get('meditation_done', False)
-    
-    stress_score = (6 - stress_level) * 3.5
-    if took_breaks:
-        stress_score += 3
-    if meditation:
-        stress_score += 2
-    if stress_level >= 4:
-        risk_flags.append("High stress")
-    
-    stress_score = min(stress_score, 20)
-    total_score += stress_score
-    
-    # FOCUS SCORE (20 points)
-    concentration = int(responses.get('concentration', 3))
-    brain_fog = responses.get('brain_fog', False)
-    memory_issues = responses.get('memory_issues', False)
-    
-    focus_score = concentration * 4
-    if brain_fog:
-        focus_score -= 4
-        risk_flags.append("Brain fog")
-    if memory_issues:
-        focus_score -= 3
-    
-    focus_score = max(focus_score, 0)
-    total_score += focus_score
-    
-    # LIFESTYLE SCORE (20 points)
-    exercised = responses.get('exercised', False)
-    exercise_duration = int(responses.get('exercise_duration', 0))
-    meals = int(responses.get('meals_count', 2))
-    water = int(responses.get('water_intake', 4))
-    screen_bed = responses.get('screen_before_bed', False)
-    
-    lifestyle_score = 0
-    if exercised and exercise_duration >= 30:
-        lifestyle_score += 7
-    elif exercised:
-        lifestyle_score += 4
-    
-    lifestyle_score += min(meals * 2, 6)
-    if water >= 8:
-        lifestyle_score += 4
-    elif water >= 6:
-        lifestyle_score += 2
-    
-    if not screen_bed:
-        lifestyle_score += 3
-    
-    lifestyle_score = min(max(lifestyle_score, 0), 20)
-    total_score += lifestyle_score
-    
-    # MENTAL WELLNESS (20 points)
-    mood = int(responses.get('mood_rating', 3))
-    social = responses.get('social_interaction', False)
-    
-    mental_score = mood * 4
-    if social:
-        mental_score = min(mental_score + 3, 20)
-    if mood <= 2:
-        risk_flags.append("Low mood")
-    
-    mental_score = min(mental_score, 20)
-    total_score += mental_score
-    
-    # Determine category
-    total_score = round(total_score)
-    if total_score >= 85:
-        category = "Excellent"
-    elif total_score >= 70:
-        category = "Good"
-    elif total_score >= 55:
-        category = "Fair"
-    elif total_score >= 40:
-        category = "Needs Attention"
-    else:
-        category = "Critical"
-    
-    # Generate recommendations
-    recommendations = []
-    if sleep_score < 12:
-        recommendations.append({"area": "Sleep", "tip": "Aim for 7-9 hours of quality sleep"})
-    if stress_score < 12:
-        recommendations.append({"area": "Stress", "tip": "Practice meditation and take regular breaks"})
-    if focus_score < 12:
-        recommendations.append({"area": "Focus", "tip": "Try cognitive exercises and stay hydrated"})
-    if lifestyle_score < 12:
-        recommendations.append({"area": "Lifestyle", "tip": "Exercise 30 min daily, eat well, drink water"})
-    if mental_score < 12:
-        recommendations.append({"area": "Mental Health", "tip": "Connect with loved ones, seek support if needed"})
-    
-    return {
-        'success': True,
-        'total_score': total_score,
-        'category': category,
-        'breakdown': {
-            'sleep': round(sleep_score, 1),
-            'stress': round(stress_score, 1),
-            'focus': round(focus_score, 1),
-            'lifestyle': round(lifestyle_score, 1),
-            'mental_wellness': round(mental_score, 1)
-        },
-        'insights': insights,
-        'risk_flags': risk_flags,
-        'recommendations': recommendations,
-        'timestamp': datetime.now().isoformat()
-    }
+        logging.exception("Error listing doctors: %s", e)
+        return jsonify({'success': False, 'message': 'Unable to list doctors.'}), 500
 
 # Get NeuroScore history
 @app.route('/api/neuroscore/history/<user_id>', methods=['GET'])
