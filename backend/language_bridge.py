@@ -43,25 +43,35 @@ class LanguageBridge:
     _instance: Optional[LanguageBridge] = None
     _initialized: bool = False
 
+    # Strong Assamese/Axomish markers (strictly classify as axomish -> 'as', never 'hi')
+    STRONG_AXOMISH_MARKERS = {
+        "mor", "muror", "bish", "hoise", "aru", "aaru", "bomi", "bhab",
+        "lagise", "ase", "tumar", "nuhua", "mur", "moi", "bikh", "uthise",
+        "korise", "nohoi", "kenekoi", "keneka", "hise", "bukur", "bukut", "apuni",
+        "ashey", "asoo", "korisu", "korishe", "ghurise", "ghuroni"
+    }
+
     # Assamese & Hindi stopword sets for Romanized Indic Classification
     ASSAMESE_STOPWORDS = {
-        "moi", "tumi", "apuni", "mur", "mor", "tai", "tar", "teor", "amake", "amuk",
-        "jor", "jur", "jwor", "zwar", "jwar", "jwoor",
+        "moi", "tumi", "tumar", "apuni", "apunar", "mur", "mor", "muror", "tai", "tar", "teor", "amake", "amuk",
+        "aru", "aaru", "jor", "jur", "jwor", "zwar", "jwar", "jwoor",
         "bikh", "bik", "bish", "bikhise", "bikhai", "bikhor",
         "uthise", "uthi", "uthisil", "uthisey",
         "ase", "ashey", "asoo", "asa", "asen", "asil",
         "korise", "korishe", "korisu", "kori", "kora", "korok", "korim",
-        "nai", "nohoi", "nao", "kene", "kenekoi", "keneka", "kio", "kiyo", "ki",
+        "nai", "nohoi", "nuhua", "nao", "kene", "kenekoi", "keneka", "kio", "kiyo", "ki",
         "lagise", "lage", "logise", "bhal", "gathit", "deha", "mon",
         "petor", "pet", "matha", "gaa", "bukur", "bukut", "choku", "kan",
+        "bomi", "bhab", "kah", "dingi", "dingir", "ghurise", "ghuroni",
+        "mukh", "beka", "kotha", "kobo", "pora", "rokto", "tej",
         "dhorise", "porise", "khua", "pani", "khuwa", "xohay", "sohay",
-        "hise", "hoise", "hoise", "hobo", "hol", "hoisil"
+        "hise", "hoise", "hobo", "hol", "hoisil"
     }
 
     HINDI_STOPWORDS = {
         "mera", "meri", "mere", "mujhe", "mujhko", "hum", "humko",
         "aap", "tum", "tu", "kya", "kyu", "kyun", "kaise", "kaisa", "kaisi",
-        "hai", "hain", "ho", "hoon", "tha", "thi", "the", "hoga", "hogi",
+        "hai", "hain", "hoon", "tha", "thi",
         "sir", "sar", "sirdard", "dard", "pet", "gala", "bukhar", "khasi", "ulti",
         "chakkar", "thakan", "kamzori", "dawa", "dawai", "ilaj", "seene", "chhati",
         "nahi", "nhi", "mat", "karo", "kare", "karna", "raha", "rahi", "rahe"
@@ -218,7 +228,7 @@ class LanguageBridge:
         if not text or not text.strip():
             return "eng_Latn", "eng_Latn"
 
-        norm_forced = (forced_lang or "").strip().lower()
+        norm_forced = (forced_lang or "").strip().lower().replace("-", "_")
 
         # Unicode script analysis
         beng_count = 0
@@ -253,9 +263,12 @@ class LanguageBridge:
         if not lower_words:
             return "eng_Latn", "eng_Latn"
 
+        strong_axomish_hits = sum(1 for w in lower_words if w in cls.STRONG_AXOMISH_MARKERS)
         axomish_hits = sum(1 for w in lower_words if w in cls.ASSAMESE_STOPWORDS)
         hinglish_hits = sum(1 for w in lower_words if w in cls.HINDI_STOPWORDS)
 
+        if strong_axomish_hits >= 1 and (axomish_hits + strong_axomish_hits) > hinglish_hits:
+            return "axomish", "asm_Beng"
         if axomish_hits > 0 and axomish_hits >= hinglish_hits:
             return "axomish", "asm_Beng"
         if hinglish_hits > 0:
@@ -274,6 +287,176 @@ class LanguageBridge:
         # Keep at most 2 repeats: 'jooor' -> 'joor'
         return re.sub(r"([a-zA-Z])\1{2,}", r"\1\1", text)
 
+    def _resolve_single_clause(
+        self,
+        clause_clean: str,
+        phrases: Dict[str, Any],
+        words_dict: Dict[str, Any],
+    ) -> Tuple[str, Optional[str], List[str]]:
+        """
+        Resolves a single normalized clause using:
+        1. Exact phrase match
+        2. Coverage-aware whole-clause fuzzy match (prevents partial phrase from dropping other symptoms)
+        3. Greedy in-place phrase span substitution + word-by-word resolution
+        """
+        if not clause_clean:
+            return "", None, []
+
+        did_you_mean: List[str] = []
+
+        # 1. Exact clause match
+        if clause_clean in phrases:
+            match_data = phrases[clause_clean]
+            return match_data.get("en", clause_clean), match_data.get("key"), []
+
+        clause_tokens = clause_clean.split()
+
+        # 2. Coverage-aware fuzzy phrase match
+        if phrases and clause_tokens:
+            scored_candidates: List[Tuple[str, float, float]] = []
+            for cand in phrases.keys():
+                cand_tokens = cand.split()
+                len_ratio = min(len(cand_tokens), len(clause_tokens)) / max(1, len(cand_tokens), len(clause_tokens))
+                if len_ratio < 0.55:
+                    continue
+                t_sort = rapidfuzz.fuzz.token_sort_ratio(clause_clean, cand)
+                t_set = rapidfuzz.fuzz.token_set_ratio(clause_clean, cand)
+                combined = (0.65 * t_sort) + (0.35 * t_set * len_ratio)
+                scored_candidates.append((cand, combined, t_sort))
+
+            if scored_candidates:
+                scored_candidates.sort(key=lambda item: item[1], reverse=True)
+                best_match, best_combined, best_sort = scored_candidates[0]
+                if best_combined >= 78.0 or best_sort >= 78.0:
+                    match_data = phrases[best_match]
+                    return match_data.get("en", clause_clean), match_data.get("key"), []
+                elif best_combined >= 62.0:
+                    did_you_mean = [cand for cand, sc, _ in scored_candidates[:3] if sc >= 58.0]
+                    match_data = phrases[best_match]
+                    return match_data.get("en", clause_clean), match_data.get("key"), did_you_mean
+
+        # 3. Greedy in-place span substitution + word-by-word fallback
+        resolved_parts: List[str] = []
+        matched_keys: List[str] = []
+        word_keys = list(words_dict.keys()) if words_dict else []
+        i = 0
+        n = len(clause_tokens)
+
+        while i < n:
+            span_matched = False
+            max_w = min(6, n - i)
+            for w in range(max_w, 1, -1):
+                span = " ".join(clause_tokens[i:i + w])
+                if span in phrases:
+                    m_data = phrases[span]
+                    resolved_parts.append(m_data.get("en", span))
+                    if m_data.get("key"):
+                        matched_keys.append(m_data["key"])
+                    i += w
+                    span_matched = True
+                    break
+
+                # High-confidence same-length span match
+                if phrases:
+                    same_len_cands = [c for c in phrases.keys() if len(c.split()) == w]
+                    if same_len_cands:
+                        best_span, s_score, _ = rapidfuzz.process.extractOne(
+                            span,
+                            same_len_cands,
+                            scorer=rapidfuzz.fuzz.token_sort_ratio,
+                        )
+                        if s_score >= 86.0:
+                            m_data = phrases[best_span]
+                            resolved_parts.append(m_data.get("en", span))
+                            if m_data.get("key"):
+                                matched_keys.append(m_data["key"])
+                            i += w
+                            span_matched = True
+                            break
+
+            if span_matched:
+                continue
+
+            token = clause_tokens[i]
+            if token in self.PROTECTED_ENGLISH_WORDS:
+                resolved_parts.append(token)
+            elif token in words_dict:
+                resolved_parts.append(words_dict[token].get("en", token))
+            elif word_keys:
+                best_word, w_score, _ = rapidfuzz.process.extractOne(
+                    token,
+                    word_keys,
+                    scorer=rapidfuzz.distance.Levenshtein.normalized_similarity,
+                )
+                if (w_score * 100.0) >= 80.0:
+                    resolved_parts.append(words_dict[best_word].get("en", best_word))
+                else:
+                    resolved_parts.append(token)
+            else:
+                resolved_parts.append(token)
+            i += 1
+
+        reconstructed = " ".join(resolved_parts).strip()
+        primary_key = matched_keys[0] if matched_keys else None
+        return reconstructed, primary_key, did_you_mean
+
+    def resolve_romanized_or_fuzzy_detailed(
+        self,
+        text: str,
+        mode: str
+    ) -> Tuple[str, Optional[str], List[str], List[str]]:
+        """
+        Multi-clause aware resolution of Romanized Assamese (Axomish) or Hinglish.
+        Splits on conjunctions ('aru', 'aur', 'and', ',') so multi-symptom sentences
+        preserve ALL symptoms instead of being overwritten by a single phrase match.
+        Returns: (resolved_english, primary_symptom_key, did_you_mean_chips, all_symptom_keys)
+        """
+        # Strip shielded placeholder tokens during matching
+        text_no_ph = re.sub(r"\[\[(?:EMJ|URL)_\d+\]\]", " ", text or "")
+        collapsed = self.collapse_elongated_letters(text_no_ph.lower().strip())
+
+        phrases = self._lexicon.get("phrases", {})
+        words_dict = self._lexicon.get("words", {})
+
+        # Split multi-symptom inputs on conjunctions and clause delimiters
+        raw_clauses = re.split(
+            r"(?:[,;\n]+|\b(?:aru|aaru|aur|and|tatha|evam|kintu|lekin|but)\b)",
+            collapsed,
+            flags=re.IGNORECASE,
+        )
+        clean_clauses: List[str] = []
+        for rc in raw_clauses:
+            c = re.sub(r"[^\w\s]", " ", rc)
+            c = re.sub(r"\s+", " ", c).strip()
+            if c:
+                clean_clauses.append(c)
+
+        if not clean_clauses:
+            return "", None, [], []
+
+        if len(clean_clauses) == 1:
+            en_text, key, dym = self._resolve_single_clause(clean_clauses[0], phrases, words_dict)
+            keys = [key] if key else []
+            return en_text, key, dym, keys
+
+        resolved_clauses: List[str] = []
+        all_keys: List[str] = []
+        all_dym: List[str] = []
+
+        for clause in clean_clauses:
+            en_part, k_part, dym_part = self._resolve_single_clause(clause, phrases, words_dict)
+            if en_part:
+                resolved_clauses.append(en_part)
+            if k_part and k_part not in all_keys:
+                all_keys.append(k_part)
+            for d in dym_part:
+                if d not in all_dym:
+                    all_dym.append(d)
+
+        combined_english = " and ".join(resolved_clauses)
+        primary_key = all_keys[0] if all_keys else None
+        return combined_english, primary_key, all_dym[:3], all_keys
+
     def resolve_romanized_or_fuzzy(
         self,
         text: str,
@@ -284,73 +467,8 @@ class LanguageBridge:
         using phonetic lexicon matching and fuzzy closest-match scoring.
         Returns: (resolved_english, symptom_key, did_you_mean_chips)
         """
-        clean_text = self.collapse_elongated_letters(text.lower().strip())
-        clean_text = re.sub(r"[^\w\s]", " ", clean_text)
-        clean_text = re.sub(r"\s+", " ", clean_text).strip()
-
-        did_you_mean: List[str] = []
-        phrases = self._lexicon.get("phrases", {})
-
-        # Step 1: Direct phrase lookup in lexicon
-        if clean_text in phrases:
-            match_data = phrases[clean_text]
-            return match_data.get("en", clean_text), match_data.get("key"), []
-
-        # Step 2: High-confidence fuzzy phrase match
-        if phrases:
-            candidate_keys = list(phrases.keys())
-            best_match, score, _ = rapidfuzz.process.extractOne(
-                clean_text,
-                candidate_keys,
-                scorer=rapidfuzz.fuzz.token_set_ratio
-            )
-            if score >= 85.0:
-                match_data = phrases[best_match]
-                return match_data.get("en", clean_text), match_data.get("key"), []
-            elif 68.0 <= score < 85.0:
-                # Top 3 closest candidates for 'Did you mean' chip bar
-                top_3 = rapidfuzz.process.extract(
-                    clean_text,
-                    candidate_keys,
-                    scorer=rapidfuzz.fuzz.token_set_ratio,
-                    limit=3
-                )
-                did_you_mean = [cand[0] for cand in top_3 if cand[1] >= 60.0]
-                # Still use top match as best effort
-                match_data = phrases[best_match]
-                return match_data.get("en", clean_text), match_data.get("key"), did_you_mean
-
-        # Step 3: Word-by-word resolution with code-mixed protection
-        words_dict = self._lexicon.get("words", {})
-        tokens = clean_text.split()
-        resolved_words: List[str] = []
-
-        for token in tokens:
-            if token in self.PROTECTED_ENGLISH_WORDS:
-                resolved_words.append(token)
-                continue
-
-            if token in words_dict:
-                # Use mapped english or native word
-                w_info = words_dict[token]
-                resolved_words.append(w_info.get("en", token))
-                continue
-
-            # Fuzzy match token against word lexicon
-            if words_dict:
-                best_word, w_score, _ = rapidfuzz.process.extractOne(
-                    token,
-                    list(words_dict.keys()),
-                    scorer=rapidfuzz.distance.Levenshtein.normalized_similarity
-                )
-                if (w_score * 100.0) >= 80.0:
-                    resolved_words.append(words_dict[best_word].get("en", best_word))
-                    continue
-
-            resolved_words.append(token)
-
-        reconstructed = " ".join(resolved_words)
-        return reconstructed, None, did_you_mean
+        resolved_en, primary_key, dym, _ = self.resolve_romanized_or_fuzzy_detailed(text, mode)
+        return resolved_en, primary_key, dym
 
     # =========================================================================
     # 4. PRE-TRANSLATION HYGIENE (NATIVE ASSAMESE & DEVANAGARI)
@@ -561,18 +679,19 @@ class LanguageBridge:
         return feed
 
     def _infer_single_sentence_onnx(self, text: str, src_lang: str = "asm_Beng", max_tokens: int = 128) -> str:
-        if not self._onnx_sessions_loaded and not self._can_load_onnx():
+        if not self._can_load_onnx():
             bhashini_out = self._translate_via_bhashini(text, src_lang=src_lang, tgt_lang="en")
             if bhashini_out:
                 return bhashini_out
             logger.warning("Skipping local 200M ONNX load on low-memory/Render host to avoid 512MB OOM.")
             return text
 
-        try:
-            self._init_onnx_sessions()
-        except (MemoryError, Exception) as exc:
-            logger.warning("ONNX session load skipped/failed (%s); returning fallback text.", exc)
-            return text
+        if not self._onnx_sessions_loaded:
+            try:
+                self._init_onnx_sessions()
+            except (MemoryError, Exception) as exc:
+                logger.warning("ONNX session load skipped/failed (%s); returning fallback text.", exc)
+                return text
 
         prompt = f"{src_lang} eng_Latn {text}"
         encoded = self._src_tokenizer.encode(prompt)
@@ -749,12 +868,14 @@ class LanguageBridge:
             }
 
         symptom_key: Optional[str] = None
+        symptom_keys: List[str] = []
         did_you_mean: List[str] = []
 
         # Step 4: Romanized Assamese (Axomish) / Hinglish Resolution
         if mode in ("axomish", "hinglish"):
-            resolved_en, key, dym = self.resolve_romanized_or_fuzzy(shielded_text, mode=mode)
+            resolved_en, key, dym, all_keys = self.resolve_romanized_or_fuzzy_detailed(shielded_text, mode=mode)
             symptom_key = key
+            symptom_keys = all_keys
             did_you_mean = dym
 
             # If resolved_en successfully matched a canonical phrase, unshield and return
@@ -770,11 +891,28 @@ class LanguageBridge:
                     "bypassed": False,
                     "latency_ms": round(lat_ms, 2),
                     "symptom_key": symptom_key,
+                    "symptom_keys": symptom_keys,
                     "did_you_mean": did_you_mean,
                     "engine": "phonetic_lexicon",
                 }
-            # Otherwise use resolved_en as the cleaned normalized text for model translation
+            # Otherwise use resolved_en as the cleaned normalized text; if pure ASCII English, skip Indic->En model
             text_to_translate = resolved_en
+            if not any(ord(ch) > 127 for ch in text_to_translate):
+                final_english = self.unshield_emojis_and_formatting(text_to_translate, placeholders)
+                lat_ms = (time.perf_counter() - t0) * 1000.0
+                return {
+                    "ok": True,
+                    "original_text": raw_text,
+                    "english_text": final_english or raw_str,
+                    "detected_mode": mode,
+                    "detected_lang": script_code,
+                    "bypassed": False,
+                    "latency_ms": round(lat_ms, 2),
+                    "symptom_key": symptom_key,
+                    "symptom_keys": symptom_keys,
+                    "did_you_mean": did_you_mean,
+                    "engine": "phonetic_lexicon",
+                }
         else:
             text_to_translate = shielded_text
 
@@ -803,6 +941,7 @@ class LanguageBridge:
             "bypassed": False,
             "latency_ms": round(lat_ms, 2),
             "symptom_key": symptom_key,
+            "symptom_keys": symptom_keys,
             "did_you_mean": did_you_mean,
             "engine": self.engine,
         }
@@ -817,7 +956,8 @@ class LanguageBridge:
         self,
         english_text: str,
         target_lang: str,
-        symptom_key: Optional[str] = None
+        symptom_key: Optional[str] = None,
+        symptom_keys: Optional[List[str]] = None,
     ) -> str:
         """
         Translates backend English response into user's selected language
@@ -827,12 +967,26 @@ class LanguageBridge:
         if not english_text:
             return ""
 
-        norm_target = (target_lang or "").strip().lower()
-        if norm_target in ("en", "eng", "eng_latn", "english", "auto", ""):
+        norm_target = (target_lang or "").strip().lower().replace("-", "_")
+        if norm_target in ("en", "eng", "en_in", "en_us", "eng_latn", "english", "auto", ""):
             return self.heal_text(english_text)
 
-        # 1. Curated authentic clinical translations from lexicon
+        lang_key = "as" if norm_target in ("as", "asm", "as_in", "asm_beng", "axomish", "assamese") else "hi"
+
+        # 1. Curated authentic clinical translations from lexicon (multi-symptom aware)
         symptom_trans = self._lexicon.get("symptom_translations", {})
+        if symptom_keys and len(symptom_keys) > 1:
+            translated_blocks: List[str] = []
+            seen_blocks = set()
+            for sk in symptom_keys:
+                if sk in symptom_trans and lang_key in symptom_trans[sk]:
+                    block = symptom_trans[sk][lang_key]
+                    if block not in seen_blocks:
+                        seen_blocks.add(block)
+                        translated_blocks.append(block)
+            if translated_blocks:
+                return "\n\n".join(translated_blocks)
+
         inferred_key = symptom_key
         if not inferred_key:
             lower_en = english_text.lower()
@@ -846,7 +1000,6 @@ class LanguageBridge:
 
         if inferred_key and inferred_key in symptom_trans:
             key_data = symptom_trans[inferred_key]
-            lang_key = "as" if norm_target in ("as", "asm", "asm_beng", "assamese") else "hi"
             if lang_key in key_data:
                 return key_data[lang_key]
 
@@ -855,7 +1008,7 @@ class LanguageBridge:
         shielded, placeholders = self.shield_emojis_and_formatting(healed)
 
         # Option B: Cloud Bhashini translation
-        tgt_code = "as" if norm_target in ("as", "asm", "asm_beng", "assamese") else "hi"
+        tgt_code = lang_key
         if self.bhashini_api_key:
             cloud_out = self._translate_via_bhashini(shielded, src_lang="en", tgt_lang=tgt_code)
             if cloud_out:

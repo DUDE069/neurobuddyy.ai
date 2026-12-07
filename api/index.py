@@ -25,17 +25,38 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 try:
-    from api.ai_fallback_adapter import ai_fallback_adapter
+    from api.ai_fallback_adapter import ai_fallback_adapter, detect_red_flags
 except ImportError:
-    from ai_fallback_adapter import ai_fallback_adapter
+    from ai_fallback_adapter import ai_fallback_adapter, detect_red_flags
 
 try:
-    from backend.language_bridge import language_bridge
+    from api.language_bridge import language_bridge
 except ImportError:
     try:
-        from api.language_bridge import language_bridge
+        from backend.language_bridge import language_bridge
     except ImportError:
         from language_bridge import language_bridge
+
+try:
+    from api.chat_pipeline import (
+        FAQSearchIndex,
+        extract_active_symptom_from_history,
+        is_vague_followup_query,
+        is_personalized_query,
+        build_health_context_note,
+        build_targeted_followup_response,
+        normalize_target_lang,
+    )
+except ImportError:
+    from chat_pipeline import (
+        FAQSearchIndex,
+        extract_active_symptom_from_history,
+        is_vague_followup_query,
+        is_personalized_query,
+        build_health_context_note,
+        build_targeted_followup_response,
+        normalize_target_lang,
+    )
 
 try:
     from api.vitals_monitor import vitals_store
@@ -161,11 +182,15 @@ def handle_429(e):
 # ============================================
 @app.route('/api/health', methods=['GET', 'OPTIONS'])
 def health_check():
-    """Simple health check to test CORS"""
+    """Simple health check to test CORS and expose safe AI diagnostics"""
+    ai_status = ai_fallback_adapter.get_status()
     return jsonify({
         'status': 'healthy',
         'message': 'CORS is working!',
-        'timestamp': datetime.now().isoformat()
+        'timestamp': datetime.now().isoformat(),
+        'ai_provider_configured': ai_status['ai_provider_configured'],
+        'ai_model': ai_status['ai_model'],
+        'last_ai_error_code': ai_status['last_ai_error_code'],
     }), 200
 
 
@@ -630,6 +655,7 @@ for q in questions_database:
     })
 unique_words = list(unique_words)
 print(f"⚡ Precomputed {len(unique_words)} unique words in {time.time() - start_time:.4f}s.")
+faq_fts_index = FAQSearchIndex(questions_database)
 def check_greeting(user_input):
     if not greetings_database:
         return None
@@ -2136,151 +2162,241 @@ def chat():
     data = request.get_json(silent=True) or {}
     raw_text = (data.get("text") or "").strip()
     forced_lang = data.get("src_lang")
+    history = data.get("history") if isinstance(data.get("history"), list) else []
+    neuroscore = data.get("neuroscore") if isinstance(data.get("neuroscore"), dict) else None
+    vitals = data.get("vitals") if isinstance(data.get("vitals"), dict) else None
+    device_id = (data.get("deviceId") or "").strip()
+    pairing_code = (data.get("pairingCode") or "").strip()
 
     if not raw_text:
         return jsonify({"ok": False, "error": "'text' field is required"}), 400
 
-    # ── Step 0A: Language Bridge Translation (Universal Multi-Script -> Plain English) ──
-    bridge_res = language_bridge.to_plain_english(raw_text, selected_lang=forced_lang)
-    text = bridge_res.get("english_text") or raw_text
-    lex_key = bridge_res.get("symptom_key")
+    # Resolve linked vitals from store if deviceId + pairingCode were supplied
+    if vitals is None and device_id and pairing_code:
+        v_payload, v_status = vitals_store.get_latest(device_id=device_id, pairing_code=pairing_code)
+        if v_status == 200 and isinstance(v_payload.get("reading"), dict):
+            vitals = v_payload["reading"]
 
-    target_lang = forced_lang or (
-        "as" if bridge_res.get("detected_mode") in ("axomish", "asm_Beng") else (
-            "hi" if bridge_res.get("detected_mode") in ("hinglish", "hin_Deva") else "en"
-        )
-    )
+    health_context_note = build_health_context_note(neuroscore, vitals)
 
     label_map = {
         "critical": "Critical / Emergency",
         "moderate": "Consult a Doctor",
         "mild":     "Minor / Self-Care",
-        "none":     "Information"
+        "unknown":  "Follow-Up Needed",
+        "none":     "Information",
     }
+    severity_code_map = {
+        "critical": "EMERGENCY",
+        "moderate": "MODERATE",
+        "mild":     "MILD",
+        "unknown":  "INFO",
+        "none":     "INFO",
+    }
+
+    # ── PRIORITY 1A: Typo-tolerant Emergency Red-Flag Detection (before static/FAQ lookups) ──
+    raw_red_flag = detect_red_flags(raw_text)
+    if raw_red_flag is not None:
+        prelim_mode, prelim_script = language_bridge.detect_mode_and_script(raw_text, forced_lang=forced_lang)
+        rf_target_lang = normalize_target_lang(forced_lang, prelim_mode)
+        rf_key = raw_red_flag["symptom_key"]
+        rf_en = raw_red_flag["response"]
+        rf_local = language_bridge.to_target_language(rf_en, target_lang=rf_target_lang, symptom_key=rf_key)
+        return jsonify({
+            "ok":               True,
+            "is_emergency":     True,
+            "severity":         "EMERGENCY",
+            "triage_level":     "critical",
+            "label":            "Critical / Emergency",
+            "response":         rf_local,
+            "english_response": rf_en,
+            "selected_lang":    rf_target_lang,
+            "symptom_key":      rf_key,
+            "matched_phrase":   raw_red_flag.get("matched_term"),
+            "source":           "red_flag_detector",
+            "translation_meta": {
+                "ok": True,
+                "original_text": raw_text,
+                "english_text": raw_text,
+                "detected_mode": prelim_mode,
+                "detected_lang": prelim_script,
+                "bypassed": prelim_mode == "eng_Latn",
+                "symptom_key": rf_key,
+            },
+            "suggestions":      [],
+        })
+
+    # ── Step 0A: Language Bridge Translation (Universal Multi-Script -> Plain English) ──
+    bridge_res = language_bridge.to_plain_english(raw_text, selected_lang=forced_lang)
+    text = bridge_res.get("english_text") or raw_text
+    lex_key = bridge_res.get("symptom_key")
+    lex_keys = bridge_res.get("symptom_keys") or ([lex_key] if lex_key else [])
+
+    target_lang = normalize_target_lang(forced_lang, bridge_res.get("detected_mode"))
 
     def _format_reply(
         response_en: str,
         triage_level: str = "none",
         is_emergency: bool = False,
-        label: str = "Information",
+        label: Optional[str] = None,
         symptom_key: Optional[str] = None,
+        symptom_keys: Optional[List[str]] = None,
         matched_phrase: Optional[str] = None,
-        source: str = "knowledge_base"
+        source: str = "knowledge_base",
+        severity: Optional[str] = None,
     ):
         localized_response = language_bridge.to_target_language(
-            response_en, target_lang=target_lang, symptom_key=symptom_key
+            response_en,
+            target_lang=target_lang,
+            symptom_key=symptom_key,
+            symptom_keys=symptom_keys,
         )
-        return jsonify({
+        full_en = response_en
+        full_local = localized_response
+        if health_context_note and not is_emergency and source != "ai_fallback" and source != "greeting":
+            full_en = f"{response_en}\n\n{health_context_note}"
+            full_local = f"{localized_response}\n\n{health_context_note}"
+
+        resolved_sev = severity or ("EMERGENCY" if is_emergency else severity_code_map.get(triage_level, "INFO"))
+        resolved_label = label or label_map.get(triage_level, "Information")
+        payload = {
             "ok":               True,
             "is_emergency":     is_emergency,
+            "severity":         resolved_sev,
             "triage_level":     triage_level,
-            "label":            label,
-            "response":         localized_response,
-            "english_response": response_en,
+            "label":            resolved_label,
+            "response":         full_local,
+            "english_response": full_en,
             "selected_lang":    target_lang,
             "symptom_key":      symptom_key,
             "matched_phrase":   matched_phrase,
             "source":           source,
             "translation_meta": bridge_res,
-            "suggestions":      bridge_res.get("did_you_mean", [])
-        })
+            "suggestions":      bridge_res.get("did_you_mean", []),
+        }
+        if neuroscore or vitals:
+            payload["health_context"] = {"neuroscore": neuroscore, "vitals": vitals}
+        return jsonify(payload)
 
-    # Step 0: Greeting passthrough
-    if lex_key == "greeting":
-        greeting_resp = check_greeting("hello") or "👋 Hello! I am NeuroBuddyy.AI. Please describe your health symptoms or ask a medical question!"
-        return _format_reply(greeting_resp, label="Greeting", source="greeting", symptom_key="greeting")
-
-    greeting_resp = check_greeting(text.lower())
-    if greeting_resp:
-        return _format_reply(greeting_resp, label="Greeting", source="greeting", symptom_key="greeting")
-
-    # Step 0B: Lexicon direct symptom match (Fast high-accuracy path)
-    if lex_key and lex_key in _SYMPTOM_INFO:
-        sev, resp_text = _SYMPTOM_INFO[lex_key]
-        emer = lex_key in _CRITICAL_SYMPTOMS
+    # ── PRIORITY 1B: Red-Flag Check on Translated English Text ────────────────
+    translated_red_flag = detect_red_flags(text)
+    if translated_red_flag is not None:
         return _format_reply(
-            resp_text,
-            triage_level=sev,
+            translated_red_flag["response"],
+            triage_level="critical",
+            is_emergency=True,
+            severity="EMERGENCY",
+            label="Critical / Emergency",
+            symptom_key=translated_red_flag["symptom_key"],
+            matched_phrase=translated_red_flag.get("matched_term"),
+            source="red_flag_detector",
+        )
+
+    # ── Step 0B: Extract active symptom from history + classify follow-up/personalized queries ──
+    history_sym_key, history_sym_phrase = extract_active_symptom_from_history(
+        history, _extract_symptom_from_text, extract_medical_keywords
+    )
+    direct_symptom_key, direct_matched_phrase = _extract_symptom_from_text(text)
+    personalized = is_personalized_query(text, neuroscore=neuroscore, vitals=vitals)
+    vague_followup = is_vague_followup_query(text, direct_symptom_key or lex_key)
+    active_symptom_phrase = history_sym_phrase or (
+        (direct_matched_phrase or direct_symptom_key.replace("_", " ")) if direct_symptom_key else None
+    )
+
+    # ── Step 0C: Greeting passthrough ───────────────────────────────────────
+    if not personalized and not vague_followup:
+        if lex_key == "greeting":
+            greeting_resp = check_greeting("hello") or "👋 Hello! I am NeuroBuddyy.AI. Please describe your health symptoms or ask a medical question!"
+            return _format_reply(greeting_resp, label="Greeting", source="greeting", symptom_key="greeting")
+
+        greeting_resp = check_greeting(text.lower())
+        if greeting_resp:
+            return _format_reply(greeting_resp, label="Greeting", source="greeting", symptom_key="greeting")
+
+    # ── Step 0D: Route Personalized / Follow-up Queries to Active LLM First ──
+    if ai_fallback_adapter.is_active() and (personalized or (vague_followup and (history or neuroscore or vitals))):
+        llm_res = ai_fallback_adapter.route_query(
+            text,
+            context={
+                "history": history,
+                "neuroscore": neuroscore,
+                "vitals": vitals,
+                "active_symptom": active_symptom_phrase,
+            },
+        )
+        if llm_res.get("ok") and llm_res.get("source") == "ai_fallback":
+            return _format_reply(
+                llm_res.get("response", ""),
+                triage_level="mild",
+                label="AI Health Assistant",
+                symptom_key=history_sym_key or direct_symptom_key,
+                source="ai_fallback",
+            )
+
+    # ── Step 0E: Lexicon direct symptom match (single or multi-symptom) ──────
+    valid_lex_keys = [k for k in lex_keys if k in _SYMPTOM_INFO]
+    if valid_lex_keys:
+        sev_rank = {"critical": 3, "moderate": 2, "mild": 1}
+        best_sev = max((_SYMPTOM_INFO[k][0] for k in valid_lex_keys), key=lambda s: sev_rank.get(s, 0))
+        combined_resp = "\n\n".join(_SYMPTOM_INFO[k][1] for k in dict.fromkeys(valid_lex_keys))
+        emer = any(k in _CRITICAL_SYMPTOMS for k in valid_lex_keys)
+        return _format_reply(
+            combined_resp,
+            triage_level=best_sev,
             is_emergency=emer,
-            label=label_map.get(sev, sev.title()),
-            symptom_key=lex_key,
+            label=label_map.get(best_sev, best_sev.title()),
+            symptom_key=valid_lex_keys[0],
+            symptom_keys=valid_lex_keys,
             matched_phrase=bridge_res.get("original_text"),
-            source="phonetic_lexicon"
+            source="phonetic_lexicon",
         )
 
-    # Step 1.5: General Knowledge Base Lookup (Exact/Fuzzy match)
-    import re, difflib
-    clean_question = text.lower().strip()
-    clean_question = re.sub(r'[^\w\s]', '', clean_question)
-    
-    kb_match = None
-    # Try exact match first
-    for q_dict in questions_cleaned:
-        if q_dict['clean'] == clean_question:
-            kb_match = q_dict['orig'].get('answer')
-            break
-            
-    # Try fuzzy match if no exact match
-    if not kb_match and clean_question:
-        search_words = clean_question.split()
-        corrected_words = set()
-        for w in search_words:
-            if w in unique_words:
-                corrected_words.add(w)
-            else:
-                best = difflib.get_close_matches(w, unique_words, n=1, cutoff=0.7)
-                if best:
-                    corrected_words.add(best[0])
-                    
-        if corrected_words:
-            best_score = 0
-            best_q = None
-            for q_dict in questions_cleaned:
-                q_clean = q_dict['clean']
-                
-                # Substring check
-                if clean_question in q_clean:
-                    kb_match = q_dict['orig'].get('answer')
-                    break
-                    
-                common = corrected_words.intersection(q_dict['words_set'])
-                if common:
-                    normalized_score = len(common) / max(1, len(search_words))
-                    ratio = difflib.SequenceMatcher(None, clean_question, q_clean).ratio()
-                    final_score = normalized_score + (ratio * 0.1)
-                    if (final_score >= 0.75 or ratio >= 0.75) and final_score > best_score:
-                        best_score = final_score
-                        best_q = q_dict['orig'].get('answer')
-            
-            if not kb_match and best_q:
-                kb_match = best_q
-                
-    if kb_match:
-        return _format_reply(
-            kb_match,
-            triage_level="none",
-            is_emergency=False,
-            label="Information",
-            source="general_knowledge"
-        )
-
-    # Step 1: Synonym → canonical key lookup
-    symptom_key, matched_phrase = _extract_symptom_from_text(text)
-
-    if symptom_key and symptom_key in _SYMPTOM_INFO:
-        severity, response_text = _SYMPTOM_INFO[symptom_key]
-        is_emergency = symptom_key in _CRITICAL_SYMPTOMS
+    # ── Step 1: Synonym -> canonical key lookup ─────────────────────────────
+    if direct_symptom_key and direct_symptom_key in _SYMPTOM_INFO:
+        severity, response_text = _SYMPTOM_INFO[direct_symptom_key]
+        is_emergency = direct_symptom_key in _CRITICAL_SYMPTOMS
         return _format_reply(
             response_text,
             triage_level=severity,
             is_emergency=is_emergency,
             label=label_map.get(severity, severity.title()),
-            symptom_key=symptom_key,
-            matched_phrase=matched_phrase,
-            source="knowledge_base"
+            symptom_key=direct_symptom_key,
+            matched_phrase=direct_matched_phrase,
+            source="knowledge_base",
         )
 
-    # Step 2: NLP keyword extraction → try each keyword against synonym map
+    # ── Step 1.5: Context-Aware FTS5 + RapidFuzz FAQ Lookup with Strict Threshold ──
+    fts_query = f"{history_sym_phrase} {text}".strip() if (vague_followup and history_sym_phrase) else text
+    fts_hit = faq_fts_index.search(
+        fts_query,
+        active_symptom=history_sym_phrase if vague_followup else None,
+        min_score=70.0,
+    )
+    if fts_hit and fts_hit.get("answer"):
+        return _format_reply(
+            fts_hit["answer"],
+            triage_level="none",
+            is_emergency=False,
+            label="Information",
+            symptom_key=history_sym_key,
+            source="general_knowledge",
+        )
+
+    # If follow-up or personalized query did not meet FTS5 threshold, respond cleanly with targeted follow-up
+    if vague_followup or (personalized and (neuroscore or vitals)):
+        followup_text, followup_triage, followup_label = build_targeted_followup_response(
+            history_sym_phrase, neuroscore=neuroscore, vitals=vitals
+        )
+        return _format_reply(
+            followup_text,
+            triage_level=followup_triage,
+            is_emergency=False,
+            label=followup_label,
+            symptom_key=history_sym_key,
+            source="targeted_followup",
+        )
+
+    # ── Step 2: NLP keyword extraction → try each keyword against synonym map ──
     extracted_kws = extract_medical_keywords(text)
 
     if extracted_kws:
@@ -2296,10 +2412,9 @@ def chat():
                     label=label_map.get(severity, severity.title()),
                     symptom_key=sym_key,
                     matched_phrase=phrase,
-                    source="knowledge_base"
+                    source="knowledge_base",
                 )
 
-        # Keywords found but no knowledge-base match → use _keyword_triage
         tr = _keyword_triage(text)
         level_to_triage = {
             "EMERGENCY":    ("critical", True,  "Critical / Emergency"),
@@ -2314,11 +2429,19 @@ def chat():
             triage_level=sev,
             is_emergency=emer,
             label=lbl,
-            source="triage_fallback"
+            source="triage_fallback",
         )
 
-    # Step 3: Nothing detected in DB / triage -> Hybrid Routing Layer (AI Fallback Hook)
-    ai_result = ai_fallback_adapter.route_query(text)
+    # ── Step 3: Hybrid Routing Layer (AI Fallback Hook) ─────────────────────
+    ai_result = ai_fallback_adapter.route_query(
+        text,
+        context={
+            "history": history,
+            "neuroscore": neuroscore,
+            "vitals": vitals,
+            "active_symptom": active_symptom_phrase,
+        },
+    )
     ai_resp = ai_result.get("response", "")
     return _format_reply(ai_resp, label="AI Assistance", source=ai_result.get("source", "ai_fallback"))
 
@@ -3035,9 +3158,16 @@ def api_translate():
 @app.route('/api/translate-status', methods=['GET'])
 def api_translate_status():
     """
-    Returns hardware safety, telemetry, and runtime configuration of the bridge.
+    Returns hardware safety, telemetry, and runtime configuration of the bridge + AI diagnostics.
     """
-    return jsonify(language_bridge.get_status())
+    status = language_bridge.get_status()
+    ai_status = ai_fallback_adapter.get_status()
+    status.update({
+        "ai_provider_configured": ai_status["ai_provider_configured"],
+        "ai_model": ai_status["ai_model"],
+        "last_ai_error_code": ai_status["last_ai_error_code"],
+    })
+    return jsonify(status)
 
 
 if __name__ == '__main__':

@@ -955,6 +955,15 @@
 
       if (result.success || result.total_score !== undefined) {
         try {
+          localStorage.setItem('neurobuddy_latest_neuroscore', JSON.stringify({
+            score: result.total_score,
+            category: result.category,
+            breakdown: result.breakdown || {},
+            risk_flags: result.risk_flags || [],
+            timestamp: new Date().toISOString()
+          }));
+        } catch (_) {}
+        try {
           await addDoc(collection(db, 'neuroscores'), {
             userId: currentUser.uid,
             userEmail: currentUser.email,

@@ -10031,7 +10031,11 @@ function showEmergencyModal(type, title, message) {
     session.messages.forEach(msg => {
       const div = document.createElement('div');
       div.className = msg.sender === 'user' ? 'user-msg' : 'bot-msg';
-      div.textContent = msg.text;
+      if (msg.sender === 'bot' && typeof window.formatBotMarkdown === 'function') {
+        div.innerHTML = window.formatBotMarkdown(msg.text);
+      } else {
+        div.textContent = msg.text;
+      }
       chatWindow.appendChild(div);
     });
     
@@ -10095,11 +10099,23 @@ async function openNeuroHistoryPanel() {
     }
 
     let html = '';
+    let cachedLatestNeuro = false;
     snap.forEach(docSnap => {
       const d = docSnap.data();
       const ts = d.timestamp?.toDate ? d.timestamp.toDate() : null;
       const dateText = ts ? ts.toLocaleString() : 'Unknown date';
       const score = d.score ?? d.total_score ?? '--';
+      if (!cachedLatestNeuro && score !== '--') {
+        cachedLatestNeuro = true;
+        try {
+          localStorage.setItem('neurobuddy_latest_neuroscore', JSON.stringify({
+            score: score,
+            category: d.category || '',
+            risk_flags: d.risk_flags || [],
+            timestamp: ts ? ts.toISOString() : null
+          }));
+        } catch (_) {}
+      }
 
       html += `
         <div class="neuro-history-item">
@@ -10515,6 +10531,56 @@ function handleFileUpload(event) {
     }[tag] || tag));
   }
 
+  function formatBotMarkdown(str) {
+    if (!str) return '';
+    const escaped = escapeHtml(String(str));
+    return escaped
+      .replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>');
+  }
+  window.formatBotMarkdown = formatBotMarkdown;
+
+  function _collectChatContextPayload() {
+    const history = [];
+    if (chatWindow) {
+      chatWindow.querySelectorAll(':scope > div').forEach(div => {
+        if (div.id === 'chat-loading-msg' || div.classList.contains('suggestion-box')) return;
+        if (div.classList.contains('user-msg')) {
+          const clone = div.cloneNode(true);
+          clone.querySelectorAll('.translation-transparency-pill').forEach(el => el.remove());
+          const t = (clone.textContent || '').trim();
+          if (t) history.push({ role: 'user', text: t });
+        } else if (div.classList.contains('bot-msg')) {
+          const contentEl = div.querySelector('.bot-content-text');
+          const t = ((contentEl ? contentEl.textContent : div.textContent) || '').trim();
+          if (t) history.push({ role: 'assistant', text: t });
+        }
+      });
+    }
+    let neuroscore = null;
+    try {
+      const rawNs = localStorage.getItem('neurobuddy_latest_neuroscore');
+      if (rawNs) neuroscore = JSON.parse(rawNs);
+    } catch (_) {}
+
+    let linkedDevice = null;
+    try {
+      const uid = window.firebaseAuth?.currentUser?.uid;
+      if (uid) {
+        const rawDev = localStorage.getItem(`neurobuddy_linked_device_${uid}`);
+        if (rawDev) linkedDevice = JSON.parse(rawDev);
+      }
+    } catch (_) {}
+
+    return {
+      history: history.slice(-8),
+      neuroscore,
+      vitals: window._latestVitalsReading || null,
+      deviceId: linkedDevice?.deviceId,
+      pairingCode: linkedDevice?.pairingCode,
+    };
+  }
+
   async function sendMessage() {
     if (window._isSendingMessage) {
       console.warn('[Chat] Debounced duplicate send submission.');
@@ -10542,6 +10608,8 @@ function handleFileUpload(event) {
 
     topTypingBox.classList.remove('active');
     suggestionsBox.classList.remove('active');
+
+    const chatContext = _collectChatContextPayload();
 
     // UI: User message bubble
     const userMsg = document.createElement("div");
@@ -10587,7 +10655,12 @@ function handleFileUpload(event) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text: userText,
-          src_lang: selectedLang === 'auto' ? undefined : selectedLang
+          src_lang: selectedLang === 'auto' ? undefined : selectedLang,
+          history: chatContext.history,
+          neuroscore: chatContext.neuroscore || undefined,
+          vitals: chatContext.vitals || undefined,
+          deviceId: chatContext.deviceId || undefined,
+          pairingCode: chatContext.pairingCode || undefined
         })
       });
 
@@ -10638,7 +10711,7 @@ function handleFileUpload(event) {
 
       const contentSpan = document.createElement("span");
       contentSpan.className = "bot-content-text";
-      contentSpan.innerHTML = badgeTxt + primaryText.replace(/\n/g, '<br>');
+      contentSpan.innerHTML = badgeTxt + formatBotMarkdown(primaryText);
       botMsg.appendChild(contentSpan);
 
       // ── Optional 'Show English / Original' toggle pill ────────────
@@ -10652,10 +10725,10 @@ function handleFileUpload(event) {
         toggleBtn.onclick = () => {
           showingEnglish = !showingEnglish;
           if (showingEnglish) {
-            contentSpan.innerHTML = badgeTxt + englishText.replace(/\n/g, '<br>');
+            contentSpan.innerHTML = badgeTxt + formatBotMarkdown(englishText);
             toggleBtn.textContent = "🌐 Show " + (data.selected_lang === 'as' ? "অসমীয়া" : (data.selected_lang === 'hi' ? "हिन्दी" : "Original"));
           } else {
-            contentSpan.innerHTML = badgeTxt + primaryText.replace(/\n/g, '<br>');
+            contentSpan.innerHTML = badgeTxt + formatBotMarkdown(primaryText);
             toggleBtn.textContent = "🌐 Show English";
           }
         };
@@ -15568,6 +15641,7 @@ function callAmbulanceNow() {
 
   function renderVitalsDashboard(reading, analysis, serverTimeMs) {
     latestReading = reading;
+    globalScope._latestVitalsReading = reading;
     const serverAgeMs = (typeof serverTimeMs === 'number' && typeof reading.receivedAtMs === 'number')
       ? Math.max(0, serverTimeMs - reading.receivedAtMs)
       : 0;
