@@ -174,6 +174,8 @@ def add_cors_and_security_headers(response):
         "frame-ancestors 'self';"
     )
     
+    if request.path == '/service-worker.js':
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return response
 
 # Standardized Error Handlers (prevent stack trace leak)
@@ -542,7 +544,9 @@ def home():
         try:
             if os.path.exists(file_path):
                 with open(file_path, 'r', encoding='utf-8') as f:
-                    return Response(f.read(), mimetype='text/html')
+                    resp = Response(f.read(), mimetype='text/html')
+                    resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+                    return resp
         except Exception:
             continue
     

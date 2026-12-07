@@ -4,8 +4,8 @@
 // API calls (Firebase, /api/, Fast2SMS) are NEVER cached.
 // ============================================================
 
-const CACHE_NAME    = 'neurobuddyy-v2-5-3-dec2026';
-const CACHE_VERSION = '2.5.3';
+const CACHE_NAME    = 'neurobuddyy-v2-5-4-dec2026';
+const CACHE_VERSION = '2.5.4';
 
 // Static assets to pre-cache on install
 const STATIC_ASSETS = [
@@ -70,7 +70,7 @@ self.addEventListener('activate', event => {
   );
 });
 
-// ── Fetch: cache-first for static, network-only for API ───────
+// ── Fetch: network-first for HTML, cache-first for static assets, network-only for API ──
 self.addEventListener('fetch', event => {
   const url = event.request.url;
 
@@ -86,7 +86,33 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // --- Cache-first strategy for static assets ---
+  // --- Network-first for HTML navigations so mobile users never get stuck on stale HTML ---
+  const reqUrl = new URL(url);
+  const acceptHeader = event.request.headers.get('accept') || '';
+  const isHtmlRequest =
+    event.request.mode === 'navigate' ||
+    acceptHeader.includes('text/html') ||
+    reqUrl.pathname === '/' ||
+    reqUrl.pathname.endsWith('.html');
+
+  if (isHtmlRequest) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' })
+        .then(networkResponse => {
+          if (networkResponse && networkResponse.status === 200) {
+            const cloned = networkResponse.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, cloned));
+          }
+          return networkResponse;
+        })
+        .catch(() =>
+          caches.match(event.request).then(res => res || caches.match('/index.html'))
+        )
+    );
+    return;
+  }
+
+  // --- Cache-first strategy for non-HTML static assets ---
   event.respondWith(
     caches.match(event.request)
       .then(cachedResponse => {
@@ -116,10 +142,8 @@ self.addEventListener('fetch', event => {
             return networkResponse;
           })
           .catch(() => {
-            // Offline fallback: try to return the main page from cache
-            if (event.request.headers.get('accept')?.includes('text/html')) {
-              return caches.match('/index.html');
-            }
+            // Offline fallback
+            return new Response('', { status: 503, statusText: 'Offline' });
           });
       })
   );

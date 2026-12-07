@@ -97,14 +97,23 @@
 
     .hamburger {
       position: absolute;
-      left: 15px;
+      left: 10px;
       top: 50%;
       transform: translateY(-50%);
+      z-index: 10;
+      min-width: 44px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
       font-size: 1.8rem;
       background: none;
       border: none;
       color: white;
       cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .container {
@@ -1325,7 +1334,7 @@ body {
     position: relative !important;
   }
   
-  /* Left sidebar off-canvas drawer with GPU-accelerated pop-in & fade-in */
+  /* Left sidebar off-canvas drawer */
   .leftbar {
     position: fixed !important;
     top: 0 !important;
@@ -1345,16 +1354,16 @@ body {
     flex-direction: column !important;
     padding: 0 !important;
     overflow: hidden !important;
-    transform: translateX(-105%) scale(0.96) !important;
+    transform: translateX(-105%) !important;
     opacity: 0 !important;
     visibility: hidden !important;
     pointer-events: none !important;
-    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-                visibility 0.35s ease !important;
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.22s ease,
+                visibility 0.28s ease !important;
   }
   .leftbar.open {
-    transform: translateX(0) scale(1) !important;
+    transform: translateX(0) !important;
     opacity: 1 !important;
     visibility: visible !important;
     pointer-events: auto !important;
@@ -1480,15 +1489,41 @@ body {
     min-height: 36px !important;
     flex-shrink: 0 !important;
     padding: 0 !important;
-    display: flex !important;
+    display: flex;
     align-items: center !important;
     justify-content: center !important;
     border-radius: 50% !important;
+    touch-action: manipulation !important;
+    -webkit-tap-highlight-color: transparent !important;
   }
   .search-bar svg {
     width: 16px !important;
     height: 16px !important;
+    pointer-events: none !important;
   }
+  #topTypingBox,
+  #topTypingBox.active {
+    display: none !important;
+  }
+  .vitals-dashboard {
+    max-height: 42dvh;
+    overflow-y: auto;
+  }
+  .lang-pills-bar {
+    flex-shrink: 0 !important;
+  }
+}
+@media (max-width: 768px) and (max-height: 560px) {
+  .suggestions-box {
+    max-height: 96px !important;
+    padding: 6px 10px !important;
+  }
+  .vitals-dashboard {
+    padding: 6px 10px !important;
+    max-height: 30dvh !important;
+  }
+}
+@media (max-width: 768px) {
   #speechLangSelect {
     max-width: 68px !important;
     font-size: 0.72rem !important;
@@ -1631,7 +1666,7 @@ body {
   }
   
   /* Chat Interface Scaling & One-Line Chat Bar */
-  .chat-section { width: 100% !important; flex: 1 1 auto !important; display: flex !important; flex-direction: column !important; height: 100% !important; height: calc(100dvh - 58px) !important; min-height: 0 !important; overflow: hidden !important; }
+  .chat-section { width: 100% !important; flex: 1 1 auto !important; display: flex !important; flex-direction: column !important; height: 100% !important; height: calc(var(--vvh, 100dvh) - 58px) !important; min-height: 0 !important; overflow: hidden !important; }
   .chat-window { padding: 8px 10px !important; padding-bottom: 10px !important; flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; }
   .chat-window div { max-width: 92%; font-size: 0.9rem; padding: 10px 14px; margin-bottom: 10px; }
   
@@ -1639,14 +1674,14 @@ body {
   .search-bar { width: auto !important; position: relative !important; left: auto !important; bottom: auto !important; padding: 4px 6px !important; box-sizing: border-box !important; border-radius: 26px !important; margin: 4px 8px 8px !important; margin-bottom: max(8px, env(safe-area-inset-bottom, 8px)) !important; flex-shrink: 0 !important; }
   .search-bar input { font-size: 0.88rem !important; padding: 6px 8px !important; flex: 1 1 auto !important; min-width: 60px !important; margin: 0 !important; }
   .search-bar .btn { width: 36px !important; height: 36px !important; min-width: 36px !important; min-height: 36px !important; padding: 0 !important; flex-shrink: 0 !important; }
-  .search-bar svg { width: 16px; height: 16px; }
+  .search-bar svg { width: 16px; height: 16px; pointer-events: none; }
   
   /* Modals generic */
   .role-modal, .auth-modal, .modal-content, .neuroscore-modal { width: 95vw !important; max-width: none !important; margin: 5vh auto; max-height: 90vh; overflow-y: auto; box-sizing: border-box; }
-  .topbar { padding: 10px; flex-wrap: wrap; justify-content: space-between; }
+  .topbar { padding: 14px 64px; }
   .topbar .right-group { display: flex; gap: 5px; }
   button, .send-btn, .mic-btn, .history-main-btn { font-size: 14px; }
-  .suggestions-box { width: 95%; left: 2.5%; bottom: 80px; max-height: 200px; }
+  .suggestions-box { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; max-height: 150px; flex-shrink: 1 !important; min-height: 0 !important; }
   
   #historySubmenu { display: none; padding-left: 15px; background: #f8fafc; border-radius: 8px; margin-top: 5px; overflow: hidden; }
   #historySubmenu button { display: block; width: 100%; text-align: left; padding: 10px; border: none; background: transparent; }
@@ -1788,7 +1823,6 @@ body {
   backdrop-filter: blur(var(--nb-glass-blur)) !important;
   -webkit-backdrop-filter: blur(var(--nb-glass-blur)) !important;
   border-right-color: var(--nb-sidebar-border) !important;
-  transition: background var(--nb-transition), border-color var(--nb-transition) !important;
 }
 
 .leftbar .menu li {
@@ -2148,12 +2182,22 @@ body {
   min-height: 38px !important;
   border-radius: 50% !important;
   padding: 0 !important;
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center !important;
   justify-content: center !important;
   cursor: pointer !important;
   border: none !important;
+  touch-action: manipulation !important;
+  -webkit-tap-highlight-color: transparent !important;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+.search-bar .btn svg,
+.search-bar button svg {
+  pointer-events: none !important;
+}
+.search-bar button[style*="display: none"],
+.search-bar button[style*="display:none"] {
+  display: none !important;
 }
 
 /* File Upload Button */
@@ -2738,25 +2782,25 @@ body {
 
 /* Staggered Pop-In for Sidebar Menu Items */
 .leftbar.open .menu > li {
-  animation: nbMenuPopIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: nbMenuPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.leftbar.open .menu > li:nth-child(1) { animation-delay: 0.03s; }
-.leftbar.open .menu > li:nth-child(2) { animation-delay: 0.06s; }
-.leftbar.open .menu > li:nth-child(3) { animation-delay: 0.09s; }
-.leftbar.open .menu > li:nth-child(4) { animation-delay: 0.12s; }
-.leftbar.open .menu > li:nth-child(5) { animation-delay: 0.15s; }
-.leftbar.open .menu > li:nth-child(6) { animation-delay: 0.18s; }
-.leftbar.open .menu > li:nth-child(7) { animation-delay: 0.21s; }
-.leftbar.open .menu > li:nth-child(8) { animation-delay: 0.24s; }
+.leftbar.open .menu > li:nth-child(1) { animation-delay: 0.01s; }
+.leftbar.open .menu > li:nth-child(2) { animation-delay: 0.02s; }
+.leftbar.open .menu > li:nth-child(3) { animation-delay: 0.03s; }
+.leftbar.open .menu > li:nth-child(4) { animation-delay: 0.04s; }
+.leftbar.open .menu > li:nth-child(5) { animation-delay: 0.05s; }
+.leftbar.open .menu > li:nth-child(6) { animation-delay: 0.06s; }
+.leftbar.open .menu > li:nth-child(7) { animation-delay: 0.07s; }
+.leftbar.open .menu > li:nth-child(8) { animation-delay: 0.08s; }
 
 @keyframes nbMenuPopIn {
   0% {
-    opacity: 0;
-    transform: translateX(-12px) scale(0.96);
+    opacity: 0.25;
+    transform: translateX(-8px);
   }
   100% {
     opacity: 1;
-    transform: translateX(0) scale(1);
+    transform: translateX(0);
   }
 }
 
@@ -4924,10 +4968,20 @@ function toggleChatHistory() {
     if (panel.classList.contains('active-modal')) {
       panel.classList.remove('active-modal');
     } else {
+      if (typeof window.closeSidebar === 'function') {
+        window.closeSidebar();
+      } else {
+        const overlay = document.getElementById('sidebarOverlay');
+        if (sidebar) sidebar.classList.remove('open');
+        document.body.classList.remove('sidebar-open');
+        if (overlay) {
+          overlay.classList.remove('active');
+          overlay.style.display = 'none';
+        }
+      }
       panel.classList.add('active-modal');
-      const overlay = document.getElementById('sidebarOverlay');
-      if (sidebar) sidebar.classList.remove('open');
-      if (overlay) overlay.style.display = 'none';
+      const mobileOverlay = document.getElementById('mobilePanelOverlay');
+      if (mobileOverlay) mobileOverlay.style.display = 'block';
       loadChatHistoryUI();
     }
   } else {
@@ -8958,7 +9012,13 @@ async function requestResetCode() {
 
 
 <script>
-  const BACKEND_URL = 'https://neurobuddyy-ai.onrender.com';
+  const BACKEND_URL = (
+    typeof window !== 'undefined' && (
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.hostname.endsWith('.onrender.com')
+    )
+  ) ? '' : 'https://neurobuddyy-ai.onrender.com';
 
   // ========== HOSPITAL LOCATION FEATURE ==========
 
@@ -10220,18 +10280,42 @@ async function resetPassword(email, resetCode, newPassword) {
   const suggestionsList = document.getElementById('suggestionsList');
   const chatWindow = document.getElementById('chatWindow');
 
- function toggleMenu() {
+ function toggleMenu(forceState) {
   const sidebar = document.getElementById("sidebar");
   const historyPanel = document.getElementById("chatHistoryPanel");
-  
-  // Toggle sidebar
-  sidebar.classList.toggle("open");
-  
-  // ✅ NEW: Auto-close history when sidebar closes
-  if (!sidebar.classList.contains("open")) {
-    historyPanel.classList.remove("open");
+  const galleryPanel = document.getElementById("galleryPanel");
+  const overlay = document.getElementById("sidebarOverlay");
+  if (!sidebar) return;
+
+  const shouldOpen = typeof forceState === 'boolean'
+    ? forceState
+    : !sidebar.classList.contains("open");
+
+  if (shouldOpen) {
+    sidebar.classList.add("open");
+    if (window.innerWidth <= 768) {
+      document.body.classList.add("sidebar-open");
+      if (overlay) {
+        overlay.style.display = 'block';
+        overlay.classList.add('active');
+      }
+    }
+  } else {
+    sidebar.classList.remove("open");
+    document.body.classList.remove("sidebar-open");
+    if (historyPanel) historyPanel.classList.remove("open");
+    if (galleryPanel) galleryPanel.classList.remove("open");
+    if (overlay) {
+      overlay.classList.remove('active');
+      overlay.style.display = 'none';
+    }
   }
 }
+
+window.toggleMenu = toggleMenu;
+window.closeSidebar = function closeSidebar() {
+  toggleMenu(false);
+};
 
 
   let debounceTimer;
@@ -10548,8 +10632,8 @@ function handleFileUpload(event) {
 
     window._isSendingMessage = true;
 
-    topTypingBox.classList.remove('active');
-    suggestionsBox.classList.remove('active');
+    if (topTypingBox) topTypingBox.classList.remove('active');
+    if (suggestionsBox) suggestionsBox.classList.remove('active');
 
     // UI: User message bubble
     const userMsg = document.createElement("div");
@@ -10588,16 +10672,26 @@ function handleFileUpload(event) {
     chatWindow.appendChild(loadingMsg);
     chatWindow.scrollTop = chatWindow.scrollHeight;
 
+    const slowTimer = setTimeout(() => {
+      const el = document.getElementById("chat-loading-msg");
+      if (el) el.textContent = "⏳ Connecting to server (waking up backend, please wait)...";
+    }, 4000);
+    const fetchCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const abortTimer = fetchCtrl ? setTimeout(() => fetchCtrl.abort(), 30000) : null;
+
     try {
       const selectedLang = window.activeBridgeLang || 'auto';
       const response = await fetch(`${BACKEND_URL}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: fetchCtrl ? fetchCtrl.signal : undefined,
         body: JSON.stringify({
           text: userText,
           src_lang: selectedLang === 'auto' ? undefined : selectedLang
         })
       });
+      clearTimeout(slowTimer);
+      if (abortTimer) clearTimeout(abortTimer);
 
       const loading = document.getElementById("chat-loading-msg");
       if (loading) loading.remove();
@@ -10707,6 +10801,8 @@ function handleFileUpload(event) {
 
       chatWindow.scrollTop = chatWindow.scrollHeight;
     } catch (error) {
+      clearTimeout(slowTimer);
+      if (abortTimer) clearTimeout(abortTimer);
       console.error("[Chat Error]:", error);
       const loading = document.getElementById("chat-loading-msg");
       if (loading) loading.remove();
@@ -12555,20 +12651,7 @@ function toggleDoctorList() {
   }
 }
 
-// Update toggleMenu to also close gallery
-function toggleMenu() {
-  const sidebar = document.getElementById("sidebar");
-  const historyPanel = document.getElementById("chatHistoryPanel");
-  const galleryPanel = document.getElementById("galleryPanel");
-  
-  sidebar.classList.toggle("open");
-  
-  // Auto-close both panels when sidebar closes
-  if (!sidebar.classList.contains("open")) {
-    historyPanel.classList.remove("open");
-    galleryPanel.classList.remove("open");
-  }
-}
+// toggleMenu is defined once globally with null-safe panel & overlay cleanup.
 
 // ✅ FORCE CACHE CLEAR - ADD THIS
 console.log('ðŸ”„ Script version: 2.0 - ' + new Date().toISOString());
@@ -13603,49 +13686,12 @@ if ('serviceWorker' in navigator) {
 // G. PATCHES
 // ═══════════════════════════════════════════════════════════
 
-// ── Mobile sidebar overlay toggle & smooth animation coordinator ──
-(function patchToggleMenu() {
-  const _wait = () => {
-    const _orig = window.toggleMenu;
-    if (typeof _orig === 'function') {
-      window.toggleMenu = function() {
-        _orig.apply(this, arguments);
-        const overlay = document.getElementById('sidebarOverlay');
-        const sidebar = document.getElementById('sidebar');
-        if (overlay && sidebar) {
-          const isMobile = window.innerWidth <= 768;
-          const isOpen = sidebar.classList.contains('open');
-          if (isMobile && isOpen) {
-            overlay.style.display = 'block';
-            requestAnimationFrame(() => {
-              overlay.classList.add('active');
-              document.body.classList.add('sidebar-open');
-            });
-          } else {
-            overlay.classList.remove('active');
-            document.body.classList.remove('sidebar-open');
-            setTimeout(() => {
-              if (!sidebar.classList.contains('open')) {
-                overlay.style.display = 'none';
-              }
-            }, 350);
-          }
-        }
-      };
-      
-      // Global helper to safely close the sidebar
-      window.closeSidebar = function() {
-        const sidebar = document.getElementById('sidebar');
-        if (sidebar && sidebar.classList.contains('open')) {
-          window.toggleMenu();
-        }
-      };
-    } else {
-      setTimeout(_wait, 150);
-    }
+// ── Mobile sidebar overlay toggle & smooth animation coordinator (handled directly in toggleMenu/closeSidebar) ──
+if (typeof window.closeSidebar !== 'function') {
+  window.closeSidebar = function() {
+    if (typeof window.toggleMenu === 'function') window.toggleMenu(false);
   };
-  _wait();
-})();
+}
 
 // ── Skeleton loader for loadRealDoctors ──
 (function patchLoadRealDoctors() {
@@ -14154,13 +14200,13 @@ console.log(
 
   function toggleGalleryMobileSafe() {
     if (window.innerWidth <= 768) {
+      if (typeof window.closeSidebar === 'function') window.closeSidebar();
       const panel = document.getElementById('galleryPanel');
-      panel.classList.toggle('active-modal');
-      // If closing the sidebar
-      const sidebar = document.getElementById('sidebar');
-      const overlay = document.getElementById('sidebarOverlay');
-      if (sidebar) sidebar.classList.remove('open');
-      if (overlay) overlay.style.display = 'none';
+      const content = document.getElementById('galleryContent');
+      if (panel) panel.classList.toggle('active-modal');
+      if (content && panel && panel.classList.contains('active-modal')) {
+        content.style.display = 'block';
+      }
     } else {
       // standard desktop logic
       if (typeof toggleGallery === 'function') {
@@ -14171,15 +14217,14 @@ console.log(
 
   function toggleDoctorModalMobileSafe() {
     if (window.innerWidth <= 768) {
+      if (typeof window.closeSidebar === 'function') window.closeSidebar();
       const panel = document.getElementById('doctorListContainer');
-      panel.classList.toggle('active-modal');
-      if (panel.classList.contains('active-modal') && typeof loadRealDoctors === 'function') {
-        loadRealDoctors();
+      if (panel) {
+        panel.classList.toggle('active-modal');
+        if (panel.classList.contains('active-modal') && typeof loadRealDoctors === 'function') {
+          loadRealDoctors();
+        }
       }
-      const sidebar = document.getElementById('sidebar');
-      const overlay = document.getElementById('sidebarOverlay');
-      if (sidebar) sidebar.classList.remove('open');
-      if (overlay) overlay.style.display = 'none';
     } else {
       if (typeof togglePatientList === 'function') togglePatientList();
     }
@@ -14187,12 +14232,9 @@ console.log(
 
   function toggleHospitalModalMobileSafe() {
     if (window.innerWidth <= 768) {
+      if (typeof window.closeSidebar === 'function') window.closeSidebar();
       const panel = document.querySelector('.hospital-section');
       if (panel) panel.classList.toggle('active-modal');
-      const sidebar = document.getElementById('sidebar');
-      const overlay = document.getElementById('sidebarOverlay');
-      if (sidebar) sidebar.classList.remove('open');
-      if (overlay) overlay.style.display = 'none';
     }
   }
 
@@ -14218,17 +14260,29 @@ console.log(
       const isHospitalBtn = e.target.closest('[onclick="toggleHospitalModalMobileSafe()"]');
       const isHistoryBtn = e.target.closest('#chatHistoryBtn');
       
+      let closedAny = false;
       if (gallery && gallery.classList.contains('active-modal') && !isClickInsideGallery && !isGalleryBtn) {
         gallery.classList.remove('active-modal');
+        closedAny = true;
       }
       if (doctors && doctors.classList.contains('active-modal') && !isClickInsideDoctors && !isDoctorBtn) {
         doctors.classList.remove('active-modal');
+        closedAny = true;
       }
       if (hospital && hospital.classList.contains('active-modal') && !isClickInsideHospital && !isHospitalBtn) {
         hospital.classList.remove('active-modal');
+        closedAny = true;
       }
       if (chatHistory && chatHistory.classList.contains('active-modal') && !isClickInsideHistory && !isHistoryBtn) {
         chatHistory.classList.remove('active-modal');
+        closedAny = true;
+      }
+      if (closedAny && typeof closeMobilePanels === 'function') {
+        const anyOpen = [gallery, doctors, hospital, chatHistory].some(el => el && el.classList.contains('active-modal'));
+        if (!anyOpen) {
+          const mOv = document.getElementById('mobilePanelOverlay');
+          if (mOv) mOv.style.display = 'none';
+        }
       }
     }
   });
@@ -14400,13 +14454,21 @@ async function requestCallFromPatient(type) {
 function openMobilePanel(panelId) {
   const panel = document.getElementById(panelId) || document.querySelector(panelId);
   if (!panel) return;
+  if (typeof window.closeSidebar === 'function') {
+    window.closeSidebar();
+  } else {
+    const sb = document.getElementById('sidebar');
+    const ov = document.getElementById('sidebarOverlay');
+    if (sb) sb.classList.remove('open');
+    document.body.classList.remove('sidebar-open');
+    if (ov) {
+      ov.classList.remove('active');
+      ov.style.display = 'none';
+    }
+  }
   panel.classList.add('active-modal');
-  document.getElementById('mobilePanelOverlay').style.display = 'block';
-  // Close sidebar
-  const sb = document.getElementById('sidebar');
-  const ov = document.getElementById('sidebarOverlay');
-  if (sb) sb.classList.remove('open');
-  if (ov) ov.style.display = 'none';
+  const mOv = document.getElementById('mobilePanelOverlay');
+  if (mOv) mOv.style.display = 'block';
 }
 
 function closeMobilePanels() {
@@ -14414,14 +14476,19 @@ function closeMobilePanels() {
     const el = document.getElementById(id);
     if (el) el.classList.remove('active-modal');
   });
+  const gc = document.getElementById('galleryContent');
+  if (gc && window.innerWidth <= 768) gc.style.display = 'none';
   const hs = document.querySelector('.hospital-section');
   if (hs) hs.classList.remove('active-modal');
-  document.getElementById('mobilePanelOverlay').style.display = 'none';
+  const mOv = document.getElementById('mobilePanelOverlay');
+  if (mOv) mOv.style.display = 'none';
 }
 
 // Override the safe-toggle functions to use the overlay
 window.toggleGalleryMobileSafe = function() {
   if (window.innerWidth <= 768) {
+    const gc = document.getElementById('galleryContent');
+    if (gc) gc.style.display = 'block';
     openMobilePanel('galleryPanel');
   } else {
     if (typeof toggleGallery === 'function') toggleGallery();
@@ -14442,15 +14509,7 @@ window.toggleDoctorModalMobileSafe = function() {
 
 window.toggleHospitalModalMobileSafe = function() {
   if (window.innerWidth <= 768) {
-    const panel = document.querySelector('.hospital-section');
-    if (panel) {
-      panel.classList.add('active-modal');
-      document.getElementById('mobilePanelOverlay').style.display = 'block';
-      const sb = document.getElementById('sidebar');
-      const ov = document.getElementById('sidebarOverlay');
-      if (sb) sb.classList.remove('open');
-      if (ov) ov.style.display = 'none';
-    }
+    openMobilePanel('.hospital-section');
   }
 };
 
@@ -15951,16 +16010,43 @@ function callAmbulanceNow() {
     if (resetBtn) resetBtn.style.display = 'none';
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
+  function initMobileVitalsViewportGuard() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const collapseVitalsBody = () => {
+      if (window.innerWidth > 768) return;
+      const body = document.getElementById('vitalsCollapsibleBody');
+      const btn = document.getElementById('vitalsToggleBtn');
+      const alertBanner = document.getElementById('vitalsDoctorAlertBanner');
+      if (!body || !btn) return;
+      if (alertBanner && alertBanner.style.display !== 'none') return;
+      body.style.display = 'none';
+      btn.textContent = 'Show';
+    };
+    if (window.innerWidth <= 768 && !getLinkedDevice()) {
+      collapseVitalsBody();
+    }
+    const chatInp = document.getElementById('userInput');
+    if (chatInp) {
+      chatInp.addEventListener('focus', () => {
+        collapseVitalsBody();
+      });
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => {
+        initUserIdentitySync();
+        initBrowserGeolocation();
+        connectVitalsStream();
+        initMobileVitalsViewportGuard();
+      });
+    } else {
       initUserIdentitySync();
       initBrowserGeolocation();
       connectVitalsStream();
-    });
-  } else {
-    initUserIdentitySync();
-    initBrowserGeolocation();
-    connectVitalsStream();
+      initMobileVitalsViewportGuard();
+    }
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
