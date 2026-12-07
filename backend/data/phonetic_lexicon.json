@@ -62,7 +62,31 @@
     "khasi ho rahi hai": { "en": "I have a cough", "as": "কাহ হৈছে", "hi": "खांसी हो रही है", "key": "cough" },
     "kya haal hai": { "en": "How are you?", "as": "তুমি কেনে আছা?", "hi": "क्या हाल है?", "key": "greeting" },
     "kaise ho": { "en": "How are you?", "as": "আপুনি কেনে আছে?", "hi": "कैसे हो?", "key": "greeting" },
-    "tabiyat kharab hai": { "en": "I am feeling unwell", "as": "গা ভাল লগা নাই", "hi": "तबीयत खराब है", "key": "unwell" }
+    "tabiyat kharab hai": { "en": "I am feeling unwell", "as": "গা ভাল লগা নাই", "hi": "तबीयत खराब है", "key": "unwell" },
+    "mukh beka hoise": { "en": "My face is drooping to one side", "as": "মুখ বেঁকা হৈছে", "hi": "चेहरा टेढ़ा हो गया है", "key": "stroke_sign" },
+    "mukh beka": { "en": "Face drooping — possible stroke sign", "as": "মুখ বেঁকা হৈছে", "hi": "चेहरा लटक गया है", "key": "stroke_sign" },
+    "chehra tedha ho gaya": { "en": "My face is drooping to one side", "as": "মুখ বেঁকা হৈছে", "hi": "चेहरा टेढ़ा हो गया है", "key": "stroke_sign" },
+    "kotha kobo pora nai": { "en": "Slurred speech or sudden difficulty speaking", "as": "কথা ক'বলৈ অসুবিধা হৈছে", "hi": "बोलने में अचानक कठिनाई हो रही है", "key": "stroke_sign" },
+    "bolne me dikkat ho rahi hai": { "en": "Slurred speech or sudden difficulty speaking", "as": "কথা ক'বলৈ অসুবিধা হৈছে", "hi": "बोलने में दिक्कत हो रही है", "key": "stroke_sign" },
+    "hat dubol lagise": { "en": "Sudden weakness in arm or leg", "as": "হাত-ভৰি দুৰ্বল লাগিছে", "hi": "हाथ या पैर में अचानक कमजोरी", "key": "stroke_sign" },
+    "haath sunn ho raha hai": { "en": "Arm numbness or weakness", "as": "হাত জিনজিনাইছে বা দুৰ্বল হৈছে", "hi": "हाथ सुन्न या कमजोर हो रहा है", "key": "stroke_sign" },
+    "khichuni uthise": { "en": "Patient is having a seizure or fits", "as": "খিঁচুনি উঠিছে", "hi": "मिर्गी का दौरा या झटके आ रहे हैं", "key": "seizure" },
+    "khichuni hise": { "en": "Patient is having a seizure or fits", "as": "খিঁচুনি হৈছে", "hi": "दौरा पड़ा है", "key": "seizure" },
+    "mirgi ka daura": { "en": "Patient is having a seizure or epilepsy fit", "as": "খিঁচুনি বা মৃগী ৰোগৰ আক্ৰমণ হৈছে", "hi": "मिर्गी का दौरा पड़ा है", "key": "seizure" },
+    "jhatke aa rahe hai": { "en": "Patient is having convulsions or seizures", "as": "কঁপনি বা খিঁচুনি আহি আছে", "hi": "झटके आ रहे हैं", "key": "seizure" },
+    "behosh ho gaya": { "en": "Person has fainted or is unconscious", "as": "মানুহজন অচেতন হৈ পৰিছে", "hi": "व्यक्ति बेहोश हो गया है", "key": "loss_of_consciousness" },
+    "behosh hoise": { "en": "Person is unconscious or fainted", "as": "অচেতন হৈ পৰিছে", "hi": "बेहोश हो गया है", "key": "loss_of_consciousness" },
+    "gyan heruaise": { "en": "Person lost consciousness", "as": "জ্ঞান হেৰুৱাইছে", "hi": "बेहोश हो गया है", "key": "loss_of_consciousness" },
+    "bohut jor matha bikh": { "en": "Sudden severe thunderclap headache", "as": "হঠাৎ অতি তীব্ৰ মূৰৰ বিষ হৈছে", "hi": "अचानक बहुत तेज सिरदर्द हो रहा है", "key": "thunderclap_headache" },
+    "bahut tez sir dard": { "en": "Sudden extreme headache", "as": "অতি তীব্ৰ মূৰৰ বিষ", "hi": "बहुत तेज सिरदर्द हो रहा है", "key": "thunderclap_headache" },
+    "adhkapali bikh": { "en": "I have migraine pain on one side of my head", "as": "আধকপালি বা মাইগ্ৰেইন বিষ হৈছে", "hi": "आधे सिर में माइग्रेन का दर्द है", "key": "headache" },
+    "bhagor lagise": { "en": "I am feeling extreme fatigue and weakness", "as": "বৰ ভাগৰ লাগিছে", "hi": "बहुत थकान लग रही है", "key": "fatigue" },
+    "bohut thakan lag rahi hai": { "en": "I am feeling extreme fatigue and weakness", "as": "বৰ ভাগৰ লাগিছে", "hi": "बहुत थकान और कमजोरी लग रही है", "key": "fatigue" },
+    "kamzori lag rahi hai": { "en": "I am feeling body weakness", "as": "শৰীৰ দুৰ্বল লাগিছে", "hi": "कमजोरी लग रही है", "key": "weakness" },
+    "dubol lagise": { "en": "I am feeling physical weakness", "as": "দুৰ্বল লাগিছে", "hi": "कमजोरी लग रही है", "key": "weakness" },
+    "kamar me dard": { "en": "I have back pain", "as": "কঁকালত বিষ হৈছে", "hi": "कमर में दर्द है", "key": "back_pain" },
+    "kokalot bikh": { "en": "I have back pain", "as": "কঁকালত বিষ হৈছে", "hi": "कमर दर्द है", "key": "back_pain" },
+    "ambulance potho": { "en": "Please call an emergency ambulance immediately", "as": "জৰুৰী এম্বুলেঞ্চ পঠিয়াওক বা ১০৮ ত ফোন কৰক", "hi": "तुरंत 108 एम्बुलेंस बुलाएं", "key": "stroke_sign" }
   },
   "words": {
     "mor": { "as": "মোৰ", "en": "my" },
@@ -107,7 +131,19 @@
     "bukhar": { "hi": "बुखार", "en": "fever" },
     "khasi": { "hi": "खांसी", "en": "cough" },
     "ulti": { "hi": "उल्टी", "en": "vomiting" },
-    "chakkar": { "hi": "चक्कर", "en": "dizziness" }
+    "chakkar": { "hi": "चक्कर", "en": "dizziness" },
+    "mirgi": { "hi": "मिर्गी", "en": "seizure" },
+    "daura": { "hi": "दौरा", "en": "seizure" },
+    "behosh": { "hi": "बेहोश", "en": "unconscious" },
+    "khichuni": { "as": "খিঁচুনি", "en": "seizure" },
+    "mukh": { "as": "মুখ", "en": "face" },
+    "beka": { "as": "বেঁকা", "en": "drooping" },
+    "dubol": { "as": "দুৰ্বল", "en": "weakness" },
+    "bhagor": { "as": "ভাগৰ", "en": "fatigue" },
+    "hat": { "as": "হাত", "en": "arm" },
+    "haath": { "hi": "हाथ", "en": "arm" },
+    "sunn": { "hi": "सुन्न", "en": "numbness" },
+    "kamzori": { "hi": "कमजोरी", "en": "weakness" }
   },
   "symptom_translations": {
     "fever": {
@@ -157,6 +193,26 @@
     "greeting": {
       "as": "👋 নমস্কাৰ! মই NeuroBuddyy.AI। অনুগ্ৰহ কৰি আপোনাৰ স্বাস্থ্যৰ লক্ষণসমূহ বৰ্ণনা কৰক বা কোনো চিকিৎসা সম্বন্ধীয় প্ৰশ্ন সুধক!",
       "hi": "👋 नमस्ते! मैं NeuroBuddyy.AI हूँ। कृपया अपने स्वास्थ्य लक्षणों का वर्णन करें या कोई चिकित्सीय प्रश्न पूछें!"
+    },
+    "seizure": {
+      "as": "জৰুৰীকালীন (CRITICAL): খিঁচুনি (Seizure/Fits) হ'লে ব্যক্তাজনক সুৰক্ষিতভাৱে কাষলৈ (বাঁও কাষে) ঘূৰাই শুৱাই দিয়ক, মূৰৰ তলত কোমল কাপোৰ দিয়ক আৰু মুখত একো সুমুৱাই নিদিব। ৫ মিনিটৰ অধিক সময় থাকিলে বা প্ৰথমবাৰ হ'লে তৎক্ষণাৎ ১০৮ ত ফোন কৰক।",
+      "hi": "गंभीर (CRITICAL): दौरे (Seizure) की स्थिति में व्यक्ति को सुरक्षित करवट से लिटाएं, सिर के नीचे मुलायम कपड़ा रखें और मुंह में कुछ न डालें। यदि दौरा 5 मिनट से अधिक चले या पहली बार आए तो तुरंत 108 पर कॉल करें।"
+    },
+    "loss_of_consciousness": {
+      "as": "জৰুৰীকালীন (CRITICAL): ব্যক্তিজন অচেতন হৈ পৰিলে উশাহ-নিশাহ পৰীক্ষা কৰক আৰু পলম নকৰি তৎক্ষণাৎ ১০৮ ত ফোন কৰক। অচেতন অবস্থাত কোনো পানী বা দৰব খুৱাব চেষ্টা নকৰিব।",
+      "hi": "गंभीर (CRITICAL): यदि व्यक्ति बेहोश है, तो सांस की जांच करें और तुरंत 108 पर कॉल करें। बेहोशी की हालत में कुछ भी खाने-पीने को न दें।"
+    },
+    "thunderclap_headache": {
+      "as": "জৰুৰীকালীন (CRITICAL): হঠাৎ হোৱা অসহ্য তীব্ৰ মূৰৰ বিষ বিপজ্জনক স্নায়ৱিক সমস্যাৰ লক্ষণ হ'ব পাৰে। পলম নকৰি তৎক্ষণাৎ ১০৮ ত ফোন কৰক বা নিকটতম জৰুৰীকালীন চিকিৎসালয়লৈ যাওক।",
+      "hi": "गंभीर (CRITICAL): अचानक और अत्यंत तेज सिरदर्द गंभीर समस्या का संकेत हो सकता है। तुरंत 108 पर कॉल करें या नजदीकी आपातकालीन अस्पताल जाएं।"
+    },
+    "fatigue": {
+      "as": "মধ্যমীয়া (MODERATE): অত্যাধিক ভাগৰ লগা টোপনিৰ অভাৱ, পানীৰ অভাৱ বা মানসিক চাপৰ বাবে হ'ব পাৰে। পৰ্যাপ্ত বিশ্ৰাম লওক আৰু পানী খাওক। যদি এই লক্ষণ বহুত দিন থাকে, চিকিৎসকক দেখুৱাওক।",
+      "hi": "मध्यम (MODERATE): अत्यधिक थकान नींद की कमी, डिहाइड्रेशन या तनाव से हो सकती है। आराम करें और पानी पिएं। यदि कमजोरी लंबे समय तक बनी रहे तो डॉक्टर को दिखाएं।"
+    },
+    "weakness": {
+      "as": "মধ্যমীয়া (MODERATE): শৰীৰৰ দুৰ্বলতা পুষ্টিহীনতা, পানীৰ অভাৱ বা স্নায়ৱিক কাৰণত হ'ব পাৰে। যদি হঠাৎ এফালৰ হাত বা ভৰি দুৰ্বল হয়, তেন্তে পলম নকৰি তৎক্ষণাৎ ১০৮ ত ফোন কৰক।",
+      "hi": "मध्यम (MODERATE): शारीरिक कमजोरी पोषण की कमी या थकान से हो सकती है। यदि शरीर के किसी एक हिस्से में अचानक कमजोरी आए तो तुरंत 108 पर कॉल करें।"
     }
   }
 }

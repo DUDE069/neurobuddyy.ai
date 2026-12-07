@@ -1,46 +1,143 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Check if user is signed in
+
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // 1. Chat History: Users can ONLY read and write their own chats
+    function isOwner(docId, data) {
+      return isSignedIn() && (
+        docId == request.auth.uid ||
+        (data != null && data.userId == request.auth.uid)
+      );
+    }
+
+    function isPatientDoctorPair(data) {
+      return isSignedIn() && data != null && (
+        data.userId == request.auth.uid ||
+        data.doctorId == request.auth.uid ||
+        data.doctorUid == request.auth.uid
+      );
+    }
+
+    // 1. Chat History: Users can ONLY read, update, and delete their own chats
     match /userChats/{chatId} {
-      allow read, update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read, update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
 
     // 2. NeuroScores: Users can ONLY access their own neuroscores
     match /neuroscores/{scoreId} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow read, update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
     }
 
-    // 3. Patients (Profiles): Created/updated by owner, read by doctors
+    // 3. Support Tickets: Users can ONLY create and manage their own support tickets
+    match /supportTickets/{ticketId} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read, update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // 4. Patients (Profiles):
+    //    - Strictly owned by patients/{uid}
+    //    - Assigned doctors may read ONLY via an activeConsultations/{doctorUid}_{patientUid} pair
     match /patients/{patientId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn(); // Doctors need to see the patient list
+      allow create: if isSignedIn()
+        && patientId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isOwner(patientId, resource.data);
+      allow get: if isOwner(patientId, resource.data) || (
+        isSignedIn() && (
+          exists(/databases/$(database)/documents/activeConsultations/$(request.auth.uid + '_' + patientId)) ||
+          (resource != null && resource.data.userId is string &&
+            exists(/databases/$(database)/documents/activeConsultations/$(request.auth.uid + '_' + resource.data.userId)))
+        )
+      );
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
 
-    // 4. WebRTC Signaling (Calls, Requests, Invitations): 
-    // Must be readable/writable by any authenticated user so Doctors and Patients can connect
+    // 5. Active Consultations: Deterministic pair marker verified against patientRequests
+    match /activeConsultations/{consultId} {
+      allow read: if isSignedIn() && (
+        resource.data.doctorUid == request.auth.uid ||
+        resource.data.patientUid == request.auth.uid
+      );
+      allow create, update: if isSignedIn()
+        && request.resource.data.doctorUid is string
+        && request.resource.data.patientUid is string
+        && consultId == (request.resource.data.doctorUid + '_' + request.resource.data.patientUid)
+        && (
+          request.resource.data.doctorUid == request.auth.uid ||
+          request.resource.data.patientUid == request.auth.uid
+        )
+        && request.resource.data.requestId is string
+        && exists(/databases/$(database)/documents/patientRequests/$(request.resource.data.requestId))
+        && get(/databases/$(database)/documents/patientRequests/$(request.resource.data.requestId)).data.userId == request.resource.data.patientUid
+        && (
+          get(/databases/$(database)/documents/patientRequests/$(request.resource.data.requestId)).data.doctorUid == request.resource.data.doctorUid ||
+          get(/databases/$(database)/documents/patientRequests/$(request.resource.data.requestId)).data.doctorId == request.resource.data.doctorUid
+        );
+      allow delete: if isSignedIn() && (
+        resource.data.doctorUid == request.auth.uid ||
+        resource.data.patientUid == request.auth.uid
+      );
+    }
+
+    // 6. Consultation Signaling (Requests, Messages, Call Invitations):
+    //    Strictly limited to participating patient and assigned doctor
     match /patientRequests/{requestId} {
-      allow read, write: if isSignedIn();
-    }
-    match /callInvitations/{invitationId} {
-      allow read, write: if isSignedIn();
-    }
-    match /conversations/{conversationId} {
-      allow read, write: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && (request.resource.data.doctorId is string || request.resource.data.doctorUid is string);
+      allow read, update, delete: if isPatientDoctorPair(resource.data);
     }
 
-    // 5. Doctors: Doctor presence and status
+    match /conversations/{conversationId} {
+      allow create: if isPatientDoctorPair(request.resource.data)
+        && request.resource.data.patientRequestId is string
+        && exists(/databases/$(database)/documents/patientRequests/$(request.resource.data.patientRequestId));
+      allow read, update, delete: if isPatientDoctorPair(resource.data);
+    }
+
+    match /callInvitations/{invitationId} {
+      allow create: if isSignedIn() && (
+        request.resource.data.callerId == request.auth.uid ||
+        request.resource.data.userId == request.auth.uid ||
+        request.resource.data.doctorId == request.auth.uid ||
+        request.resource.data.doctorUid == request.auth.uid
+      );
+      allow read, update, delete: if isSignedIn() && (
+        resource.data.callerId == request.auth.uid ||
+        resource.data.recipientId == request.auth.uid ||
+        resource.data.userId == request.auth.uid ||
+        resource.data.doctorId == request.auth.uid ||
+        resource.data.doctorUid == request.auth.uid
+      );
+    }
+
+    // 7. Doctors Directory: Authenticated read; owners can update only their own doc
+    //    and NEVER modify the `verified` flag from a client
     match /doctors/{doctorId} {
-      allow read, write: if isSignedIn();
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && doctorId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && (!('verified' in request.resource.data) || request.resource.data.verified == false);
+      allow update: if isOwner(doctorId, resource.data)
+        && !('verified' in request.resource.data.diff(resource.data).affectedKeys());
+      allow delete: if isOwner(doctorId, resource.data);
+    }
+
+    // 8. IoT Devices: Paired devices owned strictly by ownerUid
+    match /iotDevices/{deviceId} {
+      allow create: if isSignedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow read, update, delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // 9. Default deny all other collections
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

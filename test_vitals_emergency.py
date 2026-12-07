@@ -239,6 +239,7 @@ class ArduinoSketchSanityTests(unittest.TestCase):
             src = fp.read()
 
         self.assertNotIn("```", src)
+        self.assertNotIn("setInsecure(", src)
         self.assertEqual(src.count("{"), src.count("}"))
         for token in (
             "WIFI_SSID",
@@ -247,7 +248,7 @@ class ArduinoSketchSanityTests(unittest.TestCase):
             "DEVICE_ID",
             "PAIRING_CODE",
             "WiFiClientSecure",
-            "setInsecure()",
+            "setTrustAnchors",
             "UPLOAD_INTERVAL_MS",
             "3000",
             "ensureWiFiConnected",

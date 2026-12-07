@@ -1,17 +1,29 @@
 """
-Real-time ESP vitals ingestion and per-device pairing-code access control.
+Real-time ESP vitals ingestion, authenticated device claiming, and
+Firestore-backed persistence (`iotDevices/{deviceId}`) for stateless workers.
+
+Falls back cleanly to pure in-memory storage when `FIREBASE_SERVICE_ACCOUNT_JSON`
+is not configured (local development and unit tests), never relying on `/tmp`
+flat JSON files across Render restarts.
 """
 
 from collections import deque
 from datetime import datetime, timezone
+import hashlib
 import hmac
 import json
 import math
-import os
-import tempfile
 import threading
 import time
 from typing import Any, Dict, Generator, Optional, Tuple
+
+try:
+    from api.firestore_rest import firestore_rest
+except ImportError:
+    try:
+        from firestore_rest import firestore_rest
+    except ImportError:
+        firestore_rest = None  # type: ignore
 
 
 def _parse_optional_float(value: Any) -> Optional[float]:
@@ -25,6 +37,18 @@ def _parse_optional_float(value: Any) -> Optional[float]:
     return num
 
 
+def _hash_pairing_code(device_id: str, pairing_code: str) -> str:
+    msg = f"nb-iot-v1:{device_id}:{pairing_code}".encode("utf-8")
+    return hashlib.sha256(msg).hexdigest()
+
+
+def _verify_pairing_code(expected_hash: Optional[str], device_id: str, candidate_code: str) -> bool:
+    if not expected_hash or not candidate_code:
+        return False
+    candidate_hash = _hash_pairing_code(device_id, candidate_code)
+    return hmac.compare_digest(str(expected_hash), candidate_hash)
+
+
 class VitalsStreamStore:
     """Thread-safe store for live ESP sensor readings scoped by Device ID + Pairing Code."""
 
@@ -34,72 +58,92 @@ class VitalsStreamStore:
         self._history_maxlen = history_maxlen
         self._latest_by_device: Dict[str, Dict[str, Any]] = {}
         self._history_by_device: Dict[str, deque] = {}
-        self._device_keys: Dict[str, str] = {}
-        self._state_file = state_file or os.getenv("VITALS_STATE_FILE") or os.path.join(
-            tempfile.gettempdir(), "neurobuddy_vitals_state.json"
-        )
-        self._last_loaded_mtime_ns: int = -1
-        self._sync_from_disk()
+        self._device_hashes: Dict[str, str] = {}
+        self._owner_by_device: Dict[str, str] = {}
+        # Optional explicit state_file is honored ONLY if explicitly passed by caller
+        self._state_file = state_file
 
-    def _sync_from_disk(self) -> None:
-        if not self._state_file:
+    @staticmethod
+    def _firestore_available() -> bool:
+        return bool(firestore_rest is not None and firestore_rest.is_configured())
+
+    def _hydrate_from_firestore(self, device_id: str) -> None:
+        if not self._firestore_available():
             return
         try:
-            st = os.stat(self._state_file)
-            if st.st_mtime_ns == self._last_loaded_mtime_ns:
+            doc = firestore_rest.get_document("iotDevices", device_id)
+            if not isinstance(doc, dict):
                 return
-            with open(self._state_file, "r", encoding="utf-8") as fp:
-                data = json.load(fp)
-            if not isinstance(data, dict):
-                return
-            self._seq = max(self._seq, int(data.get("seq", 0)))
-            keys = data.get("deviceKeys") or {}
-            latest = data.get("latestByDevice") or {}
-            history = data.get("historyByDevice") or {}
-            if isinstance(keys, dict):
-                for k, v in keys.items():
-                    if isinstance(k, str) and isinstance(v, str):
-                        self._device_keys[k] = v
+            code_hash = doc.get("pairingCodeHash")
+            owner_uid = doc.get("ownerUid")
+            latest = doc.get("latestReading")
+            doc_seq = doc.get("seq", 0)
+            if isinstance(code_hash, str) and code_hash:
+                self._device_hashes[device_id] = code_hash
+            if isinstance(owner_uid, str) and owner_uid:
+                self._owner_by_device[device_id] = owner_uid
+            if isinstance(doc_seq, (int, float)):
+                self._seq = max(self._seq, int(doc_seq))
             if isinstance(latest, dict):
-                for k, v in latest.items():
-                    if isinstance(k, str) and isinstance(v, dict):
-                        cur = self._latest_by_device.get(k)
-                        if cur is None or int(v.get("seq", 0)) >= int(cur.get("seq", 0)):
-                            self._latest_by_device[k] = v
-            if isinstance(history, dict):
-                for k, items in history.items():
-                    if isinstance(k, str) and isinstance(items, list):
-                        self._history_by_device[k] = deque(items[-self._history_maxlen:], maxlen=self._history_maxlen)
-            self._last_loaded_mtime_ns = st.st_mtime_ns
+                cur = self._latest_by_device.get(device_id)
+                if cur is None or int(latest.get("seq", 0)) >= int(cur.get("seq", 0)):
+                    self._latest_by_device[device_id] = latest
+                    if device_id not in self._history_by_device:
+                        self._history_by_device[device_id] = deque([latest], maxlen=self._history_maxlen)
         except Exception:
             pass
 
-    def _persist_to_disk(self) -> None:
-        if not self._state_file:
+    def _persist_to_firestore(self, device_id: str, extra_fields: Dict[str, Any]) -> None:
+        if not self._firestore_available():
             return
         try:
-            parent = os.path.dirname(self._state_file)
-            if parent:
-                os.makedirs(parent, exist_ok=True)
-            snapshot = {
+            payload: Dict[str, Any] = {
+                "deviceId": device_id,
                 "seq": self._seq,
-                "deviceKeys": self._device_keys,
-                "latestByDevice": self._latest_by_device,
-                "historyByDevice": {k: list(v) for k, v in self._history_by_device.items()},
+                "updatedAt": datetime.now(timezone.utc).isoformat(),
             }
-            fd, tmp_path = tempfile.mkstemp(prefix=".vitals_", suffix=".tmp", dir=parent or None)
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as fp:
-                    json.dump(snapshot, fp)
-                os.replace(tmp_path, self._state_file)
-                self._last_loaded_mtime_ns = os.stat(self._state_file).st_mtime_ns
-            except Exception:
-                try:
-                    os.unlink(tmp_path)
-                except OSError:
-                    pass
+            payload.update(extra_fields)
+            firestore_rest.set_document("iotDevices", device_id, payload, merge=True)
         except Exception:
             pass
+
+    def claim_device(
+        self,
+        device_id: Any,
+        pairing_code: Any,
+        owner_uid: str,
+    ) -> Tuple[Dict[str, Any], int]:
+        """Claim ownership of an IoT device for an authenticated user (prevents hijacking)."""
+        dev = str(device_id or "").strip().upper()[:64]
+        code = str(pairing_code or "").strip()[:64]
+        uid = str(owner_uid or "").strip()[:128]
+        if not dev or not code or not uid:
+            return {"success": False, "error": "deviceId, pairingCode, and authenticated uid are required"}, 400
+
+        code_hash = _hash_pairing_code(dev, code)
+        with self._lock:
+            self._hydrate_from_firestore(dev)
+            existing_owner = self._owner_by_device.get(dev)
+            if existing_owner and existing_owner != uid:
+                return {"success": False, "error": "This deviceId is already claimed by another account"}, 403
+
+            existing_hash = self._device_hashes.get(dev)
+            if existing_hash and existing_owner and not hmac.compare_digest(existing_hash, code_hash):
+                return {"success": False, "error": "Invalid pairingCode for claimed device"}, 403
+
+            self._owner_by_device[dev] = uid
+            self._device_hashes[dev] = code_hash
+            self._persist_to_firestore(
+                dev,
+                {"ownerUid": uid, "pairingCodeHash": code_hash},
+            )
+
+        return {
+            "success": True,
+            "deviceId": dev,
+            "ownerUid": uid,
+            "claimed": True,
+        }, 200
 
     def record_reading(self, payload: Any) -> Tuple[Dict[str, Any], int]:
         if not isinstance(payload, dict):
@@ -124,7 +168,6 @@ class VitalsStreamStore:
         except (TypeError, ValueError) as exc:
             return {"success": False, "error": f"Invalid numeric field: {exc}"}, 400
 
-        # Discard physically implausible DHT11 / pulse spikes so sensor noise cannot trigger false alerts
         if temp_c is not None and not (-20.0 <= temp_c <= 70.0):
             temp_c = None
         if humidity is not None and not (0.0 <= humidity <= 100.0):
@@ -144,11 +187,13 @@ class VitalsStreamStore:
             lng = None
 
         with self._lock:
-            self._sync_from_disk()
-            existing_key = self._device_keys.get(device_id)
-            if existing_key is not None and not hmac.compare_digest(existing_key, pairing_code):
+            self._hydrate_from_firestore(device_id)
+            existing_hash = self._device_hashes.get(device_id)
+            if existing_hash is not None and not _verify_pairing_code(existing_hash, device_id, pairing_code):
                 return {"success": False, "error": "Invalid pairingCode for deviceId"}, 403
-            self._device_keys[device_id] = pairing_code
+
+            code_hash = existing_hash or _hash_pairing_code(device_id, pairing_code)
+            self._device_hashes[device_id] = code_hash
 
             self._seq += 1
             reading: Dict[str, Any] = {
@@ -168,7 +213,14 @@ class VitalsStreamStore:
             if device_id not in self._history_by_device:
                 self._history_by_device[device_id] = deque(maxlen=self._history_maxlen)
             self._history_by_device[device_id].append(reading)
-            self._persist_to_disk()
+
+            firestore_patch: Dict[str, Any] = {
+                "pairingCodeHash": code_hash,
+                "latestReading": reading,
+            }
+            if device_id in self._owner_by_device:
+                firestore_patch["ownerUid"] = self._owner_by_device[device_id]
+            self._persist_to_firestore(device_id, firestore_patch)
 
         return {"success": True, "reading": reading}, 200
 
@@ -190,9 +242,9 @@ class VitalsStreamStore:
             }, 403
 
         with self._lock:
-            self._sync_from_disk()
-            expected_key = self._device_keys.get(dev)
-            if expected_key is None:
+            self._hydrate_from_firestore(dev)
+            expected_hash = self._device_hashes.get(dev)
+            if expected_hash is None:
                 return {
                     "success": True,
                     "linked": True,
@@ -203,7 +255,7 @@ class VitalsStreamStore:
                     "serverTimeMs": int(time.time() * 1000),
                 }, 200
 
-            if not hmac.compare_digest(expected_key, code):
+            if not _verify_pairing_code(expected_hash, dev, code):
                 return {
                     "success": False,
                     "linked": False,

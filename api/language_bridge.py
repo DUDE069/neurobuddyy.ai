@@ -274,6 +274,32 @@ class LanguageBridge:
         # Keep at most 2 repeats: 'jooor' -> 'joor'
         return re.sub(r"([a-zA-Z])\1{2,}", r"\1\1", text)
 
+    _PLACEHOLDER_RE = re.compile(r"\[\[(?:EMJ|URL)_\d+\]\]")
+
+    _NATIVE_SYMPTOM_PATTERNS: List[Tuple[str, str, str]] = [
+        (r"মুখ\s*বেঁকা|চেহৰা\s*বেঁকা|চেহৰা\s*লটক|चेहरा\s*(?:टेढ़ा|लटक)", "Face drooping — possible stroke sign", "stroke_sign"),
+        (r"কথা\s*ক['’]?বলৈ\s*অসুবিধা|কথা\s*স্পষ্ট\s*নহয়|बोलने\s*में\s*(?:दिक्कत|कठिनाई)", "Slurred speech or sudden difficulty speaking", "stroke_sign"),
+        (r"খিঁচুনি|মৃগী|मिर्गी|दौरा|झटके", "Patient is having a seizure or fits", "seizure"),
+        (r"অচেতন|জ্ঞান\s*হেৰু|बेहोश", "Person is unconscious or fainted", "loss_of_consciousness"),
+        (r"বুকুৰ\s*বিষ|বুকুত\s*বিষ|सीने\s*में\s*दर्द|छाती\s*में\s*दर्द", "I have chest pain", "chest_pain"),
+        (r"শ্বাস\s*(?:ল['’]?ব|লোৱাত)\s*(?:পৰা\s*নাই|অসুবিধা)|সা[ঁস]\s*নেওয়া|सांस\s*लेने\s*में\s*(?:दिक्कत|तकलीफ|कठिनाई)", "I am having difficulty breathing", "breathing_difficulty"),
+        (r"মূৰৰ?\s*বিষ|মাথাৰ?\s*বিষ|सिर\s*दर्द|सिरदर्द|सर\s*दर्द", "I have a headache", "headache"),
+        (r"জ্বৰ|জ্বর|बुखार", "I have a fever", "fever"),
+        (r"মূৰ\s*ঘূৰ|মাথা\s*ঘোৰ|चक्कर", "I am feeling dizzy", "dizziness"),
+        (r"বমি|उल्टी", "I am vomiting", "vomiting"),
+        (r"পেটৰ?\s*বিষ|পেট\s*বিষ|पेट\s*(?:में\s*)?दर्द", "I have stomach pain", "abdominal_pain"),
+        (r"কাহ|खांसी", "I have a cough", "cough"),
+        (r"ডিঙিৰ?\s*বিষ|গলা\s*বিষ|गले\s*में\s*(?:दर्द|खराश)", "I have a sore throat", "sore_throat"),
+        (r"ভাগৰুৱা|ভাগৰ|थकान", "I am feeling fatigue", "fatigue"),
+        (r"দুৰ্বল|कमजोरी", "I am feeling weakness", "weakness"),
+    ]
+
+    def _resolve_native_lightweight(self, text: str) -> Tuple[Optional[str], Optional[str]]:
+        for pat, eng, sym_key in self._NATIVE_SYMPTOM_PATTERNS:
+            if re.search(pat, text, flags=re.IGNORECASE | re.UNICODE):
+                return eng, sym_key
+        return None, None
+
     def resolve_romanized_or_fuzzy(
         self,
         text: str,
@@ -281,12 +307,43 @@ class LanguageBridge:
     ) -> Tuple[str, Optional[str], List[str]]:
         """
         Resolves Romanized Assamese (Axomish) or Hinglish into clean English
-        using phonetic lexicon matching and fuzzy closest-match scoring.
+        using phonetic lexicon matching and fuzzy closest-match scoring while
+        preserving [[EMJ_n]] and [[URL_n]] placeholder tokens.
         Returns: (resolved_english, symptom_key, did_you_mean_chips)
         """
-        clean_text = self.collapse_elongated_letters(text.lower().strip())
+        raw_tokens = text.split()
+        leading_phs: List[str] = []
+        trailing_phs: List[str] = []
+
+        def _is_only_placeholders(tok: str) -> bool:
+            return bool(tok) and self._PLACEHOLDER_RE.sub("", tok) == ""
+
+        idx_start = 0
+        while idx_start < len(raw_tokens) and _is_only_placeholders(raw_tokens[idx_start]):
+            leading_phs.append(raw_tokens[idx_start])
+            idx_start += 1
+        idx_end = len(raw_tokens)
+        while idx_end > idx_start and _is_only_placeholders(raw_tokens[idx_end - 1]):
+            trailing_phs.insert(0, raw_tokens[idx_end - 1])
+            idx_end -= 1
+        extra_inline_phs: List[str] = []
+        for tok in raw_tokens[idx_start:idx_end]:
+            extra_inline_phs.extend(self._PLACEHOLDER_RE.findall(tok))
+
+        text_no_ph = self._PLACEHOLDER_RE.sub(" ", text)
+        clean_text = self.collapse_elongated_letters(text_no_ph.lower().strip())
         clean_text = re.sub(r"[^\w\s]", " ", clean_text)
         clean_text = re.sub(r"\s+", " ", clean_text).strip()
+
+        def _reattach(resolved_phrase: str) -> str:
+            parts: List[str] = []
+            if leading_phs:
+                parts.append(" ".join(leading_phs))
+            parts.append(resolved_phrase)
+            tail = extra_inline_phs + trailing_phs
+            if tail:
+                parts.append(" ".join(tail))
+            return " ".join(p for p in parts if p).strip()
 
         did_you_mean: List[str] = []
         phrases = self._lexicon.get("phrases", {})
@@ -294,10 +351,10 @@ class LanguageBridge:
         # Step 1: Direct phrase lookup in lexicon
         if clean_text in phrases:
             match_data = phrases[clean_text]
-            return match_data.get("en", clean_text), match_data.get("key"), []
+            return _reattach(match_data.get("en", clean_text)), match_data.get("key"), []
 
         # Step 2: High-confidence fuzzy phrase match
-        if phrases:
+        if phrases and clean_text:
             candidate_keys = list(phrases.keys())
             best_match, score, _ = rapidfuzz.process.extractOne(
                 clean_text,
@@ -306,9 +363,8 @@ class LanguageBridge:
             )
             if score >= 85.0:
                 match_data = phrases[best_match]
-                return match_data.get("en", clean_text), match_data.get("key"), []
+                return _reattach(match_data.get("en", clean_text)), match_data.get("key"), []
             elif 68.0 <= score < 85.0:
-                # Top 3 closest candidates for 'Did you mean' chip bar
                 top_3 = rapidfuzz.process.extract(
                     clean_text,
                     candidate_keys,
@@ -316,28 +372,46 @@ class LanguageBridge:
                     limit=3
                 )
                 did_you_mean = [cand[0] for cand in top_3 if cand[1] >= 60.0]
-                # Still use top match as best effort
                 match_data = phrases[best_match]
-                return match_data.get("en", clean_text), match_data.get("key"), did_you_mean
+                return _reattach(match_data.get("en", clean_text)), match_data.get("key"), did_you_mean
 
-        # Step 3: Word-by-word resolution with code-mixed protection
+        # Step 3: Word-by-word resolution preserving [[EMJ_n]] / [[URL_n]] and English terms
         words_dict = self._lexicon.get("words", {})
-        tokens = clean_text.split()
         resolved_words: List[str] = []
 
-        for token in tokens:
+        for raw_tok in raw_tokens:
+            if self._PLACEHOLDER_RE.fullmatch(raw_tok):
+                resolved_words.append(raw_tok)
+                continue
+
+            sub_parts = self._PLACEHOLDER_RE.split(raw_tok)
+            sub_phs = self._PLACEHOLDER_RE.findall(raw_tok)
+            if sub_phs:
+                rebuilt_tok = ""
+                for s_idx, piece in enumerate(sub_parts):
+                    if piece:
+                        cleaned_piece = re.sub(r"[^\w]", "", self.collapse_elongated_letters(piece.lower()))
+                        if cleaned_piece in words_dict:
+                            rebuilt_tok += words_dict[cleaned_piece].get("en", piece)
+                        else:
+                            rebuilt_tok += piece
+                    if s_idx < len(sub_phs):
+                        rebuilt_tok += sub_phs[s_idx]
+                resolved_words.append(rebuilt_tok)
+                continue
+
+            token = re.sub(r"[^\w]", "", self.collapse_elongated_letters(raw_tok.lower()))
+            if not token:
+                continue
             if token in self.PROTECTED_ENGLISH_WORDS:
                 resolved_words.append(token)
                 continue
 
             if token in words_dict:
-                # Use mapped english or native word
-                w_info = words_dict[token]
-                resolved_words.append(w_info.get("en", token))
+                resolved_words.append(words_dict[token].get("en", token))
                 continue
 
-            # Fuzzy match token against word lexicon
-            if words_dict:
+            if words_dict and len(token) >= 2:
                 best_word, w_score, _ = rapidfuzz.process.extractOne(
                     token,
                     list(words_dict.keys()),
@@ -676,6 +750,16 @@ class LanguageBridge:
             logger.warning("Bhashini API call failed (%s); falling back to Local CPU.", str(e))
         return None
 
+    def _translate_via_gemini(self, text: str, src_lang: str, tgt_lang: str) -> Optional[str]:
+        try:
+            try:
+                from api.ai_fallback_adapter import ai_fallback_adapter
+            except ImportError:
+                from ai_fallback_adapter import ai_fallback_adapter
+            return ai_fallback_adapter.translate_text(text, src_lang=src_lang, tgt_lang=tgt_lang)
+        except Exception:
+            return None
+
     @lru_cache(maxsize=512)
     def _cached_translate_chunk(self, chunk: str, src_lang: str) -> str:
         if self.engine in ("bhashini", "cloud") or (not self._onnx_sessions_loaded and not self._can_load_onnx()):
@@ -683,6 +767,12 @@ class LanguageBridge:
             if bhashini_out:
                 return bhashini_out
             if not self._onnx_sessions_loaded and not self._can_load_onnx():
+                gemini_out = self._translate_via_gemini(chunk, src_lang=src_lang, tgt_lang="en")
+                if gemini_out:
+                    return gemini_out
+                native_en, _ = self._resolve_native_lightweight(chunk)
+                if native_en:
+                    return native_en
                 logger.warning("Skipping local 200M ONNX load on low-memory/Render host; returning original chunk.")
                 return chunk
 
@@ -778,6 +868,27 @@ class LanguageBridge:
         else:
             text_to_translate = shielded_text
 
+        # When local ONNX is disabled on low-RAM Render hosts, try lightweight native clinical match
+        if mode in ("asm_Beng", "hin_Deva") and not self._onnx_sessions_loaded and not self._can_load_onnx():
+            native_en, native_key = self._resolve_native_lightweight(text_to_translate)
+            if native_en:
+                phs = self._PLACEHOLDER_RE.findall(text_to_translate)
+                combined_native = " ".join([native_en] + phs) if phs else native_en
+                final_native = self.unshield_emojis_and_formatting(combined_native, placeholders)
+                lat_ms = (time.perf_counter() - t0) * 1000.0
+                return {
+                    "ok": True,
+                    "original_text": raw_text,
+                    "english_text": final_native,
+                    "detected_mode": mode,
+                    "detected_lang": script_code,
+                    "bypassed": False,
+                    "latency_ms": round(lat_ms, 2),
+                    "symptom_key": native_key,
+                    "did_you_mean": did_you_mean,
+                    "engine": "lightweight_native_lexicon",
+                }
+
         # Step 5: Native Script Translation Pipeline (asm_Beng / hin_Deva)
         hygienic_text = self.clean_text_for_translation(text_to_translate)
         chunks = self.chunk_sentences(hygienic_text)
@@ -861,18 +972,42 @@ class LanguageBridge:
             if cloud_out:
                 return self.unshield_emojis_and_formatting(cloud_out, placeholders)
 
-        # Fallback: Return healed text with clear translation
+        # Option C: Lightweight Gemini cloud translation when ONNX disabled or key set
+        gemini_out = self._translate_via_gemini(shielded, src_lang="en", tgt_lang=tgt_code)
+        if gemini_out:
+            return self.unshield_emojis_and_formatting(gemini_out, placeholders)
+
+        # Fallback: Return healed text clearly preserved
         return self.unshield_emojis_and_formatting(shielded, placeholders)
+
+    def get_active_translation_mode(self) -> str:
+        try:
+            from api.ai_fallback_adapter import ai_fallback_adapter
+            gemini_ready = ai_fallback_adapter.is_active() and ai_fallback_adapter.provider == "gemini"
+        except Exception:
+            gemini_ready = False
+
+        if self._onnx_sessions_loaded or self._can_load_onnx():
+            return "local_onnx_cpu"
+        if self.bhashini_api_key and self.bhashini_user_id:
+            return "bhashini_cloud"
+        if gemini_ready:
+            return "gemini_cloud"
+        return "lightweight_lexicon_render_safe"
 
     def get_status(self) -> Dict[str, Any]:
         """Telemetry and safety status."""
         import psutil
         process = psutil.Process()
         ram_mb = process.memory_info().rss / (1024 * 1024)
+        onnx_allowed = self._can_load_onnx()
+        active_mode = self.get_active_translation_mode()
 
         return {
             "active": True,
-            "engine": self.engine,
+            "active_mode": active_mode,
+            "onnx_allowed": onnx_allowed,
+            "engine": self.engine if onnx_allowed else active_mode,
             "model_id": self.model_id,
             "sessions_loaded": self._onnx_sessions_loaded,
             "providers": ["CPUExecutionProvider"],

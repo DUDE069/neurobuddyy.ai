@@ -4,13 +4,17 @@
 // API calls (Firebase, /api/, Fast2SMS) are NEVER cached.
 // ============================================================
 
-const CACHE_NAME    = 'neurobuddyy-v2-5-4-dec2026';
-const CACHE_VERSION = '2.5.4';
+const CACHE_NAME    = 'neurobuddyy-v2-6-0-dec2026';
+const CACHE_VERSION = '2.6.0';
 
 // Static assets to pre-cache on install
 const STATIC_ASSETS = [
   '/',
   '/index.html',
+  '/neuroscore_assessment.html',
+  '/js/hospital_locator.js',
+  '/js/emergency_sos.js',
+  '/js/ocr_report.js',
   '/images/neurobuddyy-logo.png',
   '/manifest.json'
 ];

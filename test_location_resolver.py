@@ -241,16 +241,16 @@ class LocationResolverTests(unittest.TestCase):
         self.assertIn("destination_place_id=ChIJ123", d1)
         self.assertIn("travelmode=driving", d1)
 
-        # Verify JS buildGoogleMapsUrl & buildDirectionsUrl inside frontend/index.html
+        # Verify JS buildGoogleMapsUrl & buildDirectionsUrl inside frontend/js/hospital_locator.js
         js_check = r"""
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
-const html = fs.readFileSync('frontend/index.html', 'utf8');
-const start = html.indexOf('function buildGoogleMapsUrl(hospital)');
-const end = html.indexOf('function displaySavedLocation(', start);
+const src = fs.readFileSync('frontend/js/hospital_locator.js', 'utf8');
+const start = src.indexOf('function buildGoogleMapsUrl(hospital)');
+const end = src.indexOf('function loadDistricts()', start);
 assert(start !== -1 && end !== -1);
-const fnCode = html.slice(start, end);
+const fnCode = src.slice(start, end);
 const ctx = { encodeURIComponent, String };
 vm.createContext(ctx);
 vm.runInContext(fnCode, ctx);

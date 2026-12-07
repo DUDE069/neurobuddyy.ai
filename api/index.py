@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify, send_from_directory, Response, make_response
+from flask import Flask, request, jsonify, send_from_directory, Response, make_response, g
 from flask_cors import CORS
 from flask_limiter import Limiter
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -12,12 +12,21 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import requests
 import os
+import re
 import sys
+import time
 import hashlib
 import uuid
 import logging
 from typing import Optional, Dict, Any, List
 
+
+from urllib.parse import quote_plus
+
+try:
+    from api.firestore_rest import firestore_rest
+except ImportError:
+    from firestore_rest import firestore_rest
 
 # Ensure api directory and repo root are in sys.path for Gunicorn/Render module resolution
 _API_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -28,17 +37,19 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 try:
-    from api.ai_fallback_adapter import ai_fallback_adapter
+    from api.ai_fallback_adapter import ai_fallback_adapter, detect_red_flags
 except ImportError:
-    from ai_fallback_adapter import ai_fallback_adapter
+    from ai_fallback_adapter import ai_fallback_adapter, detect_red_flags
 
 try:
-    from backend.language_bridge import language_bridge
+    from api.search_index import MedicalKnowledgeIndex
 except ImportError:
-    try:
-        from api.language_bridge import language_bridge
-    except ImportError:
-        from language_bridge import language_bridge
+    from search_index import MedicalKnowledgeIndex
+
+try:
+    from api.language_bridge import language_bridge
+except ImportError:
+    from language_bridge import language_bridge
 
 try:
     from api.vitals_monitor import vitals_store
@@ -55,6 +66,21 @@ except ImportError:
     build_directions_url = None
     build_google_maps_url = None
 
+
+try:
+    from api.firebase_auth import (
+        ALLOWED_ORIGINS,
+        CONTENT_SECURITY_POLICY,
+        optional_firebase_auth,
+        require_firebase_auth,
+    )
+except ImportError:
+    from firebase_auth import (
+        ALLOWED_ORIGINS,
+        CONTENT_SECURITY_POLICY,
+        optional_firebase_auth,
+        require_firebase_auth,
+    )
 
 # Load environment variables
 load_dotenv()
@@ -73,7 +99,7 @@ def _client_ip():
 limiter = Limiter(
     key_func=_client_ip,
     app=app,
-    default_limits=[],
+    default_limits=["500 per day", "120 per hour"],
     storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
 )
 
@@ -83,26 +109,17 @@ def enforce_utf8_charset(response):
     if "charset" not in ctype.lower():
         if "application/json" in ctype or "text/html" in ctype:
             response.headers["Content-Type"] = f"{ctype}; charset=utf-8"
+    # Runs last in Flask LIFO after_request order: never leak ACAO for missing/null/untrusted Origin
+    origin = request.headers.get("Origin")
+    if not (origin and origin in ALLOWED_ORIGINS):
+        response.headers.pop("Access-Control-Allow-Origin", None)
     return response
 
 
 # ============================================
 # ENHANCED CORS & SECURITY CONFIGURATION
 # ============================================
-
-# Define allowed origins (combining defaults with optional env override)
-_ENV_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
-ALLOWED_ORIGINS = _ENV_ORIGINS or [
-    'https://neurobuddyy-ai.onrender.com',
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-    'http://localhost:5000',
-    'http://127.0.0.1:5000',
-    'http://localhost:8000',
-    'http://127.0.0.1:8000',
-    'http://localhost:5500',
-    'http://127.0.0.1:5500'
-]
+# ALLOWED_ORIGINS and CONTENT_SECURITY_POLICY are imported from api/firebase_auth.py
 
 # Layer 1: Flask-CORS (Primary method)
 CORS(app, 
@@ -121,21 +138,19 @@ CORS(app,
 # Layer 2: Manual OPTIONS handler (BEFORE any route processing)
 @app.before_request
 def handle_options():
-    """Handle OPTIONS preflight requests"""
+    """Handle OPTIONS preflight requests strictly via ALLOWED_ORIGINS."""
     if request.method == "OPTIONS":
-        origin = request.headers.get('Origin', 'https://neurobuddyy-ai.onrender.com')
-        
-        # Check if origin is allowed
-        if origin in ALLOWED_ORIGINS or origin is None:
+        origin = request.headers.get('Origin')
+        if origin and origin in ALLOWED_ORIGINS:
             response = make_response('', 204)
-            response.headers['Access-Control-Allow-Origin'] = origin if origin else ALLOWED_ORIGINS[0]
+            response.headers['Access-Control-Allow-Origin'] = origin
             response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS, PATCH'
             response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Accept, X-Requested-With, X-Device-Pairing-Code'
             response.headers['Access-Control-Max-Age'] = '3600'
             response.headers['Access-Control-Allow-Credentials'] = 'false'
+            response.headers['Vary'] = 'Origin'
             return response
-        else:
-            return make_response('Forbidden', 403)
+        return make_response('Forbidden', 403)
 
 # Layer 3: Add CORS & Security Headers to ALL responses
 @app.after_request
@@ -143,13 +158,15 @@ def add_cors_and_security_headers(response):
     """Add CORS and DevSecOps security headers to every response"""
     origin = request.headers.get('Origin')
     
-    # If origin is in allowed list, add it to response
-    if origin in ALLOWED_ORIGINS:
+    # Strictly echo Access-Control-Allow-Origin ONLY when request Origin is whitelisted
+    if origin and origin in ALLOWED_ORIGINS:
         response.headers['Access-Control-Allow-Origin'] = origin
         response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS, PATCH'
         response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Accept, X-Requested-With, X-Device-Pairing-Code'
         response.headers['Access-Control-Expose-Headers'] = 'Content-Type'
         response.headers['Vary'] = 'Origin'
+    else:
+        response.headers.pop('Access-Control-Allow-Origin', None)
 
     # Essential Production Security Headers
     response.headers['X-Content-Type-Options'] = 'nosniff'
@@ -159,20 +176,7 @@ def add_cors_and_security_headers(response):
     response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     response.headers['Cross-Origin-Opener-Policy'] = 'same-origin-allow-popups'
     response.headers['Cross-Origin-Resource-Policy'] = 'same-site'
-    response.headers['Content-Security-Policy'] = (
-        "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://unpkg.com https://cdn.jsdelivr.net https://apis.google.com; "
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-        "font-src 'self' https://fonts.gstatic.com data:; "
-        "img-src 'self' data: blob: https:; "
-        "media-src 'self' blob: https:; "
-        "connect-src 'self' https: wss:; "
-        "worker-src 'self' blob:; "
-        "frame-src 'self' https://neurobuddyy-ai-7f500.firebaseapp.com https://accounts.google.com https://*.google.com; "
-        "object-src 'none'; "
-        "base-uri 'self'; "
-        "frame-ancestors 'self';"
-    )
+    response.headers['Content-Security-Policy'] = CONTENT_SECURITY_POLICY
     
     if request.path == '/service-worker.js':
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
@@ -195,6 +199,7 @@ def handle_429(e):
 # HEALTH CHECK ENDPOINT (for debugging)
 # ============================================
 @app.route('/api/health', methods=['GET', 'OPTIONS'])
+@limiter.exempt
 def health_check():
     """Simple health check to test CORS"""
     return jsonify({
@@ -212,6 +217,7 @@ import time as _time
 _SERVER_START_TIME = _time.time()
 
 @app.route('/api/health-check', methods=['GET'])
+@limiter.exempt
 def keep_alive_check():
     """
     Lightweight passive health probe.
@@ -230,18 +236,13 @@ def keep_alive_check():
 # NEUROSCORE ASSESSMENT ENDPOINT
 # ================================
 
-@app.route('/api/neuroscore/submit', methods=['POST', 'OPTIONS'])  # ← Added OPTIONS explicitly
+@app.route('/api/neuroscore/submit', methods=['POST', 'OPTIONS'])
 @limiter.limit("60 per minute")
+@require_firebase_auth
 def submit_neuroscore():
-    """Handle NeuroScore assessment submissions"""
-    
-    # Log the request for debugging
-    print(f"📨 Received {request.method} request to /api/neuroscore/submit")
-    print(f"📨 Origin: {request.headers.get('Origin', 'No origin header')}")
-    print(f"📨 Content-Type: {request.headers.get('Content-Type', 'No content-type')}")
-    
+    """Handle NeuroScore assessment submissions (authenticated users only)."""
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         
         if not data:
             return jsonify({
@@ -249,23 +250,17 @@ def submit_neuroscore():
                 'message': 'No data received'
             }), 400
         
-        print(f"📊 Received NeuroScore submission from user: {data.get('user_email', 'unknown')}")
-        
-        # Extract data
-        user_id = data.get('user_id')
-        user_email = data.get('user_email')
+        user_id = g.firebase_user['uid']
+        user_email = g.firebase_user.get('email') or data.get('user_email')
         user_role = data.get('user_role')
         responses = data.get('responses', {})
         timestamp = data.get('timestamp', datetime.now().isoformat())
         
-        print(f"📝 Processing responses for {user_email} ({user_role})")
-        
         # Calculate the score
         score_result = calculate_neuroscore(responses)
         
-        # Add user metadata
+        # Add authenticated user metadata
         score_result['user_id'] = user_id
-        score_result['user_email'] = user_email
         score_result['user_role'] = user_role
         score_result['submission_timestamp'] = timestamp
         score_result['success'] = True
@@ -275,7 +270,7 @@ def submit_neuroscore():
         return jsonify(score_result), 200
         
     except Exception as e:
-        print(f"❌ Error in NeuroScore submission: {str(e)}")
+        logging.exception("Error in NeuroScore submission: %s", type(e).__name__)
         return jsonify({
             'success': False,
             'message': 'An internal error occurred while calculating NeuroScore.'
@@ -285,11 +280,10 @@ def submit_neuroscore():
 
 def calculate_neuroscore(responses):
     """
-    Calculate comprehensive NeuroScore from user responses
-    Maximum score: 100 (20 points per category)
+    Calculate NeuroScore Wellness Self-Check (0-100, non-diagnostic).
+    5 balanced categories of up to 20 points each, minus optional family-history
+    preventive risk adjustment, strictly clamped to 0..100.
     """
-    print("🧮 Starting NeuroScore calculation...")
-    
     breakdown = {
         'sleep': 0,
         'stress': 0,
@@ -297,230 +291,202 @@ def calculate_neuroscore(responses):
         'lifestyle': 0,
         'mental': 0
     }
-    
+
     insights = []
     risk_flags = []
     recommendations = []
-    
+
+    def _to_bool(val):
+        if isinstance(val, bool):
+            return val
+        return str(val or '').strip().lower() in ('true', '1', 'yes')
+
+    def _to_int(val, default, lo, hi):
+        try:
+            return max(lo, min(hi, int(float(val))))
+        except (TypeError, ValueError):
+            return default
+
     # ==================
-    # SLEEP SCORING (Max 20 points)
+    # SLEEP SCORING (Max 20 points: 10 duration + 10 quality)
     # ==================
-    sleep_hours = float(responses.get('sleep_hours', 7))
-    sleep_quality = int(responses.get('sleep_quality', 3))
-    
-    # Hours scoring (10 points)
+    try:
+        sleep_hours = max(0.0, min(24.0, float(responses.get('sleep_hours', 7))))
+    except (TypeError, ValueError):
+        sleep_hours = 7.0
+    sleep_quality = _to_int(responses.get('sleep_quality', 3), 3, 1, 5)
+
     if 7 <= sleep_hours <= 9:
-        breakdown['sleep'] += 10  # Optimal
-        print(f"💤 Sleep hours optimal: {sleep_hours}h = 10pts")
+        breakdown['sleep'] += 10
     elif (6 <= sleep_hours < 7) or (9 < sleep_hours <= 10):
-        breakdown['sleep'] += 7  # Good
-        print(f"💤 Sleep hours good: {sleep_hours}h = 7pts")
+        breakdown['sleep'] += 7
     elif (5 <= sleep_hours < 6) or (10 < sleep_hours <= 11):
-        breakdown['sleep'] += 5  # Fair
-        print(f"💤 Sleep hours fair: {sleep_hours}h = 5pts")
-        insights.append(f"Sleep duration is {sleep_hours} hours - aim for 7-9 hours for optimal brain health")
+        breakdown['sleep'] += 5
+        insights.append(f"Sleep duration is {sleep_hours} hours - aim for 7-9 hours for optimal brain wellness")
     else:
-        breakdown['sleep'] += 3  # Poor
-        print(f"💤 Sleep hours poor: {sleep_hours}h = 3pts")
-        risk_flags.append(f"Insufficient sleep detected ({sleep_hours} hours) - This can impair cognitive function")
-    
-    # Quality scoring (10 points)
-    breakdown['sleep'] += (sleep_quality * 2)
-    print(f"💤 Sleep quality: {sleep_quality}/5 = {sleep_quality * 2}pts")
-    
+        breakdown['sleep'] += 3
+        risk_flags.append(f"Insufficient sleep detected ({sleep_hours} hours) - This can impair cognitive recovery")
+
+    breakdown['sleep'] = min(20, breakdown['sleep'] + sleep_quality * 2)
+
     # ==================
-    # STRESS SCORING (Max 20 points)
+    # STRESS SCORING (Max 20 points: 12 stress inverse + 4 breaks + 4 meditation)
     # ==================
-    stress_level = int(responses.get('stress_level', 3))
-    took_breaks = responses.get('took_breaks', False)
-    meditation = responses.get('meditation_done', False)
-    
-    # Inverse stress (12 points)
-    breakdown['stress'] += (6 - stress_level) * 3
-    print(f"🧘 Stress level: {stress_level}/5 = {breakdown['stress']}pts")
-    
-    # Breaks (4 points)
+    stress_level = _to_int(responses.get('stress_level', 3), 3, 1, 5)
+    took_breaks = _to_bool(responses.get('took_breaks', False))
+    meditation = _to_bool(responses.get('meditation_done', False))
+
+    breakdown['stress'] += (5 - stress_level) * 3  # 1->12, 5->0
     if took_breaks:
         breakdown['stress'] += 4
-        print("🧘 Took breaks = +4pts")
-    
-    # Meditation (4 points)
     if meditation:
         breakdown['stress'] += 4
-        print("🧘 Meditation = +4pts")
-    
+    breakdown['stress'] = max(0, min(20, breakdown['stress']))
+
     if stress_level >= 4:
-        risk_flags.append("High stress levels detected - Consider stress management techniques")
-    
+        risk_flags.append("Elevated stress reported - Consider daily relaxation breaks or mindfulness")
+
     # ==================
-    # FOCUS SCORING (Max 20 points)
+    # FOCUS SCORING (Max 20 points: 10 concentration + 5 no fog + 5 no memory issues)
     # ==================
-    concentration = int(responses.get('concentration', 3))
-    brain_fog = responses.get('brain_fog', False)
-    memory_issues = responses.get('memory_issues', False)
-    
-    # Concentration (10 points)
-    breakdown['focus'] += (concentration * 4)
-    print(f"🎯 Concentration: {concentration}/5 = {concentration * 4}pts")
-    
-    # No brain fog (5 points)
+    concentration = _to_int(responses.get('concentration', 3), 3, 1, 5)
+    brain_fog = _to_bool(responses.get('brain_fog', False))
+    memory_issues = _to_bool(responses.get('memory_issues', False))
+
+    breakdown['focus'] += concentration * 2
     if not brain_fog:
         breakdown['focus'] += 5
-        print("🎯 No brain fog = +5pts")
     else:
-        risk_flags.append("Brain fog reported - May indicate fatigue, dehydration, or stress")
-    
-    # No memory issues (5 points)
+        risk_flags.append("Brain fog reported - May reflect fatigue, dehydration, or high stress")
+
     if not memory_issues:
         breakdown['focus'] += 5
-        print("🎯 No memory issues = +5pts")
     else:
-        risk_flags.append("Memory difficulties noted - Consider cognitive exercises and adequate rest")
-    
+        risk_flags.append("Memory difficulties noted - Monitor trends and consult a clinician if persistent")
+    breakdown['focus'] = max(0, min(20, breakdown['focus']))
+
     # ==================
-    # LIFESTYLE SCORING (Max 20 points)
+    # LIFESTYLE SCORING (Max 20 points: 6 exercise + 4 meals + 5 dietary_quality + 3 water + 2 screen)
     # ==================
-    exercised = responses.get('exercised', False)
-    exercise_duration = int(responses.get('exercise_duration', 0))
-    meals_count = int(responses.get('meals_count', 2))
-    water_intake = int(responses.get('water_intake', 4))
-    screen_before_bed = responses.get('screen_before_bed', False)
-    
-    # Exercise (8 points)
+    exercised = _to_bool(responses.get('exercised', False))
+    exercise_duration = _to_int(responses.get('exercise_duration', 0), 0, 0, 600)
+    meals_count = _to_int(responses.get('meals_count', 2), 2, 0, 10)
+    water_intake = _to_int(responses.get('water_intake', 4), 4, 0, 30)
+    screen_before_bed = _to_bool(responses.get('screen_before_bed', False))
+    dietary_quality = _to_int(responses.get('dietary_quality', 2), 2, 1, 3)
+
     if exercised:
-        if exercise_duration >= 30:
-            breakdown['lifestyle'] += 8
-            print(f"🏃 Exercise: {exercise_duration}min = 8pts")
-        else:
-            breakdown['lifestyle'] += 5
-            print(f"🏃 Exercise: {exercise_duration}min = 5pts")
+        breakdown['lifestyle'] += 6 if exercise_duration >= 30 else 4
     else:
-        insights.append("No exercise today - Physical activity boosts brain health and cognitive function")
-    
-    # Meals (6 points)
-    breakdown['lifestyle'] += min(meals_count * 2, 6)
-    print(f"🍽️ Meals: {meals_count} = {min(meals_count * 2, 6)}pts")
-    
-    # Water (6 points)
+        insights.append("No physical exercise logged today - Regular movement supports brain blood flow")
+
+    breakdown['lifestyle'] += min(meals_count * 2, 4) if meals_count > 0 else 0
+    diet_pts_map = {1: 1, 2: 3, 3: 5}
+    breakdown['lifestyle'] += diet_pts_map.get(dietary_quality, 3)
+    if dietary_quality == 1:
+        insights.append("Diet relied mainly on processed foods - Whole greens, nuts, and omega-3s support cognition")
+
     if water_intake >= 8:
-        breakdown['lifestyle'] += 6
-        print(f"💧 Water: {water_intake} glasses = 6pts")
+        breakdown['lifestyle'] += 3
+    elif water_intake >= 5:
+        breakdown['lifestyle'] += 2
+        insights.append(f"Moderate hydration ({water_intake} glasses) - Aim for 8 glasses daily")
+    elif water_intake >= 2:
+        breakdown['lifestyle'] += 1
+        insights.append(f"Low water intake ({water_intake} glasses) - Stay hydrated throughout the day")
     else:
-        water_pts = int(water_intake * 0.75)
-        breakdown['lifestyle'] += water_pts
-        print(f"💧 Water: {water_intake} glasses = {water_pts}pts")
-        insights.append(f"Low water intake ({water_intake} glasses) - Aim for 8 glasses daily")
-    
-    # No screen before bed (2 points)
+        insights.append(f"Very low water intake ({water_intake} glasses) - Dehydration impairs focus")
+
     if not screen_before_bed:
         breakdown['lifestyle'] += 2
-        print("💧 No screen before bed = +2pts")
     else:
-        insights.append("Screen time before bed can disrupt sleep quality - Try reading instead")
-    
+        insights.append("Screen exposure before bed can disrupt restorative sleep cycles")
+    breakdown['lifestyle'] = max(0, min(20, breakdown['lifestyle']))
+
     # ==================
-    # MENTAL WELLNESS (Max 20 points)
+    # MENTAL WELLNESS (Max 20 points: 15 mood + 5 social interaction)
     # ==================
-    mood_rating = int(responses.get('mood_rating', 3))
-    social_interaction = responses.get('social_interaction', False)
-    
-    # Mood (15 points)
-    breakdown['mental'] += (mood_rating * 3)
-    print(f"😊 Mood: {mood_rating}/5 = {mood_rating * 3}pts")
-    
-    # Social interaction (5 points)
+    mood_rating = _to_int(responses.get('mood_rating', 3), 3, 1, 5)
+    social_interaction = _to_bool(responses.get('social_interaction', False))
+
+    breakdown['mental'] += mood_rating * 3
     if social_interaction:
         breakdown['mental'] += 5
-        print("😊 Social interaction = +5pts")
     else:
-        insights.append("Social connection is important for mental wellness")
-    
+        insights.append("Social connection supports emotional resilience and cognitive wellness")
+    breakdown['mental'] = max(0, min(20, breakdown['mental']))
+
     if mood_rating <= 2:
-        risk_flags.append("Low mood detected - Consider reaching out to support systems or professionals")
-    
+        risk_flags.append("Low mood noted - Consider speaking with trusted support contacts or a healthcare professional")
+
     # ==================
-    # CALCULATE TOTAL & CATEGORY
+    # FAMILY HISTORY & TOTAL CLAMPING (0..100)
     # ==================
-    total_score = sum(breakdown.values())
-    total_score = round(total_score)
-    
-    print(f"📊 Breakdown: {breakdown}")
-    print(f"📊 Total Score: {total_score}/100")
-    
-    # Determine category
+    family_history = _to_bool(responses.get('family_history', False))
+    raw_total = sum(breakdown.values())
+    if family_history:
+        risk_flags.append("Family neurological history noted (preventive awareness factor, not a diagnosis)")
+        insights.append("With family history noted, consistent sleep, exercise, and periodic clinician checkups are helpful")
+        recommendations.append({
+            "area": "Preventive Checkup",
+            "tip": "Because family history is noted, track baseline sleep/BP trends and schedule periodic preventive wellness reviews."
+        })
+        raw_total -= 5
+
+    total_score = max(0, min(100, int(round(raw_total))))
+
     if total_score >= 85:
-        category = "Excellent Brain Health"
+        category = "Excellent Brain Wellness"
         risk_level = "low"
-        emoji = "🌟"
     elif total_score >= 70:
-        category = "Good Brain Health"
+        category = "Good Brain Wellness"
         risk_level = "low"
-        emoji = "✅"
     elif total_score >= 55:
-        category = "Fair Brain Health"
+        category = "Fair Brain Wellness"
         risk_level = "moderate"
-        emoji = "⚠️"
     elif total_score >= 40:
         category = "Needs Attention"
         risk_level = "moderate"
-        emoji = "🔔"
     else:
-        category = "Critical - Seek Professional Help"
+        category = "Low Wellness — Consider Clinician Check-in"
         risk_level = "high"
-        emoji = "🚨"
-    
-    print(f"{emoji} Category: {category} | Risk: {risk_level}")
-    
-    # ==================
-    # GENERATE RECOMMENDATIONS
-    # ==================
+
     if breakdown['sleep'] < 15:
         recommendations.append({
             "area": "Sleep Quality",
-            "tip": "Aim for 7-9 hours of quality sleep. Maintain a consistent sleep schedule and create a relaxing bedtime routine."
+            "tip": "Aim for 7-9 hours of quality sleep. Maintain a consistent sleep schedule and relaxing bedtime routine."
         })
-    
     if breakdown['stress'] < 15:
         recommendations.append({
             "area": "Stress Management",
-            "tip": "Practice daily meditation (10-15 minutes), deep breathing exercises, or yoga. Take regular breaks during work."
+            "tip": "Practice daily deep breathing, meditation, or short movement breaks during focused work."
         })
-    
     if breakdown['focus'] < 15:
         recommendations.append({
             "area": "Cognitive Focus",
-            "tip": "Try brain training exercises, limit multitasking, take focus breaks every 50 minutes, and ensure proper nutrition."
+            "tip": "Reduce multitasking, take restorative breaks every 50 minutes, and prioritize steady sleep."
         })
-    
     if breakdown['lifestyle'] < 15:
         recommendations.append({
             "area": "Lifestyle Habits",
-            "tip": "Exercise 30+ minutes daily, eat 3 balanced meals, stay hydrated (8 glasses of water), limit screen time before bed."
+            "tip": "Target 30+ minutes of activity, nutritious meals, 8 glasses of water, and lower bedtime screen time."
         })
-    
     if breakdown['mental'] < 15:
         recommendations.append({
             "area": "Mental Wellness",
-            "tip": "Connect with friends/family regularly, practice gratitude, engage in hobbies, seek professional support if needed."
+            "tip": "Connect regularly with family or friends, engage in hobbies, and seek professional support when needed."
         })
-    
-    print(f"💡 Generated {len(recommendations)} recommendations")
-    
-    # ==================
-    # RETURN RESULT
-    # ==================
-    result = {
+
+    return {
         'total_score': total_score,
         'category': category,
         'risk_level': risk_level,
         'breakdown': breakdown,
         'insights': insights,
         'recommendations': recommendations,
-        'risk_flags': risk_flags
+        'risk_flags': risk_flags,
+        'disclaimer': 'Educational self-check wellness index only; not a medical diagnosis.'
     }
-    
-    print("✅ NeuroScore calculation complete")
-    return result
 
 
 
@@ -656,25 +622,9 @@ questions_database = load_questions()
 
 print(f"✓ Loaded {len(greetings_database)} greetings, {len(questions_database)} questions")
 
-import re
-import time
-
-print("⚙️ Precomputing vocabulary for high-speed search...")
-start_time = time.time()
-unique_words = set()
-questions_cleaned = []
-for q in questions_database:
-    db_question = q.get('question', '').lower().strip()
-    db_clean = re.sub(r'[^\w\s]', '', db_question)
-    q_words = db_clean.split()
-    unique_words.update(q_words)
-    questions_cleaned.append({
-        'orig': q,
-        'clean': db_clean,
-        'words_set': set(q_words)
-    })
-unique_words = list(unique_words)
-print(f"⚡ Precomputed {len(unique_words)} unique words in {time.time() - start_time:.4f}s.")
+knowledge_index = MedicalKnowledgeIndex(questions_database)
+unique_words = knowledge_index.unique_words
+print(f"⚡ Built FTS5 knowledge index ({knowledge_index.total_indexed} docs, {len(unique_words)} unique words) in {knowledge_index.build_seconds:.4f}s.")
 def check_greeting(user_input):
     if not greetings_database:
         return None
@@ -710,194 +660,194 @@ def check_greeting(user_input):
 hospitals_database = {
     "Delhi": {
         "Central Delhi": [
-            {"hospital": "Ram Manohar Lohia Hospital - Neurology", "email": "demo.rml@example.com", "phone": "+919999991001", "distance": "3 km", "coordinates": {"lat": 28.636251, "lng": 77.214447}},
-            {"hospital": "Lady Hardinge Medical College - Neuro Dept", "email": "demo.lhmc@example.com", "phone": "+919999991002", "distance": "4 km", "coordinates": {"lat": 28.634589, "lng": 77.212834}},
-            {"hospital": "Dr. Ram Manohar Lohia Hospital ICU", "email": "demo.rmlicu@example.com", "phone": "+919999991003", "distance": "3.5 km", "coordinates": {"lat": 28.636789, "lng": 77.215123}},
-            {"hospital": "Lok Nayak Hospital - Neurology Unit", "email": "demo.lnjp@example.com", "phone": "+919999991004", "distance": "5 km", "coordinates": {"lat": 28.647234, "lng": 77.233456}}
+            {"hospital": "Ram Manohar Lohia Hospital - Neurology", "email": None, "phone": None, "distance": "3 km", "coordinates": {"lat": 28.636251, "lng": 77.214447}},
+            {"hospital": "Lady Hardinge Medical College - Neuro Dept", "email": None, "phone": None, "distance": "4 km", "coordinates": {"lat": 28.634589, "lng": 77.212834}},
+            {"hospital": "Dr. Ram Manohar Lohia Hospital ICU", "email": None, "phone": None, "distance": "3.5 km", "coordinates": {"lat": 28.636789, "lng": 77.215123}},
+            {"hospital": "Lok Nayak Hospital - Neurology Unit", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 28.647234, "lng": 77.233456}}
         ],
         "South Delhi": [
-            {"hospital": "AIIMS Delhi - Neurosciences Centre", "email": "demo.aiims@example.com", "phone": "+919999992001", "distance": "5 km", "coordinates": {"lat": 28.568235, "lng": 77.209657}},
-            {"hospital": "Fortis Escorts Hospital - Neurology", "email": "demo.fortisescorts@example.com", "phone": "+919999992002", "distance": "7 km", "coordinates": {"lat": 28.569823, "lng": 77.243156}},
-            {"hospital": "Max Super Speciality Hospital Saket", "email": "demo.maxsaket@example.com", "phone": "+919999992003", "distance": "8 km", "coordinates": {"lat": 28.527234, "lng": 77.218945}},
-            {"hospital": "Batra Hospital - Neurology Department", "email": "demo.batra@example.com", "phone": "+919999992004", "distance": "6 km", "coordinates": {"lat": 28.538967, "lng": 77.240123}}
+            {"hospital": "AIIMS Delhi - Neurosciences Centre", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 28.568235, "lng": 77.209657}},
+            {"hospital": "Fortis Escorts Hospital - Neurology", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 28.569823, "lng": 77.243156}},
+            {"hospital": "Max Super Speciality Hospital Saket", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 28.527234, "lng": 77.218945}},
+            {"hospital": "Batra Hospital - Neurology Department", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 28.538967, "lng": 77.240123}}
         ],
         "North Delhi": [
-            {"hospital": "Hindu Rao Hospital - Neurology", "email": "demo.hindurao@example.com", "phone": "+919999993001", "distance": "4 km", "coordinates": {"lat": 28.691234, "lng": 77.215678}},
-            {"hospital": "Kasturba Hospital - Neuro Unit", "email": "demo.kasturba@example.com", "phone": "+919999993002", "distance": "5 km", "coordinates": {"lat": 28.694567, "lng": 77.219834}},
-            {"hospital": "Civil Hospital - Neurology Dept", "email": "demo.civilhosp@example.com", "phone": "+919999993003", "distance": "6 km", "coordinates": {"lat": 28.698234, "lng": 77.221945}},
-            {"hospital": "Aruna Asaf Ali Hospital", "email": "demo.arunasaf@example.com", "phone": "+919999993004", "distance": "5.5 km", "coordinates": {"lat": 28.693456, "lng": 77.218123}}
+            {"hospital": "Hindu Rao Hospital - Neurology", "email": None, "phone": None, "distance": "4 km", "coordinates": {"lat": 28.691234, "lng": 77.215678}},
+            {"hospital": "Kasturba Hospital - Neuro Unit", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 28.694567, "lng": 77.219834}},
+            {"hospital": "Civil Hospital - Neurology Dept", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 28.698234, "lng": 77.221945}},
+            {"hospital": "Aruna Asaf Ali Hospital", "email": None, "phone": None, "distance": "5.5 km", "coordinates": {"lat": 28.693456, "lng": 77.218123}}
         ],
         "East Delhi": [
-            {"hospital": "Guru Teg Bahadur Hospital - Neurology", "email": "demo.gtb@example.com", "phone": "+919999994001", "distance": "6 km", "coordinates": {"lat": 28.661234, "lng": 77.305678}},
-            {"hospital": "Lal Bahadur Shastri Hospital", "email": "demo.lbsh@example.com", "phone": "+919999994002", "distance": "7 km", "coordinates": {"lat": 28.647823, "lng": 77.298456}},
-            {"hospital": "Hedgewar Hospital - Neuro Clinic", "email": "demo.hedgewar@example.com", "phone": "+919999994003", "distance": "8 km", "coordinates": {"lat": 28.655234, "lng": 77.301234}},
-            {"hospital": "Max Hospital Patparganj", "email": "demo.maxpat@example.com", "phone": "+919999994004", "distance": "9 km", "coordinates": {"lat": 28.635678, "lng": 77.295123}}
+            {"hospital": "Guru Teg Bahadur Hospital - Neurology", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 28.661234, "lng": 77.305678}},
+            {"hospital": "Lal Bahadur Shastri Hospital", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 28.647823, "lng": 77.298456}},
+            {"hospital": "Hedgewar Hospital - Neuro Clinic", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 28.655234, "lng": 77.301234}},
+            {"hospital": "Max Hospital Patparganj", "email": None, "phone": None, "distance": "9 km", "coordinates": {"lat": 28.635678, "lng": 77.295123}}
         ],
         "West Delhi": [
-            {"hospital": "Acharya Shree Bhikshu Hospital", "email": "demo.bhikshu@example.com", "phone": "+919999995001", "distance": "5 km", "coordinates": {"lat": 28.659234, "lng": 77.109567}},
-            {"hospital": "Deen Dayal Upadhyay Hospital - Neurology", "email": "demo.ddu@example.com", "phone": "+919999995002", "distance": "6 km", "coordinates": {"lat": 28.651823, "lng": 77.095234}},
-            {"hospital": "Jaipur Golden Hospital - Neuro", "email": "demo.jgh@example.com", "phone": "+919999995003", "distance": "7 km", "coordinates": {"lat": 28.667234, "lng": 77.113456}},
-            {"hospital": "Sanjay Gandhi Memorial Hospital", "email": "demo.sgmh@example.com", "phone": "+919999995004", "distance": "8 km", "coordinates": {"lat": 28.643567, "lng": 77.089123}}
+            {"hospital": "Acharya Shree Bhikshu Hospital", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 28.659234, "lng": 77.109567}},
+            {"hospital": "Deen Dayal Upadhyay Hospital - Neurology", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 28.651823, "lng": 77.095234}},
+            {"hospital": "Jaipur Golden Hospital - Neuro", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 28.667234, "lng": 77.113456}},
+            {"hospital": "Sanjay Gandhi Memorial Hospital", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 28.643567, "lng": 77.089123}}
         ],
         "New Delhi": [
-            {"hospital": "Safdarjung Hospital - Neurology", "email": "demo.safdarjung@example.com", "phone": "+919999996001", "distance": "4 km", "coordinates": {"lat": 28.567234, "lng": 77.206789}},
-            {"hospital": "Apollo Hospital New Delhi", "email": "demo.apollond@example.com", "phone": "+919999996002", "distance": "5 km", "coordinates": {"lat": 28.573456, "lng": 77.201234}},
-            {"hospital": "BLK Super Speciality Hospital", "email": "demo.blk@example.com", "phone": "+919999996003", "distance": "6 km", "coordinates": {"lat": 28.635234, "lng": 77.184567}},
-            {"hospital": "Indraprastha Apollo Hospital", "email": "demo.indraprastha@example.com", "phone": "+919999996004", "distance": "7 km", "coordinates": {"lat": 28.545678, "lng": 77.270123}}
+            {"hospital": "Safdarjung Hospital - Neurology", "email": None, "phone": None, "distance": "4 km", "coordinates": {"lat": 28.567234, "lng": 77.206789}},
+            {"hospital": "Apollo Hospital New Delhi", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 28.573456, "lng": 77.201234}},
+            {"hospital": "BLK Super Speciality Hospital", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 28.635234, "lng": 77.184567}},
+            {"hospital": "Indraprastha Apollo Hospital", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 28.545678, "lng": 77.270123}}
         ],
         "North West Delhi": [
-            {"hospital": "Babu Jagjivan Ram Hospital", "email": "demo.bjrh@example.com", "phone": "+919999997001", "distance": "5 km", "coordinates": {"lat": 28.723456, "lng": 77.135678}},
-            {"hospital": "Sanjay Gandhi Memorial Hospital", "email": "demo.sgmhnw@example.com", "phone": "+919999997002", "distance": "6 km", "coordinates": {"lat": 28.719234, "lng": 77.128945}},
-            {"hospital": "Rao Tula Ram Memorial Hospital", "email": "demo.rtrm@example.com", "phone": "+919999997003", "distance": "7 km", "coordinates": {"lat": 28.714567, "lng": 77.142123}},
-            {"hospital": "Pitampura Hospital - Neurology", "email": "demo.pitampura@example.com", "phone": "+919999997004", "distance": "8 km", "coordinates": {"lat": 28.726789, "lng": 77.138456}}
+            {"hospital": "Babu Jagjivan Ram Hospital", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 28.723456, "lng": 77.135678}},
+            {"hospital": "Sanjay Gandhi Memorial Hospital", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 28.719234, "lng": 77.128945}},
+            {"hospital": "Rao Tula Ram Memorial Hospital", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 28.714567, "lng": 77.142123}},
+            {"hospital": "Pitampura Hospital - Neurology", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 28.726789, "lng": 77.138456}}
         ],
         "South West Delhi": [
-            {"hospital": "Fortis Flt. Lt. Rajan Dhall Hospital", "email": "demo.fortissw@example.com", "phone": "+919999998001", "distance": "6 km", "coordinates": {"lat": 28.591234, "lng": 77.067856}},
-            {"hospital": "Vivekananda Polyclinic - Neurology", "email": "demo.vivek@example.com", "phone": "+919999998002", "distance": "7 km", "coordinates": {"lat": 28.585678, "lng": 77.074123}},
-            {"hospital": "Moolchand Hospital - Neuro Dept", "email": "demo.moolchand@example.com", "phone": "+919999998003", "distance": "8 km", "coordinates": {"lat": 28.578234, "lng": 77.081456}},
-            {"hospital": "Manipal Hospital Dwarka", "email": "demo.manipaldwarka@example.com", "phone": "+919999998004", "distance": "9 km", "coordinates": {"lat": 28.570456, "lng": 77.058789}}
+            {"hospital": "Fortis Flt. Lt. Rajan Dhall Hospital", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 28.591234, "lng": 77.067856}},
+            {"hospital": "Vivekananda Polyclinic - Neurology", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 28.585678, "lng": 77.074123}},
+            {"hospital": "Moolchand Hospital - Neuro Dept", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 28.578234, "lng": 77.081456}},
+            {"hospital": "Manipal Hospital Dwarka", "email": None, "phone": None, "distance": "9 km", "coordinates": {"lat": 28.570456, "lng": 77.058789}}
         ],
         "South East Delhi": [
-            {"hospital": "Moolchand Medcity - Neurology", "email": "demo.moolchandse@example.com", "phone": "+919999999001", "distance": "5 km", "coordinates": {"lat": 28.547234, "lng": 77.248967}},
-            {"hospital": "Pushpawati Singhania Hospital", "email": "demo.psri@example.com", "phone": "+919999999002", "distance": "6 km", "coordinates": {"lat": 28.539456, "lng": 77.255123}},
-            {"hospital": "Max Smart Hospital Saket", "email": "demo.maxsmart@example.com", "phone": "+919999999003", "distance": "7 km", "coordinates": {"lat": 28.532678, "lng": 77.261456}},
-            {"hospital": "Apollo Spectra Hospital Nehru Place", "email": "demo.spectra@example.com", "phone": "+919999999004", "distance": "8 km", "coordinates": {"lat": 28.550234, "lng": 77.246789}}
+            {"hospital": "Moolchand Medcity - Neurology", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 28.547234, "lng": 77.248967}},
+            {"hospital": "Pushpawati Singhania Hospital", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 28.539456, "lng": 77.255123}},
+            {"hospital": "Max Smart Hospital Saket", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 28.532678, "lng": 77.261456}},
+            {"hospital": "Apollo Spectra Hospital Nehru Place", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 28.550234, "lng": 77.246789}}
         ],
         "North East Delhi": [
-            {"hospital": "Jag Pravesh Chandra Hospital", "email": "demo.jpc@example.com", "phone": "+919998881001", "distance": "5 km", "coordinates": {"lat": 28.693234, "lng": 77.284567}},
-            {"hospital": "Yashoda Super Speciality Hospital", "email": "demo.yashoda@example.com", "phone": "+919998881002", "distance": "6 km", "coordinates": {"lat": 28.686789, "lng": 77.291234}},
-            {"hospital": "Shree Hospital - Neurology Unit", "email": "demo.shree@example.com", "phone": "+919998881003", "distance": "7 km", "coordinates": {"lat": 28.679456, "lng": 77.297856}},
-            {"hospital": "Metro Hospital Preet Vihar", "email": "demo.metro@example.com", "phone": "+919998881004", "distance": "8 km", "coordinates": {"lat": 28.672123, "lng": 77.303945}}
+            {"hospital": "Jag Pravesh Chandra Hospital", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 28.693234, "lng": 77.284567}},
+            {"hospital": "Yashoda Super Speciality Hospital", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 28.686789, "lng": 77.291234}},
+            {"hospital": "Shree Hospital - Neurology Unit", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 28.679456, "lng": 77.297856}},
+            {"hospital": "Metro Hospital Preet Vihar", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 28.672123, "lng": 77.303945}}
         ],
         "Shahdara": [
-            {"hospital": "Max Super Speciality Hospital Patparganj", "email": "demo.maxshd@example.com", "phone": "+919998882001", "distance": "6 km", "coordinates": {"lat": 28.638234, "lng": 77.307856}},
-            {"hospital": "Fortis Hospital Noida Extension", "email": "demo.fortisshd@example.com", "phone": "+919998882002", "distance": "7 km", "coordinates": {"lat": 28.630567, "lng": 77.314123}},
-            {"hospital": "Kailash Hospital - Neurology", "email": "demo.kailash@example.com", "phone": "+919998882003", "distance": "8 km", "coordinates": {"lat": 28.623789, "lng": 77.320456}},
-            {"hospital": "Shanti Mukand Hospital", "email": "demo.shantimukand@example.com", "phone": "+919998882004", "distance": "9 km", "coordinates": {"lat": 28.616234, "lng": 77.326789}}
+            {"hospital": "Max Super Speciality Hospital Patparganj", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 28.638234, "lng": 77.307856}},
+            {"hospital": "Fortis Hospital Noida Extension", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 28.630567, "lng": 77.314123}},
+            {"hospital": "Kailash Hospital - Neurology", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 28.623789, "lng": 77.320456}},
+            {"hospital": "Shanti Mukand Hospital", "email": None, "phone": None, "distance": "9 km", "coordinates": {"lat": 28.616234, "lng": 77.326789}}
         ]
     },
 
     # ========== MAHARASHTRA (Major Districts) ==========
     "Maharashtra": {
         "Mumbai City": [
-            {"hospital": "KEM Hospital - Neurology Department", "email": "demo.kem@example.com", "phone": "+919888881001", "distance": "5 km", "coordinates": {"lat": 19.002474, "lng": 72.841480}},
-            {"hospital": "Lilavati Hospital - Neurosciences", "email": "demo.lilavati@example.com", "phone": "+919888881002", "distance": "7 km", "coordinates": {"lat": 19.059600, "lng": 72.829500}},
-            {"hospital": "Hinduja Hospital - Neurology", "email": "demo.hinduja@example.com", "phone": "+919888881003", "distance": "10 km", "coordinates": {"lat": 19.052200, "lng": 72.834600}},
-            {"hospital": "Bombay Hospital - Neuro Unit", "email": "demo.bombay@example.com", "phone": "+919888881004", "distance": "12 km", "coordinates": {"lat": 18.968234, "lng": 72.826789}}
+            {"hospital": "KEM Hospital - Neurology Department", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 19.002474, "lng": 72.841480}},
+            {"hospital": "Lilavati Hospital - Neurosciences", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 19.059600, "lng": 72.829500}},
+            {"hospital": "Hinduja Hospital - Neurology", "email": None, "phone": None, "distance": "10 km", "coordinates": {"lat": 19.052200, "lng": 72.834600}},
+            {"hospital": "Bombay Hospital - Neuro Unit", "email": None, "phone": None, "distance": "12 km", "coordinates": {"lat": 18.968234, "lng": 72.826789}}
         ],
         "Mumbai Suburban": [
-            {"hospital": "Kokilaben Dhirubhai Ambani Hospital", "email": "demo.kokilaben@example.com", "phone": "+919888882001", "distance": "8 km", "coordinates": {"lat": 19.173456, "lng": 72.836789}},
-            {"hospital": "Nanavati Super Speciality Hospital", "email": "demo.nanavati@example.com", "phone": "+919888882002", "distance": "9 km", "coordinates": {"lat": 19.045234, "lng": 72.828967}},
-            {"hospital": "Fortis Hospital Mulund", "email": "demo.fortismulund@example.com", "phone": "+919888882003", "distance": "11 km", "coordinates": {"lat": 19.172789, "lng": 72.956123}},
-            {"hospital": "Hiranandani Hospital Powai", "email": "demo.hiranandani@example.com", "phone": "+919888882004", "distance": "13 km", "coordinates": {"lat": 19.120456, "lng": 72.907234}}
+            {"hospital": "Kokilaben Dhirubhai Ambani Hospital", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 19.173456, "lng": 72.836789}},
+            {"hospital": "Nanavati Super Speciality Hospital", "email": None, "phone": None, "distance": "9 km", "coordinates": {"lat": 19.045234, "lng": 72.828967}},
+            {"hospital": "Fortis Hospital Mulund", "email": None, "phone": None, "distance": "11 km", "coordinates": {"lat": 19.172789, "lng": 72.956123}},
+            {"hospital": "Hiranandani Hospital Powai", "email": None, "phone": None, "distance": "13 km", "coordinates": {"lat": 19.120456, "lng": 72.907234}}
         ],
         "Pune": [
-            {"hospital": "Ruby Hall Clinic - Neurology", "email": "demo.ruby@example.com", "phone": "+919888883001", "distance": "5 km", "coordinates": {"lat": 18.518234, "lng": 73.866789}},
-            {"hospital": "Jehangir Hospital - Neuro Department", "email": "demo.jehangir@example.com", "phone": "+919888883002", "distance": "6 km", "coordinates": {"lat": 18.526567, "lng": 73.855123}},
-            {"hospital": "Deenanath Mangeshkar Hospital", "email": "demo.deenanath@example.com", "phone": "+919888883003", "distance": "7 km", "coordinates": {"lat": 18.476789, "lng": 73.871456}},
-            {"hospital": "Sahyadri Super Speciality Hospital", "email": "demo.sahyadri@example.com", "phone": "+919888883004", "distance": "8 km", "coordinates": {"lat": 18.534234, "lng": 73.844967}}
+            {"hospital": "Ruby Hall Clinic - Neurology", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 18.518234, "lng": 73.866789}},
+            {"hospital": "Jehangir Hospital - Neuro Department", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 18.526567, "lng": 73.855123}},
+            {"hospital": "Deenanath Mangeshkar Hospital", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 18.476789, "lng": 73.871456}},
+            {"hospital": "Sahyadri Super Speciality Hospital", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 18.534234, "lng": 73.844967}}
         ],
         "Thane": [
-            {"hospital": "Jupiter Hospital - Neurology", "email": "demo.jupiter@example.com", "phone": "+919888884001", "distance": "6 km", "coordinates": {"lat": 19.184234, "lng": 72.970567}},
-            {"hospital": "Bethany Hospital - Neuro Unit", "email": "demo.bethany@example.com", "phone": "+919888884002", "distance": "7 km", "coordinates": {"lat": 19.190789, "lng": 72.963234}},
-            {"hospital": "Oscar Hospital Thane", "email": "demo.oscar@example.com", "phone": "+919888884003", "distance": "8 km", "coordinates": {"lat": 19.197456, "lng": 72.956789}},
-            {"hospital": "Currae Hospital - Neurology", "email": "demo.currae@example.com", "phone": "+919888884004", "distance": "9 km", "coordinates": {"lat": 19.202123, "lng": 72.978945}}
+            {"hospital": "Jupiter Hospital - Neurology", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 19.184234, "lng": 72.970567}},
+            {"hospital": "Bethany Hospital - Neuro Unit", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 19.190789, "lng": 72.963234}},
+            {"hospital": "Oscar Hospital Thane", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 19.197456, "lng": 72.956789}},
+            {"hospital": "Currae Hospital - Neurology", "email": None, "phone": None, "distance": "9 km", "coordinates": {"lat": 19.202123, "lng": 72.978945}}
         ],
         "Nagpur": [
-            {"hospital": "AIIMS Nagpur - Neurosciences", "email": "demo.aiimsnagpur@example.com", "phone": "+919888885001", "distance": "5 km", "coordinates": {"lat": 21.145800, "lng": 79.088158}},
-            {"hospital": "Wockhardt Hospital Nagpur", "email": "demo.wockhardtnagpur@example.com", "phone": "+919888885002", "distance": "6 km", "coordinates": {"lat": 21.151234, "lng": 79.093456}},
-            {"hospital": "Orange City Hospital - Neurology", "email": "demo.orangecity@example.com", "phone": "+919888885003", "distance": "7 km", "coordinates": {"lat": 21.138567, "lng": 79.081234}},
-            {"hospital": "Meditrina Hospital - Neuro Dept", "email": "demo.meditrina@example.com", "phone": "+919888885004", "distance": "8 km", "coordinates": {"lat": 21.144789, "lng": 79.076789}}
+            {"hospital": "AIIMS Nagpur - Neurosciences", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 21.145800, "lng": 79.088158}},
+            {"hospital": "Wockhardt Hospital Nagpur", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 21.151234, "lng": 79.093456}},
+            {"hospital": "Orange City Hospital - Neurology", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 21.138567, "lng": 79.081234}},
+            {"hospital": "Meditrina Hospital - Neuro Dept", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 21.144789, "lng": 79.076789}}
         ],
         "Nashik": [
-            {"hospital": "Wockhardt Hospital Nashik", "email": "demo.wockhardtnashik@example.com", "phone": "+919888886001", "distance": "5 km", "coordinates": {"lat": 19.998234, "lng": 73.791567}},
-            {"hospital": "Ashoka Medicover Hospital", "email": "demo.ashoka@example.com", "phone": "+919888886002", "distance": "6 km", "coordinates": {"lat": 20.004789, "lng": 73.784234}},
-            {"hospital": "Suyash Hospital - Neurology", "email": "demo.suyash@example.com", "phone": "+919888886003", "distance": "7 km", "coordinates": {"lat": 19.991456, "lng": 73.798789}},
-            {"hospital": "Lifeline Hospital Nashik", "email": "demo.lifeline@example.com", "phone": "+919888886004", "distance": "8 km", "coordinates": {"lat": 20.011123, "lng": 73.777945}}
+            {"hospital": "Wockhardt Hospital Nashik", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 19.998234, "lng": 73.791567}},
+            {"hospital": "Ashoka Medicover Hospital", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 20.004789, "lng": 73.784234}},
+            {"hospital": "Suyash Hospital - Neurology", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 19.991456, "lng": 73.798789}},
+            {"hospital": "Lifeline Hospital Nashik", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 20.011123, "lng": 73.777945}}
         ]
     },
 
     # ========== KARNATAKA (Major Districts) ==========
     "Karnataka": {
         "Bangalore Urban": [
-            {"hospital": "NIMHANS - Neurosciences Centre", "email": "demo.nimhans@example.com", "phone": "+919777771001", "distance": "6 km", "coordinates": {"lat": 12.943253, "lng": 77.596603}},
-            {"hospital": "Manipal Hospital - Neurology", "email": "demo.manipalblr@example.com", "phone": "+919777771002", "distance": "8 km", "coordinates": {"lat": 12.977234, "lng": 77.608456}},
-            {"hospital": "Apollo Hospital Bangalore", "email": "demo.apolloblr@example.com", "phone": "+919777771003", "distance": "10 km", "coordinates": {"lat": 12.956789, "lng": 77.638123}},
-            {"hospital": "Fortis Hospital Bannerghatta Road", "email": "demo.fortisblr@example.com", "phone": "+919777771004", "distance": "12 km", "coordinates": {"lat": 12.889456, "lng": 77.608967}}
+            {"hospital": "NIMHANS - Neurosciences Centre", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 12.943253, "lng": 77.596603}},
+            {"hospital": "Manipal Hospital - Neurology", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 12.977234, "lng": 77.608456}},
+            {"hospital": "Apollo Hospital Bangalore", "email": None, "phone": None, "distance": "10 km", "coordinates": {"lat": 12.956789, "lng": 77.638123}},
+            {"hospital": "Fortis Hospital Bannerghatta Road", "email": None, "phone": None, "distance": "12 km", "coordinates": {"lat": 12.889456, "lng": 77.608967}}
         ],
         "Mysore": [
-            {"hospital": "JSS Hospital - Neurology Department", "email": "demo.jss@example.com", "phone": "+919777772001", "distance": "5 km", "coordinates": {"lat": 12.307234, "lng": 76.639567}},
-            {"hospital": "Apollo BGS Hospital Mysore", "email": "demo.apollomysore@example.com", "phone": "+919777772002", "distance": "6 km", "coordinates": {"lat": 12.314789, "lng": 76.632234}},
-            {"hospital": "Columbia Asia Hospital - Neuro", "email": "demo.columbiamysore@example.com", "phone": "+919777772003", "distance": "7 km", "coordinates": {"lat": 12.299456, "lng": 76.646789}},
-            {"hospital": "Vikram Hospital Mysore", "email": "demo.vikrammysore@example.com", "phone": "+919777772004", "distance": "8 km", "coordinates": {"lat": 12.321123, "lng": 76.625945}}
+            {"hospital": "JSS Hospital - Neurology Department", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 12.307234, "lng": 76.639567}},
+            {"hospital": "Apollo BGS Hospital Mysore", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 12.314789, "lng": 76.632234}},
+            {"hospital": "Columbia Asia Hospital - Neuro", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 12.299456, "lng": 76.646789}},
+            {"hospital": "Vikram Hospital Mysore", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 12.321123, "lng": 76.625945}}
         ],
         "Mangalore": [
-            {"hospital": "KMC Hospital Mangalore - Neurology", "email": "demo.kmc@example.com", "phone": "+919777773001", "distance": "5 km", "coordinates": {"lat": 12.917234, "lng": 74.856567}},
-            {"hospital": "AJ Hospital - Neuro Department", "email": "demo.ajhosp@example.com", "phone": "+919777773002", "distance": "6 km", "coordinates": {"lat": 12.924789, "lng": 74.849234}},
-            {"hospital": "Yenepoya Hospital - Neurology", "email": "demo.yenepoya@example.com", "phone": "+919777773003", "distance": "7 km", "coordinates": {"lat": 12.909456, "lng": 74.863789}},
-            {"hospital": "Father Muller Medical College Hospital", "email": "demo.fathermuller@example.com", "phone": "+919777773004", "distance": "8 km", "coordinates": {"lat": 12.931123, "lng": 74.842945}}
+            {"hospital": "KMC Hospital Mangalore - Neurology", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 12.917234, "lng": 74.856567}},
+            {"hospital": "AJ Hospital - Neuro Department", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 12.924789, "lng": 74.849234}},
+            {"hospital": "Yenepoya Hospital - Neurology", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 12.909456, "lng": 74.863789}},
+            {"hospital": "Father Muller Medical College Hospital", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 12.931123, "lng": 74.842945}}
         ],
         "Hubli-Dharwad": [
-            {"hospital": "SDM Hospital Dharwad - Neurology", "email": "demo.sdm@example.com", "phone": "+919777774001", "distance": "5 km", "coordinates": {"lat": 15.457234, "lng": 75.007567}},
-            {"hospital": "KIMS Hubli - Neuro Department", "email": "demo.kimshubli@example.com", "phone": "+919777774002", "distance": "6 km", "coordinates": {"lat": 15.364789, "lng": 75.123234}},
-            {"hospital": "Srinivas Hospital - Neurology", "email": "demo.srinivas@example.com", "phone": "+919777774003", "distance": "7 km", "coordinates": {"lat": 15.450456, "lng": 75.014789}},
-            {"hospital": "Max Hospital Hubli", "email": "demo.maxhubli@example.com", "phone": "+919777774004", "distance": "8 km", "coordinates": {"lat": 15.371123, "lng": 75.116945}}
+            {"hospital": "SDM Hospital Dharwad - Neurology", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 15.457234, "lng": 75.007567}},
+            {"hospital": "KIMS Hubli - Neuro Department", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 15.364789, "lng": 75.123234}},
+            {"hospital": "Srinivas Hospital - Neurology", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 15.450456, "lng": 75.014789}},
+            {"hospital": "Max Hospital Hubli", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 15.371123, "lng": 75.116945}}
         ]
     },
 
     # ========== WEST BENGAL (Major Districts) ==========
     "West Bengal": {
         "Kolkata": [
-            {"hospital": "AMRI Hospital - Neurosciences", "email": "demo.amri@example.com", "phone": "+919666661001", "distance": "5 km", "coordinates": {"lat": 22.533234, "lng": 88.363567}},
-            {"hospital": "Apollo Gleneagles Hospital", "email": "demo.apollokol@example.com", "phone": "+919666661002", "distance": "6 km", "coordinates": {"lat": 22.540789, "lng": 88.356234}},
-            {"hospital": "Medica Superspecialty Hospital", "email": "demo.medica@example.com", "phone": "+919666661003", "distance": "7 km", "coordinates": {"lat": 22.526456, "lng": 88.370789}},
-            {"hospital": "Rabindranath Tagore Hospital", "email": "demo.rthospital@example.com", "phone": "+919666661004", "distance": "8 km", "coordinates": {"lat": 22.547123, "lng": 88.349945}}
+            {"hospital": "AMRI Hospital - Neurosciences", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 22.533234, "lng": 88.363567}},
+            {"hospital": "Apollo Gleneagles Hospital", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 22.540789, "lng": 88.356234}},
+            {"hospital": "Medica Superspecialty Hospital", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 22.526456, "lng": 88.370789}},
+            {"hospital": "Rabindranath Tagore Hospital", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 22.547123, "lng": 88.349945}}
         ],
         "Howrah": [
-            {"hospital": "Narayana Superspecialty Hospital", "email": "demo.narayanahowrah@example.com", "phone": "+919666662001", "distance": "6 km", "coordinates": {"lat": 22.595234, "lng": 88.266567}},
-            {"hospital": "CMRI Hospital Howrah", "email": "demo.cmri@example.com", "phone": "+919666662002", "distance": "7 km", "coordinates": {"lat": 22.602789, "lng": 88.259234}},
-            {"hospital": "Horizon Life Line Hospital", "email": "demo.horizon@example.com", "phone": "+919666662003", "distance": "8 km", "coordinates": {"lat": 22.588456, "lng": 88.273789}},
-            {"hospital": "Belle Vue Clinic - Neurology", "email": "demo.bellevue@example.com", "phone": "+919666662004", "distance": "9 km", "coordinates": {"lat": 22.609123, "lng": 88.252945}}
+            {"hospital": "Narayana Superspecialty Hospital", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 22.595234, "lng": 88.266567}},
+            {"hospital": "CMRI Hospital Howrah", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 22.602789, "lng": 88.259234}},
+            {"hospital": "Horizon Life Line Hospital", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 22.588456, "lng": 88.273789}},
+            {"hospital": "Belle Vue Clinic - Neurology", "email": None, "phone": None, "distance": "9 km", "coordinates": {"lat": 22.609123, "lng": 88.252945}}
         ],
         "Darjeeling": [
-            {"hospital": "North Bengal Medical College - Neurology", "email": "demo.nbmc@example.com", "phone": "+919666663001", "distance": "5 km", "coordinates": {"lat": 26.720234, "lng": 88.428567}},
-            {"hospital": "Siliguri District Hospital - Neuro", "email": "demo.siliguri@example.com", "phone": "+919666663002", "distance": "6 km", "coordinates": {"lat": 26.727789, "lng": 88.421234}},
-            {"hospital": "Neotia Getwel Hospital Siliguri", "email": "demo.neotiasiliguri@example.com", "phone": "+919666663003", "distance": "7 km", "coordinates": {"lat": 26.713456, "lng": 88.435789}},
-            {"hospital": "District Hospital Darjeeling", "email": "demo.darjeeling@example.com", "phone": "+919666663004", "distance": "8 km", "coordinates": {"lat": 27.041123, "lng": 88.262945}}
+            {"hospital": "North Bengal Medical College - Neurology", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 26.720234, "lng": 88.428567}},
+            {"hospital": "Siliguri District Hospital - Neuro", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 26.727789, "lng": 88.421234}},
+            {"hospital": "Neotia Getwel Hospital Siliguri", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 26.713456, "lng": 88.435789}},
+            {"hospital": "District Hospital Darjeeling", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 27.041123, "lng": 88.262945}}
         ],
         "Durgapur": [
-            {"hospital": "IQ City Medical College - Neurology", "email": "demo.iqcity@example.com", "phone": "+919666664001", "distance": "5 km", "coordinates": {"lat": 23.548234, "lng": 87.291567}},
-            {"hospital": "Durgapur Steel Plant Hospital", "email": "demo.dsph@example.com", "phone": "+919666664002", "distance": "6 km", "coordinates": {"lat": 23.555789, "lng": 87.284234}},
-            {"hospital": "AMRI Hospital Durgapur", "email": "demo.amridur@example.com", "phone": "+919666664003", "distance": "7 km", "coordinates": {"lat": 23.541456, "lng": 87.298789}},
-            {"hospital": "Mission Hospital Durgapur", "email": "demo.mission@example.com", "phone": "+919666664004", "distance": "8 km", "coordinates": {"lat": 23.562123, "lng": 87.277945}}
+            {"hospital": "IQ City Medical College - Neurology", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 23.548234, "lng": 87.291567}},
+            {"hospital": "Durgapur Steel Plant Hospital", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 23.555789, "lng": 87.284234}},
+            {"hospital": "AMRI Hospital Durgapur", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 23.541456, "lng": 87.298789}},
+            {"hospital": "Mission Hospital Durgapur", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 23.562123, "lng": 87.277945}}
         ]
     },
 
     # ========== TAMIL NADU (Major Districts) ==========
     "Tamil Nadu": {
         "Chennai": [
-            {"hospital": "Apollo Hospitals - Neurosciences", "email": "demo.apollochn@example.com", "phone": "+919555551001", "distance": "6 km", "coordinates": {"lat": 13.035234, "lng": 80.248567}},
-            {"hospital": "Fortis Malar Hospital - Neurology", "email": "demo.fortischn@example.com", "phone": "+919555551002", "distance": "7 km", "coordinates": {"lat": 13.042789, "lng": 80.241234}},
-            {"hospital": "MIOT International - Neuro Dept", "email": "demo.miot@example.com", "phone": "+919555551003", "distance": "8 km", "coordinates": {"lat": 13.028456, "lng": 80.255789}},
-            {"hospital": "Kauvery Hospital Chennai", "email": "demo.kauverychn@example.com", "phone": "+919555551004", "distance": "9 km", "coordinates": {"lat": 13.049123, "lng": 80.234945}}
+            {"hospital": "Apollo Hospitals - Neurosciences", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 13.035234, "lng": 80.248567}},
+            {"hospital": "Fortis Malar Hospital - Neurology", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 13.042789, "lng": 80.241234}},
+            {"hospital": "MIOT International - Neuro Dept", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 13.028456, "lng": 80.255789}},
+            {"hospital": "Kauvery Hospital Chennai", "email": None, "phone": None, "distance": "9 km", "coordinates": {"lat": 13.049123, "lng": 80.234945}}
         ],
         "Coimbatore": [
-            {"hospital": "PSG Hospitals - Neurology", "email": "demo.psg@example.com", "phone": "+919555552001", "distance": "5 km", "coordinates": {"lat": 11.025234, "lng": 76.965567}},
-            {"hospital": "Kovai Medical Center - Neuro", "email": "demo.kmc@example.com", "phone": "+919555552002", "distance": "6 km", "coordinates": {"lat": 11.032789, "lng": 76.958234}},
-            {"hospital": "Ganga Hospital - Neurology", "email": "demo.ganga@example.com", "phone": "+919555552003", "distance": "7 km", "coordinates": {"lat": 11.018456, "lng": 76.972789}},
-            {"hospital": "Sri Ramakrishna Hospital", "email": "demo.sriramakrishna@example.com", "phone": "+919555552004", "distance": "8 km", "coordinates": {"lat": 11.039123, "lng": 76.951945}}
+            {"hospital": "PSG Hospitals - Neurology", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 11.025234, "lng": 76.965567}},
+            {"hospital": "Kovai Medical Center - Neuro", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 11.032789, "lng": 76.958234}},
+            {"hospital": "Ganga Hospital - Neurology", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 11.018456, "lng": 76.972789}},
+            {"hospital": "Sri Ramakrishna Hospital", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 11.039123, "lng": 76.951945}}
         ],
         "Madurai": [
-            {"hospital": "Meenakshi Mission Hospital - Neurology", "email": "demo.meenakshi@example.com", "phone": "+919555553001", "distance": "5 km", "coordinates": {"lat": 9.925234, "lng": 78.121567}},
-            {"hospital": "Apollo Speciality Hospital Madurai", "email": "demo.apollomadurai@example.com", "phone": "+919555553002", "distance": "6 km", "coordinates": {"lat": 9.932789, "lng": 78.114234}},
-            {"hospital": "Devadoss Multispecialty Hospital", "email": "demo.devadoss@example.com", "phone": "+919555553003", "distance": "7 km", "coordinates": {"lat": 9.918456, "lng": 78.128789}},
-            {"hospital": "Vadamalayan Hospital - Neuro", "email": "demo.vadamalayan@example.com", "phone": "+919555553004", "distance": "8 km", "coordinates": {"lat": 9.939123, "lng": 78.107945}}
+            {"hospital": "Meenakshi Mission Hospital - Neurology", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 9.925234, "lng": 78.121567}},
+            {"hospital": "Apollo Speciality Hospital Madurai", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 9.932789, "lng": 78.114234}},
+            {"hospital": "Devadoss Multispecialty Hospital", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 9.918456, "lng": 78.128789}},
+            {"hospital": "Vadamalayan Hospital - Neuro", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 9.939123, "lng": 78.107945}}
         ],
         "Trichy": [
-            {"hospital": "Kauvery Hospital Trichy - Neurology", "email": "demo.kauverytrichy@example.com", "phone": "+919555554001", "distance": "5 km", "coordinates": {"lat": 10.805234, "lng": 78.686567}},
-            {"hospital": "Apollo Speciality Hospital Trichy", "email": "demo.apollotrichy@example.com", "phone": "+919555554002", "distance": "6 km", "coordinates": {"lat": 10.812789, "lng": 78.679234}},
-            {"hospital": "Harshamitra Hospital - Neuro Dept", "email": "demo.harshamitra@example.com", "phone": "+919555554003", "distance": "7 km", "coordinates": {"lat": 10.798456, "lng": 78.693789}},
-            {"hospital": "Sri Ramachandra Hospital Trichy", "email": "demo.ramachandratrichy@example.com", "phone": "+919555554004", "distance": "8 km", "coordinates": {"lat": 10.819123, "lng": 78.672945}}
+            {"hospital": "Kauvery Hospital Trichy - Neurology", "email": None, "phone": None, "distance": "5 km", "coordinates": {"lat": 10.805234, "lng": 78.686567}},
+            {"hospital": "Apollo Speciality Hospital Trichy", "email": None, "phone": None, "distance": "6 km", "coordinates": {"lat": 10.812789, "lng": 78.679234}},
+            {"hospital": "Harshamitra Hospital - Neuro Dept", "email": None, "phone": None, "distance": "7 km", "coordinates": {"lat": 10.798456, "lng": 78.693789}},
+            {"hospital": "Sri Ramachandra Hospital Trichy", "email": None, "phone": None, "distance": "8 km", "coordinates": {"lat": 10.819123, "lng": 78.672945}}
         ]
     },
 "Assam": {
@@ -1466,41 +1416,69 @@ hospitals_database = {
 
 }
 
-def send_emergency_email(hospital_email, hospital_name, patient_location):
+def send_emergency_email(recipient_email, hospital_name, patient_location, contact_name=None, vitals_summary=None):
+    if not recipient_email or not GMAIL_SENDER or not GMAIL_APP_PASSWORD:
+        return {'status': 'skipped'}
     try:
         msg = MIMEMultipart('alternative')
         msg['From'] = GMAIL_SENDER
-        msg['To'] = hospital_email
-        msg['Subject'] = '🚨 [DEMO] NEURO EMERGENCY - NEUROBUDDYY.AI'
-        
+        msg['To'] = recipient_email
+        msg['Subject'] = '🚨 EMERGENCY CONTACT ALERT - NEUROBUDDYY.AI'
+
+        vitals_line = f"<p><strong>Vitals:</strong> {vitals_summary}</p>" if vitals_summary else ""
+        contact_line = f"<p><strong>Registered Contact:</strong> {contact_name}</p>" if contact_name else ""
         html_body = f"""
         <html><body>
-            <h2 style="color: red;">🚨 NEUROLOGICAL EMERGENCY ALERT</h2>
-            <p><strong>Hospital:</strong> {hospital_name}</p>
-            <p><strong>Location:</strong> {patient_location['area']}, {patient_location['district']}, {patient_location['state']}</p>
+            <h2 style="color: red;">🚨 NEUROBUDDYY.AI EMERGENCY ALERT</h2>
+            {contact_line}
+            <p><strong>Nearest Hospital Reference:</strong> {hospital_name}</p>
+            <p><strong>Location:</strong> {patient_location.get('area') or ''}, {patient_location.get('district') or ''}, {patient_location.get('state') or ''}</p>
+            {vitals_line}
             <p><strong>Time:</strong> {datetime.now().strftime('%d %B %Y, %I:%M %p')}</p>
-            <p><strong>Developed by:</strong> ZERODAYCODERS</p>
+            <p><em>Please call 108 / 112 immediately for emergency medical dispatch.</em></p>
         </body></html>
         """
-        
+
         msg.attach(MIMEText(html_body, 'html'))
-        
-        with smtplib.SMTP('smtp.gmail.com', 587) as server:
+
+        with smtplib.SMTP('smtp.gmail.com', 587, timeout=10) as server:
             server.starttls()
             server.login(GMAIL_SENDER, GMAIL_APP_PASSWORD)
             server.send_message(msg)
-        
-        return {'status': 'success'}
-    except Exception as e:
-        return {'status': 'failed', 'error': str(e)}
 
-def send_emergency_sms(phone_number, hospital_name, patient_location):
-    if not ENABLE_SMS:
+        return {'status': 'success'}
+    except Exception:
+        return {'status': 'failed'}
+
+
+def build_emergency_sms_text(hospital_name, patient_location, vitals_summary=None):
+    area = patient_location.get('area') or 'Unknown Area'
+    district = patient_location.get('district') or 'Unknown District'
+    state = patient_location.get('state') or 'Unknown State'
+    base_msg = f"NEUROBUDDYY.AI SOS: Needs urgent assistance near {area}, {district}, {state} (Nearest hospital: {hospital_name})."
+    if vitals_summary:
+        base_msg += f" Vitals: {vitals_summary}."
+    return base_msg + " Call 108 / 112 immediately."
+
+
+def send_emergency_sms(phone_number, hospital_name, patient_location, vitals_summary=None):
+    if not ENABLE_SMS or not phone_number or not FAST2SMS_API_KEY or FAST2SMS_API_KEY == "YOUR_API_KEY_HERE":
+        return {'status': 'skipped'}
+    digits = "".join(ch for ch in str(phone_number) if ch.isdigit())
+    if len(digits) > 10 and digits.startswith("91"):
+        digits = digits[2:]
+    if len(digits) < 10:
         return {'status': 'skipped'}
     try:
-        message = f"🚨 DEMO: Patient at {patient_location['area']}, {patient_location['district']}, {patient_location['state']}. Neuro emergency."
+        message = build_emergency_sms_text(hospital_name, patient_location, vitals_summary=vitals_summary)
         url = "https://www.fast2sms.com/dev/bulkV2"
-        payload = {'sender_id': 'FSTSMS', 'message': message, 'route': 'q', 'numbers': phone_number.replace('+91', '').replace('+', ''), 'language': 'english'}
+        payload = {
+            'sender_id': 'FSTSMS',
+            'message': message,
+            'route': 'q',
+            'numbers': digits,
+            'language': 'english',
+        }
         headers = {'authorization': FAST2SMS_API_KEY, 'Content-Type': "application/x-www-form-urlencoded"}
         response = requests.post(url, data=payload, headers=headers, timeout=10)
         return {'status': 'success' if response.json().get('return') else 'failed'}
@@ -2069,6 +2047,8 @@ def _extract_symptom_from_text(text: str) -> tuple:
 # POST /api/triage
 # ────────────────────────────────────────────────────────────────────────
 @app.route('/api/triage', methods=['POST'])
+@limiter.limit("30 per minute")
+@optional_firebase_auth
 def triage():
     """
     Analyses free-text input and returns a triage classification.
@@ -2177,10 +2157,13 @@ def triage():
 # POST /api/chat  —  Conversational AI engine
 # ────────────────────────────────────────────────────────────────────────
 @app.route('/api/chat', methods=['POST'])
+@limiter.limit("60 per minute")
+@optional_firebase_auth
 def chat():
     data = request.get_json(silent=True) or {}
     raw_text = (data.get("text") or "").strip()
     forced_lang = data.get("src_lang")
+    raw_context = data.get("context") if isinstance(data.get("context"), dict) else {}
 
     if not raw_text:
         return jsonify({"ok": False, "error": "'text' field is required"}), 400
@@ -2210,11 +2193,20 @@ def chat():
         label: str = "Information",
         symptom_key: Optional[str] = None,
         matched_phrase: Optional[str] = None,
-        source: str = "knowledge_base"
+        source: str = "knowledge_base",
+        extra_suggestions: Optional[list] = None,
     ):
         localized_response = language_bridge.to_target_language(
             response_en, target_lang=target_lang, symptom_key=symptom_key
         )
+        merged_suggestions = []
+        seen_sug = set()
+        for item in (bridge_res.get("did_you_mean", []) or []) + (extra_suggestions or []):
+            s = str(item or "").strip()
+            if s and s.lower() not in seen_sug:
+                seen_sug.add(s.lower())
+                merged_suggestions.append(s)
+
         return jsonify({
             "ok":               True,
             "is_emergency":     is_emergency,
@@ -2227,7 +2219,7 @@ def chat():
             "matched_phrase":   matched_phrase,
             "source":           source,
             "translation_meta": bridge_res,
-            "suggestions":      bridge_res.get("did_you_mean", [])
+            "suggestions":      merged_suggestions[:5]
         })
 
     # Step 0: Greeting passthrough
@@ -2239,7 +2231,52 @@ def chat():
     if greeting_resp:
         return _format_reply(greeting_resp, label="Greeting", source="greeting", symptom_key="greeting")
 
-    # Step 0B: Lexicon direct symptom match (Fast high-accuracy path)
+    history_turns = []
+    if isinstance(raw_context.get("history"), list):
+        for t in raw_context["history"][-4:]:
+            if isinstance(t, dict) and str(t.get("text") or "").strip():
+                history_turns.append({
+                    "role": "assistant" if str(t.get("role")) == "assistant" else "user",
+                    "text": str(t.get("text"))[:400],
+                })
+
+    enriched_ctx = {
+        "history": history_turns,
+        "neuroscore": raw_context.get("neuroscore") if isinstance(raw_context.get("neuroscore"), dict) else None,
+        "vitals": raw_context.get("vitals") if isinstance(raw_context.get("vitals"), dict) else None,
+        "language": target_lang,
+        "rag_snippets": knowledge_index.get_rag_snippets(text, limit=3, min_score=30.0),
+    }
+
+    # Step 0B: Multilingual Stroke / Seizure / Cardiac Red-Flag Escalation
+    red_flags = detect_red_flags(raw_text) or detect_red_flags(text)
+    if red_flags:
+        if lex_key and lex_key in _SYMPTOM_INFO and lex_key in _CRITICAL_SYMPTOMS:
+            _, resp_text = _SYMPTOM_INFO[lex_key]
+            return _format_reply(
+                resp_text,
+                triage_level="critical",
+                is_emergency=True,
+                label="Critical / Emergency",
+                symptom_key=lex_key,
+                matched_phrase=bridge_res.get("original_text"),
+                source="red_flag_escalation",
+            )
+        red_res = ai_fallback_adapter.route_query(text, context=enriched_ctx)
+        if not red_res.get("is_emergency"):
+            red_res = ai_fallback_adapter._synthesize_local_response(text, context=enriched_ctx, red_flags=red_flags)
+        return _format_reply(
+            red_res.get("response", "CRITICAL EMERGENCY: Please call 108 or 112 immediately."),
+            triage_level="critical",
+            is_emergency=True,
+            label="Critical / Emergency",
+            symptom_key=lex_key or "stroke_sign",
+            matched_phrase=bridge_res.get("original_text"),
+            source=red_res.get("source", "red_flag_escalation"),
+            extra_suggestions=red_res.get("suggestions"),
+        )
+
+    # Step 0C: Lexicon direct symptom match (Fast high-accuracy path)
     if lex_key and lex_key in _SYMPTOM_INFO:
         sev, resp_text = _SYMPTOM_INFO[lex_key]
         emer = lex_key in _CRITICAL_SYMPTOMS
@@ -2253,182 +2290,114 @@ def chat():
             source="phonetic_lexicon"
         )
 
-    # Step 1.5: General Knowledge Base Lookup (Exact/Fuzzy match)
-    import re, difflib
-    clean_question = text.lower().strip()
-    clean_question = re.sub(r'[^\w\s]', '', clean_question)
-    
-    kb_match = None
-    # Try exact match first
-    for q_dict in questions_cleaned:
-        if q_dict['clean'] == clean_question:
-            kb_match = q_dict['orig'].get('answer')
-            break
-            
-    # Try fuzzy match if no exact match
-    if not kb_match and clean_question:
-        search_words = clean_question.split()
-        corrected_words = set()
-        for w in search_words:
-            if w in unique_words:
-                corrected_words.add(w)
-            else:
-                best = difflib.get_close_matches(w, unique_words, n=1, cutoff=0.7)
-                if best:
-                    corrected_words.add(best[0])
-                    
-        if corrected_words:
-            best_score = 0
-            best_q = None
-            for q_dict in questions_cleaned:
-                q_clean = q_dict['clean']
-                
-                # Substring check
-                if clean_question in q_clean:
-                    kb_match = q_dict['orig'].get('answer')
-                    break
-                    
-                common = corrected_words.intersection(q_dict['words_set'])
-                if common:
-                    normalized_score = len(common) / max(1, len(search_words))
-                    ratio = difflib.SequenceMatcher(None, clean_question, q_clean).ratio()
-                    final_score = normalized_score + (ratio * 0.1)
-                    if (final_score >= 0.75 or ratio >= 0.75) and final_score > best_score:
-                        best_score = final_score
-                        best_q = q_dict['orig'].get('answer')
-            
-            if not kb_match and best_q:
-                kb_match = best_q
-                
-    if kb_match:
-        return _format_reply(
-            kb_match,
-            triage_level="none",
-            is_emergency=False,
-            label="Information",
-            source="general_knowledge"
-        )
+    is_report_prompt = "summarize & highlight key terms in this report text:" in text.lower()
 
-    # Step 1: Synonym → canonical key lookup
-    symptom_key, matched_phrase = _extract_symptom_from_text(text)
+    # Step 1.5: SQLite FTS5 BM25 + RapidFuzz Knowledge Base Lookup
+    if not is_report_prompt:
+        kb_hit = knowledge_index.find_best_answer(text, min_confidence=80.0)
+        has_personal_ctx = bool(enriched_ctx["neuroscore"] or enriched_ctx["vitals"] or len(history_turns) >= 2)
+        if kb_hit and (kb_hit.get("match_type") == "exact" or not (ai_fallback_adapter.is_active() and has_personal_ctx)):
+            followups = [
+                q for q in knowledge_index.suggest_questions(text, limit=5, min_score=35.0)
+                if q != kb_hit["question"]
+            ]
+            return _format_reply(
+                kb_hit["answer"],
+                triage_level="none",
+                is_emergency=False,
+                label="Information",
+                source="fts5_knowledge_base",
+                extra_suggestions=followups[:3],
+            )
 
-    if symptom_key and symptom_key in _SYMPTOM_INFO:
-        severity, response_text = _SYMPTOM_INFO[symptom_key]
-        is_emergency = symptom_key in _CRITICAL_SYMPTOMS
-        return _format_reply(
-            response_text,
-            triage_level=severity,
-            is_emergency=is_emergency,
-            label=label_map.get(severity, severity.title()),
-            symptom_key=symptom_key,
-            matched_phrase=matched_phrase,
-            source="knowledge_base"
-        )
+    # Step 2: Symptom synonym + NLP keyword triage
+    if not is_report_prompt:
+        symptom_key, matched_phrase = _extract_symptom_from_text(text)
+        if symptom_key and symptom_key in _SYMPTOM_INFO:
+            severity, response_text = _SYMPTOM_INFO[symptom_key]
+            is_emergency = symptom_key in _CRITICAL_SYMPTOMS
+            return _format_reply(
+                response_text,
+                triage_level=severity,
+                is_emergency=is_emergency,
+                label=label_map.get(severity, severity.title()),
+                symptom_key=symptom_key,
+                matched_phrase=matched_phrase,
+                source="knowledge_base"
+            )
 
-    # Step 2: NLP keyword extraction → try each keyword against synonym map
-    extracted_kws = extract_medical_keywords(text)
+        extracted_kws = extract_medical_keywords(text)
+        if extracted_kws and not (ai_fallback_adapter.is_active() and enriched_ctx["rag_snippets"]):
+            for kw in extracted_kws:
+                sym_key, phrase = _extract_symptom_from_text(kw)
+                if sym_key and sym_key in _SYMPTOM_INFO:
+                    severity, response_text = _SYMPTOM_INFO[sym_key]
+                    is_emergency = sym_key in _CRITICAL_SYMPTOMS
+                    return _format_reply(
+                        response_text,
+                        triage_level=severity,
+                        is_emergency=is_emergency,
+                        label=label_map.get(severity, severity.title()),
+                        symptom_key=sym_key,
+                        matched_phrase=phrase,
+                        source="knowledge_base"
+                    )
 
-    if extracted_kws:
-        for kw in extracted_kws:
-            sym_key, phrase = _extract_symptom_from_text(kw)
-            if sym_key and sym_key in _SYMPTOM_INFO:
-                severity, response_text = _SYMPTOM_INFO[sym_key]
-                is_emergency = sym_key in _CRITICAL_SYMPTOMS
-                return _format_reply(
-                    response_text,
-                    triage_level=severity,
-                    is_emergency=is_emergency,
-                    label=label_map.get(severity, severity.title()),
-                    symptom_key=sym_key,
-                    matched_phrase=phrase,
-                    source="knowledge_base"
-                )
+            tr = _keyword_triage(text)
+            level_to_triage = {
+                "EMERGENCY":    ("critical", True,  "Critical / Emergency"),
+                "CONSULTATION": ("moderate", False, "Consult a Doctor"),
+                "SELF_CARE":    ("mild",     False, "Minor / Self-Care"),
+            }
+            sev, emer, lbl = level_to_triage.get(
+                tr["triage_level"], ("mild", False, "Minor / Self-Care")
+            )
+            return _format_reply(
+                tr["advice"],
+                triage_level=sev,
+                is_emergency=emer,
+                label=lbl,
+                source="triage_fallback"
+            )
 
-        # Keywords found but no knowledge-base match → use _keyword_triage
-        tr = _keyword_triage(text)
-        level_to_triage = {
-            "EMERGENCY":    ("critical", True,  "Critical / Emergency"),
-            "CONSULTATION": ("moderate", False, "Consult a Doctor"),
-            "SELF_CARE":    ("mild",     False, "Minor / Self-Care"),
-        }
-        sev, emer, lbl = level_to_triage.get(
-            tr["triage_level"], ("mild", False, "Minor / Self-Care")
-        )
-        return _format_reply(
-            tr["advice"],
-            triage_level=sev,
-            is_emergency=emer,
-            label=lbl,
-            source="triage_fallback"
-        )
-
-    # Step 3: Nothing detected in DB / triage -> Hybrid Routing Layer (AI Fallback Hook)
-    ai_result = ai_fallback_adapter.route_query(text)
-    ai_resp = ai_result.get("response", "")
-    return _format_reply(ai_resp, label="AI Assistance", source=ai_result.get("source", "ai_fallback"))
+    # Step 3: Context-Aware AI / FTS5-Synthesized Assistant Layer
+    ai_result = ai_fallback_adapter.route_query(text, context=enriched_ctx)
+    return _format_reply(
+        ai_result.get("response", ""),
+        triage_level=ai_result.get("triage_level", "none"),
+        is_emergency=bool(ai_result.get("is_emergency", False)),
+        label=ai_result.get("label", "Wellness Guidance"),
+        source=ai_result.get("source", "ai_fallback"),
+        extra_suggestions=ai_result.get("suggestions"),
+    )
 
 
 
 # ── End of NLP & Triage Engine ───────────────────────────────────────────
 
 @app.route('/api/get-suggestions', methods=['POST'])
+@limiter.limit("60 per minute")
+@optional_firebase_auth
 def get_suggestions():
     try:
-        user_input = request.json.get('text', '').lower().strip()
-        if not questions_database or check_greeting(user_input):
+        payload = request.get_json(silent=True) or {}
+        user_input = (payload.get('text') or payload.get('query') or '').strip()
+        if not user_input or check_greeting(user_input.lower()):
             return jsonify({'suggestions': []})
-        
-        import difflib
-        import re
-        
-        user_input_lower = user_input
-        user_input_clean = re.sub(r'[^\w\s]', '', user_input_lower)
-        search_words = user_input_clean.split()
-        
-        if not search_words:
-            return jsonify({'suggestions': []})
-            
-        corrected_words = set()
-        for w in search_words:
-            if w in unique_words:
-                corrected_words.add(w)
-            else:
-                best = difflib.get_close_matches(w, unique_words, n=1, cutoff=0.7)
-                if best:
-                    corrected_words.add(best[0])
-                    
-        if not corrected_words:
-            return jsonify({'suggestions': []})
-            
-        matches = []
-        for q_dict in questions_cleaned:
-            q_orig = q_dict['orig']
-            q_clean = q_dict['clean']
-            q_words_set = q_dict['words_set']
-            
-            if user_input_clean in q_clean:
-                matches.append((100.0, q_orig.get('question')))
-                continue
-                
-            common = corrected_words.intersection(q_words_set)
-            if common:
-                normalized_score = len(common) / len(search_words)
-                ratio = difflib.SequenceMatcher(None, user_input_clean, q_clean).ratio()
-                matches.append((normalized_score + (ratio * 0.1), q_orig.get('question')))
-        
-        matches.sort(key=lambda x: x[0], reverse=True)
-        top_suggestions = [m[1] for m in matches[:10]]
-        
-        return jsonify({'suggestions': top_suggestions})
+
+        suggestions = knowledge_index.suggest_questions(user_input, limit=10, min_score=25.0)
+        return jsonify({'suggestions': suggestions})
     except Exception:
         return jsonify({'suggestions': []})
 
 @app.route('/api/get-answer', methods=['POST'])
+@limiter.limit("60 per minute")
+@optional_firebase_auth
 def get_answer():
-    import re  # Import here
     try:
-        raw_question = request.json.get('question', '').strip()
-        forced_lang  = request.json.get('src_lang')
+        payload = request.get_json(silent=True) or {}
+        raw_question = (payload.get('question') or '').strip()
+        forced_lang = payload.get('src_lang')
 
         # ── Language Bridge Translation (Universal Multi-Script -> Plain English) ──
         bridge_res = language_bridge.to_plain_english(raw_question, selected_lang=forced_lang)
@@ -2438,10 +2407,6 @@ def get_answer():
                 "hi" if bridge_res.get("detected_mode") in ("hinglish", "hin_Deva") else "en"
             )
         )
-        
-        print("=" * 60)
-        print(f"🔍 Question received: '{raw_question}' -> Translated: '{question}' (mode={bridge_res.get('detected_mode')})")
-        print(f"📊 Database size: {len(questions_database)} questions")
 
         # Check symptom key from lexicon or NLP first
         sym_key = bridge_res.get('symptom_key')
@@ -2456,135 +2421,57 @@ def get_answer():
                 'translation_meta': bridge_res,
                 'symptom_key': sym_key
             })
-        
+
         # Check greeting first
         greeting = check_greeting(question)
         if greeting:
-            print("✅ Greeting match found")
             localized_greet = language_bridge.to_target_language(greeting, target_lang=target_lang, symptom_key="greeting")
             return jsonify({'answer': localized_greet, 'english_answer': greeting, 'translation_meta': bridge_res})
 
-        
-        # Clean and normalize
-        clean_question = question.lower().strip()
-        clean_question = re.sub(r'[^\w\s]', '', clean_question)  # Remove punctuation
-        
-        # ✅ HINGLISH TO ENGLISH PHONETIC MAPPING
-        hinglish_map = {
-            'tabiyat kharab': 'unwell',
-            'sir dard': 'headache',
-            'sirdard': 'headache',
-            'bukhar': 'fever',
-            'khasi': 'cough',
-            'khaanasi': 'cough',
-            'ulti': 'vomiting',
-            'thakawat': 'fatigue',
-            'pet dard': 'stomach ache',
-            'dard': 'pain',
-            'chakkar': 'dizziness'
-        }
-        for hinglish_term, eng_term in hinglish_map.items():
-            if hinglish_term in clean_question:
-                clean_question = clean_question.replace(hinglish_term, eng_term)
-                
-        # If input resolves purely to generic 'unwell', return localized follow-up trigger
+        clean_question = re.sub(r'[^\w\s]', '', question.lower().strip())
         if clean_question.strip() in ['unwell', 'not well', 'sick']:
             return jsonify({
                 'error': True,
                 'message': 'generic_unwell',
                 'suggestions': []
             })
-        
-        print(f"🧹 Cleaned: '{clean_question}'")
-        
-        # Try exact match
-        for idx, q in enumerate(questions_database):
-            db_question = q.get('question', '')
-            db_clean = db_question.lower().strip()
-            db_clean = re.sub(r'[^\w\s]', '', db_clean)
-            
-            if db_clean == clean_question:
-                print(f"✅ EXACT MATCH at #{idx}: '{db_question}'")
-                return jsonify({'answer': q.get('answer', 'Answer not found')})
-        
-        # Fuzzy matching
-        print("⚠️ No exact match, trying fuzzy...")
-        import difflib
-        user_input_lower = clean_question
-        search_words = user_input_lower.split()
-        
-        corrected_words = set()
-        for w in search_words:
-            if w in unique_words:
-                corrected_words.add(w)
-            else:
-                best = difflib.get_close_matches(w, unique_words, n=1, cutoff=0.7)
-                if best:
-                    corrected_words.add(best[0])
-                    
-        matches = []
-        if corrected_words:
-            for q_dict in questions_cleaned:
-                q_orig = q_dict['orig']
-                q_clean = q_dict['clean']
-                q_words_set = q_dict['words_set']
-                
-                if user_input_lower in q_clean:
-                    matches.append((100.0, q_orig.get('question')))
-                    continue
-                    
-                common = corrected_words.intersection(q_words_set)
-                if common:
-                    normalized_score = len(common) / len(search_words)
-                    ratio = difflib.SequenceMatcher(None, user_input_lower, q_clean).ratio()
-                    final_score = normalized_score + (ratio * 0.1)
-                    # ✅ ENFORCE 60% MINIMUM MATCH THRESHOLD
-                    if final_score >= 0.6 or ratio >= 0.6:
-                        matches.append((final_score, q_orig.get('question')))
-                    
-        matches.sort(key=lambda x: x[0], reverse=True)
-        
-        # ✅ DEDUPLICATE SUGGESTIONS
-        top_suggestions = []
-        seen_suggestions = set()
-        for m in matches:
-            sug = m[1]
-            if sug not in seen_suggestions:
-                seen_suggestions.add(sug)
-                top_suggestions.append(sug)
-                if len(top_suggestions) == 5:
-                    break
-        
+
+        if not clean_question:
+            return jsonify({'error': True, 'message': 'Question cannot be empty', 'suggestions': []}), 400
+
+        best_hit = knowledge_index.find_best_answer(question, min_confidence=82.0)
+        if best_hit:
+            eng_ans = best_hit['answer']
+            loc_ans = language_bridge.to_target_language(eng_ans, target_lang=target_lang)
+            return jsonify({
+                'answer': loc_ans,
+                'english_answer': eng_ans,
+                'matched_question': best_hit['question'],
+                'translation_meta': bridge_res,
+            })
+
+        top_suggestions = knowledge_index.suggest_questions(question, limit=5, min_score=40.0)
         if top_suggestions:
             return jsonify({
                 'error': True,
-                'message': 'Your typed words were wrong or unrecognized.',
+                'message': 'Did you mean one of these related questions?',
                 'suggestions': top_suggestions
             })
-        else:
-            # Route to AI fallback adapter for free-form queries not matching local dataset
-            ai_result = ai_fallback_adapter.route_query(clean_question)
-            return jsonify({
-                'answer': ai_result.get('response', ''),
-                'source': ai_result.get('source', 'ai_fallback'),
-                'is_fallback': True,
-                'suggestions': ai_result.get('suggestions', [])
-            })
-        
-        print("❌ NO MATCH FOUND")
-        ai_result = ai_fallback_adapter.route_query(clean_question)
+
+        ai_result = ai_fallback_adapter.route_query(
+            clean_question,
+            context={"rag_snippets": knowledge_index.get_rag_snippets(clean_question, limit=3, min_score=25.0), "language": target_lang},
+        )
         return jsonify({
-            'answer': ai_result.get('response', ''),
+            'answer': language_bridge.to_target_language(ai_result.get('response', ''), target_lang=target_lang),
+            'english_answer': ai_result.get('response', ''),
             'source': ai_result.get('source', 'ai_fallback'),
             'is_fallback': True,
             'suggestions': ai_result.get('suggestions', [])
         })
-        
     except Exception as e:
-        print(f"❌ ERROR: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({'answer': 'Error processing request'})
+        logging.exception("Error in /api/get-answer: %s", type(e).__name__)
+        return jsonify({'answer': 'Error processing request'}), 500
 
 
 
@@ -2615,33 +2502,119 @@ def _enrich_hospitals_from_store(hospitals_list, district="", state=""):
     return enriched
 
 
+_DISTRICT_ALIASES = {
+    "bengaluru urban": "Bangalore Urban",
+    "bangalore urban": "Bangalore Urban",
+    "bengaluru": "Bangalore Urban",
+    "mysuru": "Mysore",
+    "mysore": "Mysore",
+    "dakshina kannada": "Mangalore",
+    "mangaluru": "Mangalore",
+    "dharwad": "Hubli-Dharwad",
+    "hubballi-dharwad": "Hubli-Dharwad",
+    "tiruchirappalli": "Trichy",
+    "trichy": "Trichy",
+    "kamrup metro": "Kamrup Metropolitan",
+    "sibsagar": "Sivasagar",
+}
+
+
+def _lookup_curated_hospitals(state, district):
+    if not state or not district:
+        return None
+    s_norm = str(state).strip().lower()
+    d_raw = str(district).strip()
+    d_norm = d_raw.lower()
+    d_alias = _DISTRICT_ALIASES.get(d_norm, d_raw)
+
+    for st_key, dist_map in hospitals_database.items():
+        if st_key.lower() == s_norm:
+            for d_key, hs in dist_map.items():
+                if d_key.lower() in (d_norm, d_alias.lower()):
+                    return hs if isinstance(hs, list) else [hs]
+    return None
+
+
+def _build_regional_maps_fallback(district, state, area=""):
+    query_str = ", ".join(p for p in (f"Neurology & Emergency Hospitals near {district or area}".strip(), state, "India") if p)
+    maps_url = f"https://www.google.com/maps/search/?api=1&query={quote_plus(query_str)}"
+    return {
+        "hospital": f"Neurology & Emergency Hospitals near {district or state}",
+        "email": None,
+        "phone": None,
+        "distance": "Nearby via Google Maps",
+        "coord_source": "maps_search_fallback",
+        "is_verified": False,
+        "maps_url": maps_url,
+        "directions_url": maps_url,
+        "curated_coverage": False,
+        "notice": "Curated local directory expanding to this region soon",
+    }
+
+
 @app.route('/api/save-user-location', methods=['POST'])
+@limiter.limit("30 per minute")
+@optional_firebase_auth
 def save_user_location():
     try:
-        data = request.json
-        state = data.get('state')
-        district = data.get('district')
-        area = data.get('area')
-        
-        hospitals = None
-        if state in hospitals_database and district in hospitals_database[state]:
-            hospitals = hospitals_database[state][district]
-            if isinstance(hospitals, dict):
-                hospitals = [hospitals]
-        
-        if not hospitals:
-            return jsonify({"success": False, "message": "No hospital found for this location"}), 404
+        data = request.get_json(silent=True) or {}
+        state = str(data.get('state') or '').strip()
+        district = str(data.get('district') or '').strip()
+        area = str(data.get('area') or '').strip()
 
-        enriched_hospitals = _enrich_hospitals_from_store(hospitals, district=district or "", state=state or "")
-        return jsonify({"success": True, "hospital": enriched_hospitals, "message": "Location saved successfully"})
+        if not state or not district:
+            return jsonify({"success": False, "message": "Please select both state and district."}), 400
+
+        curated_hospitals = _lookup_curated_hospitals(state, district)
+        if curated_hospitals:
+            enriched_hospitals = _enrich_hospitals_from_store(curated_hospitals, district=district, state=state)
+            return jsonify({
+                "success": True,
+                "hospital": enriched_hospitals,
+                "curated_coverage": True,
+                "message": "Location saved successfully",
+            })
+
+        # Fallback 1: Live OpenStreetMap Nominatim lookup (no paid API keys needed)
+        osm_hospitals = []
+        if default_location_resolver is not None:
+            try:
+                osm_hospitals = default_location_resolver.search_hospitals_osm(
+                    district=district,
+                    state=state,
+                    limit=4,
+                )
+            except Exception as osm_err:
+                logging.warning("OSM hospital search failed: %s", type(osm_err).__name__)
+
+        if osm_hospitals:
+            return jsonify({
+                "success": True,
+                "hospital": osm_hospitals,
+                "curated_coverage": False,
+                "directory_notice": "Curated local directory expanding to this region soon — showing OpenStreetMap hospital results.",
+                "message": "Location saved with OpenStreetMap nearby hospitals",
+            })
+
+        # Fallback 2: Guaranteed non-404 Google Maps deep-link near [District, State]
+        maps_fallback = _build_regional_maps_fallback(district=district, state=state, area=area)
+        return jsonify({
+            "success": True,
+            "hospital": [maps_fallback],
+            "curated_coverage": False,
+            "directory_notice": "Curated local directory expanding to this region soon — use the verified Google Maps search link below.",
+            "message": "Location saved with Google Maps emergency hospital search link",
+        })
     except Exception as e:
-        logging.exception("Error in /api/save-user-location: %s", e)
+        logging.exception("Error in /api/save-user-location: %s", type(e).__name__)
         return jsonify({"success": False, "error": "Unable to save location right now."}), 500
 
 
 @app.route('/api/hospitals/resolve', methods=['GET', 'POST'])
+@limiter.limit("60 per minute")
+@optional_firebase_auth
 def resolve_hospital_location():
-    """DB-first hospital location resolver endpoint (never exposes API keys)."""
+    """DB-first hospital location resolver endpoint with free OSM fallback (never exposes API keys)."""
     if default_location_resolver is None:
         return jsonify({"success": False, "error": "Location resolver service unavailable"}), 503
     data = (request.get_json(silent=True) or {}) if request.method == 'POST' else request.args
@@ -2660,10 +2633,46 @@ def resolve_hospital_location():
         town=town,
         district=district,
         state=state,
+        allow_osm_fallback=True,
     )
     return jsonify({"success": True, "hospital": resolved})
 
+@app.route('/api/vitals/claim', methods=['POST'])
+@limiter.limit("30 per minute")
+@require_firebase_auth
+def claim_vitals_device():
+    payload = request.get_json(silent=True) or {}
+    result, status = vitals_store.claim_device(
+        device_id=payload.get('deviceId'),
+        pairing_code=payload.get('pairingCode') or payload.get('deviceKey'),
+        owner_uid=g.firebase_user['uid'],
+    )
+    return jsonify(result), status
+
+
+@app.route('/api/rtc-config', methods=['GET'])
+@optional_firebase_auth
+def get_rtc_config():
+    """Return WebRTC ICE server config (Google STUN defaults + optional env TURN relay)."""
+    ice_servers = [
+        {"urls": "stun:stun.l.google.com:19302"},
+        {"urls": "stun:stun1.l.google.com:19302"},
+    ]
+    turn_url = os.getenv("TURN_URL", "").strip()
+    if turn_url:
+        turn_entry: Dict[str, Any] = {"urls": turn_url}
+        turn_user = os.getenv("TURN_USERNAME", "").strip()
+        turn_cred = os.getenv("TURN_CREDENTIAL", "").strip()
+        if turn_user:
+            turn_entry["username"] = turn_user
+        if turn_cred:
+            turn_entry["credential"] = turn_cred
+        ice_servers.append(turn_entry)
+    return jsonify({"success": True, "iceServers": ice_servers})
+
+
 @app.route('/api/vitals', methods=['POST'])
+@limiter.exempt
 def ingest_vitals():
     payload = request.get_json(silent=True)
     result, status = vitals_store.record_reading(payload)
@@ -2671,6 +2680,8 @@ def ingest_vitals():
 
 
 @app.route('/api/vitals/latest', methods=['GET'])
+@limiter.exempt
+@optional_firebase_auth
 def get_latest_vitals():
     device_id = request.args.get('deviceId')
     pairing_code = request.args.get('pairingCode') or request.headers.get('X-Device-Pairing-Code')
@@ -2679,6 +2690,8 @@ def get_latest_vitals():
 
 
 @app.route('/api/vitals/stream', methods=['GET'])
+@limiter.exempt
+@optional_firebase_auth
 def stream_vitals():
     device_id = request.args.get('deviceId')
     pairing_code = request.args.get('pairingCode') or request.headers.get('X-Device-Pairing-Code')
@@ -2698,49 +2711,96 @@ def stream_vitals():
 @app.route('/api/emergency-alert', methods=['POST'])
 @app.route('/api/emergency', methods=['POST'])
 @limiter.limit("10 per minute;30 per hour")
+@optional_firebase_auth
 def emergency_alert():
     try:
-        data = request.json or {}
+        data = request.get_json(silent=True) or {}
         location = data.get('location') if isinstance(data.get('location'), dict) else data
-        
-        state = location.get('state') or data.get('state')
-        district = location.get('district') or data.get('district')
-        area = location.get('area') or data.get('area')
+
+        state = str(location.get('state') or data.get('state') or '').strip()
+        district = str(location.get('district') or data.get('district') or '').strip()
+        area = str(location.get('area') or data.get('area') or '').strip()
         requested_hospital = data.get('hospital') or location.get('hospital')
-        
-        if not state or not district or state not in hospitals_database or district not in hospitals_database[state]:
+        vitals_summary = str(data.get('vitals_summary') or '').strip() or None
+
+        emergency_contact = data.get('emergency_contact') if isinstance(data.get('emergency_contact'), dict) else {}
+        if not emergency_contact.get('phone') and getattr(g, 'firebase_user', None) and firestore_rest.is_configured():
+            try:
+                p_doc = firestore_rest.get_document("patients", g.firebase_user['uid'])
+                if p_doc and isinstance(p_doc.get('emergencyContact'), dict):
+                    emergency_contact = p_doc['emergencyContact']
+            except Exception:
+                pass
+
+        contact_name = str(emergency_contact.get('name') or 'Registered Emergency Contact').strip()
+        contact_phone = str(emergency_contact.get('phone') or '').strip()
+        contact_email = str(emergency_contact.get('email') or '').strip() or None
+
+        if not state and not district and not contact_phone:
             return jsonify({
                 "success": False,
-                "message": f"No hospital records found for '{district or 'Unknown'}', '{state or 'Unknown'}'. Please call emergency services (108 / 112) immediately."
+                "tel_number": "108",
+                "message": "No location or emergency contact provided. Please call emergency services (108 / 112) immediately.",
             }), 404
-        
-        hospitals = hospitals_database[state][district]
-        # Match requested hospital if specified, otherwise pick primary
-        primary = hospitals[0]
-        if requested_hospital:
-            for h in hospitals:
-                if h.get('hospital', '').lower() == str(requested_hospital).lower():
-                    primary = h
-                    break
-        
+
+        curated = _lookup_curated_hospitals(state, district)
+        if curated:
+            primary = curated[0]
+            if requested_hospital:
+                for h in curated:
+                    if str(h.get('hospital', '')).lower() == str(requested_hospital).lower():
+                        primary = h
+                        break
+        else:
+            primary = _build_regional_maps_fallback(district=district or 'Area', state=state or 'India', area=area)
+
+        hospital_name = primary.get('hospital') or f"Nearest Emergency Hospital ({district or state})"
+        loc_info = {'state': state, 'district': district, 'area': area}
+
+        # Target user's registered family contact first; never dispatch to purged fake contacts
+        sms_target = contact_phone or primary.get('phone')
+        email_target = contact_email or primary.get('email')
+
+        email_result = send_emergency_email(
+            email_target,
+            hospital_name,
+            loc_info,
+            contact_name=contact_name if contact_email else None,
+            vitals_summary=vitals_summary,
+        )
+        sms_result = send_emergency_sms(
+            sms_target,
+            hospital_name,
+            loc_info,
+            vitals_summary=vitals_summary,
+        )
+
         ref_id = f"EMG{random.randint(10000, 99999)}"
-        
-        email_result = send_emergency_email(primary['email'], primary['hospital'], {'state': state, 'district': district, 'area': area})
-        sms_result = send_emergency_sms(primary['phone'], primary['hospital'], {'state': state, 'district': district, 'area': area})
-        
+        sms_body = build_emergency_sms_text(hospital_name, loc_info, vitals_summary=vitals_summary)
+        clean_sms_num = "".join(ch for ch in (contact_phone or str(primary.get('phone') or '')) if ch.isdigit() or ch == '+')
+        sms_uri = f"sms:{clean_sms_num}?body={quote_plus(sms_body)}" if clean_sms_num else f"sms:?body={quote_plus(sms_body)}"
+
         return jsonify({
             "success": True,
             "reference_id": ref_id,
-            "hospital_name": primary['hospital'],
-            "hospital_phone": primary['phone'],
-            "hospital_email": primary['email'],
-            "message": "Emergency alert sent successfully",
+            "tel_number": "108",
+            "sms_uri": sms_uri,
+            "hospital_name": hospital_name,
+            "hospital_phone": primary.get('phone'),
+            "hospital_email": primary.get('email'),
+            "emergency_contact_name": contact_name if contact_phone else None,
+            "emergency_contact_phone": contact_phone or None,
+            "regulatory_notice": (
+                "Direct national 108 dispatch is a future milestone pending official authorization; "
+                "alerting your registered emergency contact and providing direct 108 dial."
+            ),
+            "message": "Emergency alert prepared. Tap 108 to dial emergency services immediately.",
             "email_status": email_result['status'],
-            "sms_status": sms_result['status']
+            "sms_status": sms_result['status'],
         })
     except Exception as e:
-        logging.exception("Error in /api/emergency: %s", e)
-        return jsonify({"success": False, "error": "Unable to dispatch emergency alert. Please dial 108 or 112."}), 500
+        logging.exception("Error in /api/emergency: %s", type(e).__name__)
+        return jsonify({"success": False, "tel_number": "108", "error": "Unable to process automated alert. Please dial 108 or 112 immediately."}), 500
 
 @app.route('/test', methods=['GET'])
 def test():
@@ -2756,8 +2816,9 @@ def test():
 
 @app.route('/api/doctor/register', methods=['POST'])
 @limiter.limit("10 per minute")
+@require_firebase_auth
 def register_doctor():
-    """Register new doctor"""
+    """Register new doctor (authenticated Firebase user)."""
     try:
         data = request.get_json(silent=True) or {}
         for field in ('name', 'email', 'password', 'specialty', 'phone', 'license'):
@@ -2773,7 +2834,8 @@ def register_doctor():
         
         # Create new doctor
         new_doctor = {
-            'id': str(uuid.uuid4()),
+            'id': g.firebase_user['uid'],
+            'user_id': g.firebase_user['uid'],
             'name': str(data['name']).strip(),
             'email': email_norm,
             'password': hash_password(str(data['password'])),
@@ -2787,26 +2849,24 @@ def register_doctor():
         doctors_db['doctors'].append(new_doctor)
         save_doctors(doctors_db)
         
-        print(f"✅ New doctor registered: {new_doctor['name']} ({new_doctor['email']})")
-        
         return jsonify({
             'success': True,
             'message': 'Registration successful',
             'doctor': {
                 'id': new_doctor['id'],
                 'name': new_doctor['name'],
-                'email': new_doctor['email'],
                 'specialty': new_doctor['specialty']
             }
         })
     except Exception as e:
-        print(f"❌ Registration error: {str(e)}")
+        logging.exception("Doctor registration error: %s", type(e).__name__)
         return jsonify({'success': False, 'message': 'Registration failed. Please try again.'}), 500
 
 @app.route('/api/doctor/login', methods=['POST'])
 @limiter.limit("20 per minute")
+@require_firebase_auth
 def login_doctor():
-    """Login doctor"""
+    """Login doctor (authenticated Firebase user)."""
     try:
         data = request.get_json(silent=True) or {}
         doctors_db = load_doctors()
@@ -2819,27 +2879,24 @@ def login_doctor():
         # Find doctor
         for doc in doctors_db['doctors']:
             if str(doc.get('email', '')).strip().lower() == email and verify_password(doc.get('password', ''), raw_password):
-                print(f"✅ Doctor logged in: {doc['name']} ({doc['email']})")
                 return jsonify({
                     'success': True,
                     'message': 'Login successful',
                     'doctor': {
                         'id': doc['id'],
                         'name': doc['name'],
-                        'email': doc['email'],
                         'specialty': doc['specialty'],
-                        'phone': doc['phone'],
                         'status': doc['status']
                     }
                 })
         
-        print(f"❌ Login failed for: {email}")
         return jsonify({'success': False, 'message': 'Invalid email or password'}), 401
     except Exception as e:
-        print(f"❌ Login error: {str(e)}")
+        logging.exception("Doctor login error: %s", type(e).__name__)
         return jsonify({'success': False, 'message': 'Login failed. Please try again.'}), 500
 
 @app.route('/api/doctor/profile/<doctor_id>', methods=['GET'])
+@require_firebase_auth
 def get_doctor_profile(doctor_id):
     """Get public doctor profile"""
     try:
@@ -2859,16 +2916,17 @@ def get_doctor_profile(doctor_id):
         
         return jsonify({'success': False, 'message': 'Doctor not found'}), 404
     except Exception as e:
-        logging.exception("Error getting doctor profile: %s", e)
+        logging.exception("Error getting doctor profile: %s", type(e).__name__)
         return jsonify({'success': False, 'message': 'Unable to load doctor profile.'}), 500
 
 @app.route('/api/doctor/status', methods=['POST'])
 @limiter.limit("30 per minute")
+@require_firebase_auth
 def update_doctor_status():
     """Update doctor status (available, engaged, offline)"""
     try:
         data = request.get_json(silent=True) or {}
-        doctor_id = str(data.get('doctor_id') or '').strip()
+        doctor_id = str(data.get('doctor_id') or g.firebase_user['uid']).strip()
         new_status = str(data.get('status') or '').strip().lower()
         if new_status not in ('available', 'engaged', 'offline'):
             return jsonify({'success': False, 'message': 'Invalid status value'}), 400
@@ -2876,17 +2934,20 @@ def update_doctor_status():
         
         for doc in doctors_db['doctors']:
             if doc['id'] == doctor_id:
+                owner_uid = doc.get('user_id') or doc['id']
+                if owner_uid != g.firebase_user['uid']:
+                    return jsonify({'success': False, 'message': 'Forbidden'}), 403
                 doc['status'] = new_status
                 save_doctors(doctors_db)
-                print(f"✅ Status updated: {doc['name']} -> {new_status}")
                 return jsonify({'success': True, 'message': 'Status updated'})
         
         return jsonify({'success': False, 'message': 'Doctor not found'}), 404
     except Exception as e:
-        logging.exception("Error updating doctor status: %s", e)
+        logging.exception("Error updating doctor status: %s", type(e).__name__)
         return jsonify({'success': False, 'message': 'Unable to update status.'}), 500
 
 @app.route('/api/doctor/list', methods=['GET'])
+@require_firebase_auth
 def list_doctors():
     """List all doctors (for Connect to Doctors feature)"""
     try:
@@ -2908,18 +2969,28 @@ def list_doctors():
 
 # Get NeuroScore history
 @app.route('/api/neuroscore/history/<user_id>', methods=['GET'])
+@require_firebase_auth
 def get_neuroscore_history(user_id):
-    """Get user's NeuroScore history (from Firebase)"""
+    """Get authenticated user's NeuroScore history via Firestore REST when configured."""
     try:
-        # Note: You'll store these in Firebase Firestore
-        # This is a placeholder - implement Firebase query
+        if g.firebase_user['uid'] != user_id:
+            return jsonify({'success': False, 'message': 'Forbidden'}), 403
+        if firestore_rest.is_configured():
+            scores = firestore_rest.list_documents_by_field('neuroscores', 'userId', user_id, limit=30)
+            return jsonify({
+                'success': True,
+                'source': 'firestore_rest',
+                'scores': scores
+            })
         return jsonify({
             'success': True,
-            'message': 'History retrieved',
-            'scores': []  # Fetch from Firebase
+            'source': 'client_firestore',
+            'message': 'Read neuroscores directly from Firebase Firestore client SDK',
+            'scores': []
         })
     except Exception as e:
-        return jsonify({'success': False, 'message': str(e)}), 500
+        logging.exception("Error retrieving NeuroScore history: %s", type(e).__name__)
+        return jsonify({'success': False, 'message': 'Unable to retrieve history.'}), 500
 
 
 
@@ -2928,6 +2999,8 @@ def get_neuroscore_history(user_id):
 # LANGUAGE BRIDGE TRANSLATION APIS
 # =========================================================================
 @app.route('/api/translate', methods=['POST'])
+@limiter.limit("60 per minute")
+@optional_firebase_auth
 def api_translate():
     """
     Bidirectional translation endpoint:
@@ -2958,6 +3031,7 @@ def api_translate():
 
 
 @app.route('/api/translate-status', methods=['GET'])
+@optional_firebase_auth
 def api_translate_status():
     """
     Returns hardware safety, telemetry, and runtime configuration of the bridge.

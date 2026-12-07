@@ -12,4 +12,5 @@ psutil>=5.9.0
 rapidfuzz>=3.0.0
 emoji>=2.10.0
 ftfy>=6.1.0
+google-auth>=2.35.0
 

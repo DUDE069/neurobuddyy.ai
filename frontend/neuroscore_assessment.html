@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NeuroScore Assessment - NEUROBUDDYY.AI</title>
+  <title>NeuroScore Wellness Self-Check (0–100, Not a Medical Diagnosis) - NEUROBUDDYY.AI</title>
   <!-- ✅ FAVICON (Browser Tab Logo) -->
   <link rel="icon" type="image/png" href="images/neurobuddyy-logo.png">
   <link rel="shortcut icon" type="image/png" href="images/neurobuddyy-logo.png">
@@ -568,14 +568,14 @@
     <span>Back to Homepage</span>
   </button>
   
-  <h2 class="nav-title">🧠 NeuroScore Assessment</h2>
+  <h2 class="nav-title">🧠 NeuroScore Wellness Self-Check</h2>
   
   <div style="width: 150px;"></div> <!-- Spacer for alignment -->
 </div>
 
 <div class="container">
-  <h1>🧠 Brain Health Assessment</h1>
-  <p class="subtitle">Daily NeuroScore Check-in (5 minutes)</p>
+  <h1>🧠 NeuroScore Wellness Self-Check (0–100)</h1>
+  <p class="subtitle">Daily Brain-Wellness Check-in • Educational self-reflection only — <strong>Not a Medical Diagnosis</strong></p>
 
   <!-- Access Warning -->
   <div id="accessWarning" class="access-warning">
@@ -911,7 +911,9 @@
       water_intake: document.getElementById('water_intake').value,
       screen_before_bed: document.querySelector('[data-name="screen_before_bed"].selected')?.dataset.value === 'true',
       mood_rating: document.querySelector('[data-name="mood_rating"].selected')?.dataset.value || 3,
-      social_interaction: document.querySelector('[data-name="social_interaction"].selected')?.dataset.value === 'true'
+      social_interaction: document.querySelector('[data-name="social_interaction"].selected')?.dataset.value === 'true',
+      family_history: document.querySelector('[data-name="family_history"].selected')?.dataset.value === 'true',
+      dietary_quality: document.getElementById('dietary_quality')?.value || '2'
     };
 
     try {
@@ -933,12 +935,19 @@
       const apiBase = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
         ? (window.location.port === '5000' ? '' : 'http://127.0.0.1:5000')
         : 'https://neurobuddyy-ai.onrender.com';
+      const idToken = (currentUser && typeof currentUser.getIdToken === 'function')
+        ? await currentUser.getIdToken()
+        : '';
+      const requestHeaders = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      };
+      if (idToken) {
+        requestHeaders['Authorization'] = `Bearer ${idToken}`;
+      }
       const response = await fetch(`${apiBase}/api/neuroscore/submit`, {
         method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
+        headers: requestHeaders,
         mode: 'cors',
         body: JSON.stringify(payload)
       });
@@ -948,8 +957,9 @@
       if (!response.ok) {
         console.warn('⚠️ Backend error, using local calculation');
         const localResult = calculateScoreLocally(responses);
+        await saveNeuroScoreToFirestore(localResult);
         displayResults(localResult);
-        alert('⚠️ Backend unavailable. Score calculated locally.');
+        alert('⚠️ Backend unavailable. Score calculated locally and saved to your account.');
         return;
       }
 
@@ -957,24 +967,7 @@
       console.log('✅ Result:', result);
 
       if (result.success || result.total_score !== undefined) {
-        try {
-          await addDoc(collection(db, 'neuroscores'), {
-            userId: currentUser.uid,
-            userEmail: currentUser.email,
-            userRole: currentUserRole,
-            score: result.total_score,
-            category: result.category,
-            breakdown: result.breakdown || {},
-            insights: result.insights || [],
-            risk_flags: result.risk_flags || [],
-            recommendations: result.recommendations || [],
-            timestamp: serverTimestamp()
-          });
-          console.log('✅ Saved to Firestore');
-        } catch (err) {
-          console.warn('⚠️ Firestore save failed:', err);
-        }
-
+        await saveNeuroScoreToFirestore(result);
         displayResults(result);
       } else {
         alert('Error: ' + (result.message || 'Invalid response'));
@@ -983,10 +976,11 @@
     } catch (error) {
       console.error('❌ Error:', error);
       
-      if (error.message.includes('fetch')) {
+      if (error.message.includes('fetch') || error.name === 'TypeError') {
         const localResult = calculateScoreLocally(responses);
+        await saveNeuroScoreToFirestore(localResult);
         displayResults(localResult);
-        alert('⚠️ Cannot connect to server. Score calculated locally.');
+        alert('⚠️ Cannot connect to server. Score calculated locally and saved.');
       } else {
         alert('⚠️ Failed to calculate NeuroScore.');
       }
@@ -998,59 +992,126 @@
     }
   });
 
-  // LOCAL CALCULATION
+  async function saveNeuroScoreToFirestore(result) {
+    if (!currentUser || !result) return;
+    try {
+      await addDoc(collection(db, 'neuroscores'), {
+        userId: currentUser.uid,
+        userEmail: currentUser.email,
+        userRole: currentUserRole,
+        score: result.total_score,
+        category: result.category,
+        breakdown: result.breakdown || {},
+        insights: result.insights || [],
+        risk_flags: result.risk_flags || [],
+        recommendations: result.recommendations || [],
+        timestamp: serverTimestamp()
+      });
+      console.log('✅ Saved to Firestore');
+    } catch (err) {
+      console.warn('⚠️ Firestore save failed:', err);
+    }
+  }
+
+  // LOCAL CALCULATION (mirrors backend calculate_neuroscore exactly)
   function calculateScoreLocally(responses) {
-    console.log('🧮 Calculating locally...');
-    
     const breakdown = { sleep: 0, stress: 0, focus: 0, lifestyle: 0, mental: 0 };
     const insights = [];
+    const risk_flags = [];
+    const recommendations = [];
 
-    const sleepHours = parseFloat(responses.sleep_hours);
+    const toInt = (val, def, lo, hi) => {
+      const n = parseInt(val, 10);
+      return Number.isNaN(n) ? def : Math.max(lo, Math.min(hi, n));
+    };
+
+    const sleepHoursRaw = parseFloat(responses.sleep_hours);
+    const sleepHours = Number.isNaN(sleepHoursRaw) ? 7 : Math.max(0, Math.min(24, sleepHoursRaw));
+    const sleepQuality = toInt(responses.sleep_quality, 3, 1, 5);
     if (sleepHours >= 7 && sleepHours <= 9) breakdown.sleep += 10;
-    else if (sleepHours >= 6 || sleepHours <= 10) breakdown.sleep += 7;
-    else breakdown.sleep += 3;
-    breakdown.sleep += parseInt(responses.sleep_quality) * 2;
+    else if ((sleepHours >= 6 && sleepHours < 7) || (sleepHours > 9 && sleepHours <= 10)) breakdown.sleep += 7;
+    else if ((sleepHours >= 5 && sleepHours < 6) || (sleepHours > 10 && sleepHours <= 11)) {
+      breakdown.sleep += 5;
+      insights.push(`Sleep duration is ${sleepHours} hours - aim for 7-9 hours for optimal brain wellness`);
+    } else {
+      breakdown.sleep += 3;
+      risk_flags.push(`Insufficient sleep detected (${sleepHours} hours) - This can impair cognitive recovery`);
+    }
+    breakdown.sleep = Math.min(20, breakdown.sleep + sleepQuality * 2);
 
-    breakdown.stress = (6 - parseInt(responses.stress_level)) * 3;
+    const stressLevel = toInt(responses.stress_level, 3, 1, 5);
+    breakdown.stress = (5 - stressLevel) * 3;
     if (responses.took_breaks) breakdown.stress += 4;
     if (responses.meditation_done) breakdown.stress += 4;
+    breakdown.stress = Math.max(0, Math.min(20, breakdown.stress));
+    if (stressLevel >= 4) risk_flags.push("Elevated stress reported - Consider daily relaxation breaks or mindfulness");
 
-    breakdown.focus = parseInt(responses.concentration) * 4;
+    const concentration = toInt(responses.concentration, 3, 1, 5);
+    breakdown.focus = concentration * 2;
     if (!responses.brain_fog) breakdown.focus += 5;
+    else risk_flags.push("Brain fog reported - May reflect fatigue, dehydration, or high stress");
     if (!responses.memory_issues) breakdown.focus += 5;
+    else risk_flags.push("Memory difficulties noted - Monitor trends and consult a clinician if persistent");
+    breakdown.focus = Math.max(0, Math.min(20, breakdown.focus));
 
-    if (responses.exercised) breakdown.lifestyle += 8;
-    breakdown.lifestyle += parseInt(responses.meals_count) * 2;
-    const water = parseInt(responses.water_intake);
-    if (water >= 8) breakdown.lifestyle += 6;
-    else breakdown.lifestyle += Math.floor(water * 0.75);
+    const exerciseDuration = toInt(responses.exercise_duration, 0, 0, 600);
+    if (responses.exercised) {
+      breakdown.lifestyle += exerciseDuration >= 30 ? 6 : 4;
+    } else {
+      insights.push("No physical exercise logged today - Regular movement supports brain blood flow");
+    }
+    const meals = toInt(responses.meals_count, 2, 0, 10);
+    breakdown.lifestyle += meals > 0 ? Math.min(meals * 2, 4) : 0;
+    const dietaryQuality = toInt(responses.dietary_quality, 2, 1, 3);
+    breakdown.lifestyle += ({ 1: 1, 2: 3, 3: 5 }[dietaryQuality] || 3);
+    if (dietaryQuality === 1) {
+      insights.push("Diet relied mainly on processed foods - Whole greens, nuts, and omega-3s support cognition");
+    }
+    const water = toInt(responses.water_intake, 4, 0, 30);
+    if (water >= 8) breakdown.lifestyle += 3;
+    else if (water >= 5) {
+      breakdown.lifestyle += 2;
+      insights.push(`Moderate hydration (${water} glasses) - Aim for 8 glasses daily`);
+    } else if (water >= 2) {
+      breakdown.lifestyle += 1;
+      insights.push(`Low water intake (${water} glasses) - Stay hydrated throughout the day`);
+    } else {
+      insights.push(`Very low water intake (${water} glasses) - Dehydration impairs focus`);
+    }
     if (!responses.screen_before_bed) breakdown.lifestyle += 2;
+    else insights.push("Screen exposure before bed can disrupt restorative sleep cycles");
+    breakdown.lifestyle = Math.max(0, Math.min(20, breakdown.lifestyle));
 
-    breakdown.mental = parseInt(responses.mood_rating) * 3;
-    if (responses.social_interaction) breakdown.mental += 5;
+    const moodRating = toInt(responses.mood_rating, 3, 1, 5);
+    breakdown.mental = moodRating * 3 + (responses.social_interaction ? 5 : 0);
+    breakdown.mental = Math.max(0, Math.min(20, breakdown.mental));
+    if (!responses.social_interaction) insights.push("Social connection supports emotional resilience and cognitive wellness");
+    if (moodRating <= 2) risk_flags.push("Low mood noted - Consider speaking with trusted support contacts or a healthcare professional");
 
-    const score = Math.round(Object.values(breakdown).reduce((a, b) => a + b, 0));
-    
+    let rawScore = Object.values(breakdown).reduce((a, b) => a + b, 0);
+    if (responses.family_history) {
+      risk_flags.push("Family neurological history noted (preventive awareness factor, not a diagnosis)");
+      insights.push("With family history noted, consistent sleep, exercise, and periodic clinician checkups are helpful");
+      recommendations.push({
+        area: "Preventive Checkup",
+        tip: "Because family history is noted, track baseline sleep/BP trends and schedule periodic preventive wellness reviews."
+      });
+      rawScore -= 5;
+    }
+
+    const score = Math.max(0, Math.min(100, Math.round(rawScore)));
     let category, riskLevel;
-    if (score >= 85) { category = "Excellent Brain Health"; riskLevel = "low"; }
-    else if (score >= 70) { category = "Good Brain Health"; riskLevel = "low"; }
-    else if (score >= 55) { category = "Fair Brain Health"; riskLevel = "moderate"; }
+    if (score >= 85) { category = "Excellent Brain Wellness"; riskLevel = "low"; }
+    else if (score >= 70) { category = "Good Brain Wellness"; riskLevel = "low"; }
+    else if (score >= 55) { category = "Fair Brain Wellness"; riskLevel = "moderate"; }
     else if (score >= 40) { category = "Needs Attention"; riskLevel = "moderate"; }
-    else { category = "Critical - Seek Help"; riskLevel = "high"; }
+    else { category = "Low Wellness — Consider Clinician Check-in"; riskLevel = "high"; }
 
-    if (sleepHours < 6) insights.push("❌ You need more sleep (less than 6 hours)");
-    if (parseInt(responses.stress_level) >= 4) insights.push("😰 Your stress is too high");
-    if (responses.brain_fog) insights.push("🌫️ Brain fog reported - you might be tired");
-    if (responses.memory_issues) insights.push("🧠 Memory difficulties noted");
-    if (!responses.exercised) insights.push("🏃 Exercise helps your brain!");
-    if (water < 6) insights.push("💧 Drink more water!");
-
-    const recommendations = [];
-    if (breakdown.sleep < 15) recommendations.push({ area: "Sleep", tip: "Aim for 7-9 hours of sleep. Keep a consistent schedule." });
-    if (breakdown.stress < 15) recommendations.push({ area: "Stress", tip: "Try meditation, deep breathing, or yoga daily." });
-    if (breakdown.focus < 15) recommendations.push({ area: "Focus", tip: "Try brain exercises, take breaks every 50 minutes." });
-    if (breakdown.lifestyle < 15) recommendations.push({ area: "Lifestyle", tip: "Exercise 30+ min daily, eat well, drink 8 glasses of water." });
-    if (breakdown.mental < 15) recommendations.push({ area: "Mental Health", tip: "Connect with friends/family, seek support if needed." });
+    if (breakdown.sleep < 15) recommendations.push({ area: "Sleep Quality", tip: "Aim for 7-9 hours of sleep. Maintain a consistent sleep schedule." });
+    if (breakdown.stress < 15) recommendations.push({ area: "Stress Management", tip: "Try meditation, deep breathing, or movement breaks daily." });
+    if (breakdown.focus < 15) recommendations.push({ area: "Cognitive Focus", tip: "Take restorative breaks every 50 minutes and limit multitasking." });
+    if (breakdown.lifestyle < 15) recommendations.push({ area: "Lifestyle Habits", tip: "Exercise 30+ min daily, eat balanced whole foods, drink 8 glasses of water." });
+    if (breakdown.mental < 15) recommendations.push({ area: "Mental Wellness", tip: "Connect with friends/family and seek support if needed." });
 
     return {
       success: true,
@@ -1060,7 +1121,7 @@
       breakdown: breakdown,
       insights: insights,
       recommendations: recommendations,
-      risk_flags: riskLevel === "high" ? ["⚠️ Consider consulting a healthcare professional"] : []
+      risk_flags: risk_flags
     };
   }
 
@@ -1075,6 +1136,14 @@
 
   // DISPLAY RESULTS IN FULLSCREEN MODAL
   function displayResults(result) {
+    try {
+      localStorage.setItem('latestNeuroScore', JSON.stringify({
+        total_score: result.total_score,
+        category: result.category,
+        risk_flags: result.risk_flags || [],
+        taken_at: new Date().toISOString()
+      }));
+    } catch (_) {}
     document.getElementById('totalScore').textContent = result.total_score;
     document.getElementById('scoreCategory').textContent = result.category;
 

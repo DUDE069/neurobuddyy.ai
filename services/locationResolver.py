@@ -31,6 +31,7 @@ logger = logging.getLogger("neurobuddyy.location_resolver")
 GOOGLE_PLACES_TEXT_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText"
 GOOGLE_PLACES_DETAILS_BASE_URL = "https://places.googleapis.com/v1/places"
 MAPPLS_GEOCODE_URL = "https://search.mappls.com/search/address/geocode"
+OSM_NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 
 # Strict SKU-conscious FieldMask (no Enterprise fields)
 GOOGLE_PLACES_FIELD_MASK = (
@@ -351,6 +352,95 @@ class LocationResolver:
             "longitude": lng_f,
         }
 
+    def query_osm_nominatim(
+        self,
+        query_text: str,
+        district: str = "",
+        state: str = "",
+    ) -> Optional[Dict[str, Any]]:
+        """Free OpenStreetMap Nominatim fallback when Google/Mappls keys are absent."""
+        candidates = self.search_hospitals_osm(query_text=query_text, district=district, state=state, limit=1)
+        return candidates[0] if candidates else None
+
+    def search_hospitals_osm(
+        self,
+        query_text: str = "",
+        district: str = "",
+        state: str = "",
+        limit: int = 4,
+    ) -> List[Dict[str, Any]]:
+        """Query free OpenStreetMap Nominatim for hospitals near an area without API keys."""
+        q = (query_text or "").strip() or build_search_query("hospital", district=district, state=state)
+        resp = self._request_with_backoff(
+            "GET",
+            OSM_NOMINATIM_URL,
+            params={
+                "q": q,
+                "format": "json",
+                "limit": max(5, limit * 2),
+                "countrycodes": "in",
+                "addressdetails": 1,
+            },
+            headers={"User-Agent": "NeuroBuddyyAI/2.0 (educational-prototype)"},
+        )
+        if resp is None or resp.status_code != 200:
+            return []
+        try:
+            data = resp.json() if resp.content else []
+        except Exception:
+            return []
+        if not isinstance(data, list):
+            return []
+
+        results: List[Dict[str, Any]] = []
+        seen_names = set()
+        for item in data:
+            if not isinstance(item, dict):
+                continue
+            lat = item.get("lat")
+            lng = item.get("lon")
+            ok_bbox, _ = is_within_bounding_box(lat, lng, state=state)
+            if not ok_bbox:
+                continue
+            disp_full = str(item.get("display_name") or "").strip()
+            short_name = str(item.get("name") or disp_full.split(",")[0] or "").strip()
+            item_class = str(item.get("class") or "").lower()
+            item_type = str(item.get("type") or "").lower()
+            is_health = (
+                item_class in ("amenity", "healthcare")
+                or item_type in ("hospital", "clinic", "doctors")
+                or any(kw in disp_full.lower() for kw in _HEALTHCARE_NAME_KEYWORDS)
+            )
+            if not is_health or not short_name:
+                continue
+            key = short_name.lower()
+            if key in seen_names:
+                continue
+            seen_names.add(key)
+            lat_f, lng_f = float(lat), float(lng)
+            rec = {
+                "name": short_name,
+                "hospital": short_name,
+                "formatted_address": disp_full,
+                "latitude": lat_f,
+                "longitude": lng_f,
+                "place_id": None,
+                "mappls_eloc": None,
+                "google_maps_uri": None,
+                "coord_source": "osm_nominatim_fallback",
+                "confidence_score": 65,
+                "is_verified": False,
+                "phone": None,
+                "email": None,
+                "coordinates": {"lat": lat_f, "lng": lng_f},
+            }
+            rec["maps_url"] = build_google_maps_url(rec)
+            rec["directions_url"] = build_directions_url(rec)
+            results.append(rec)
+            if len(results) >= limit:
+                break
+        return results
+
     def refresh_place_id(self, place_id: str) -> Optional[str]:
         """IDs-only Place Details lookup for annual Place ID refresh."""
         api_key = self._google_api_key()
@@ -376,6 +466,7 @@ class LocationResolver:
         search_query: Optional[str] = None,
         location_bias: Optional[Dict[str, float]] = None,
         cross_verify_mappls: bool = True,
+        allow_osm_fallback: bool = False,
     ) -> Dict[str, Any]:
         """
         Execute dual-provider geocoding and run the anti-drift validation pipeline
@@ -519,10 +610,28 @@ class LocationResolver:
             })
 
         else:
-            if not review_reasons:
-                review_reasons.append("No valid in-bounds results from Google Places or Mappls")
-            record["needs_review"] = True
-            record["review_reason"] = "; ".join(review_reasons)
+            osm_res = (
+                self.query_osm_nominatim(full_query, district=district, state=state)
+                if allow_osm_fallback
+                else None
+            )
+            if osm_res:
+                record.update({
+                    "name": osm_res.get("name") or record["name"],
+                    "latitude": osm_res["latitude"],
+                    "longitude": osm_res["longitude"],
+                    "formatted_address": osm_res.get("formatted_address"),
+                    "coord_source": "osm_nominatim_fallback",
+                    "confidence_score": 65,
+                    "is_verified": False,
+                    "needs_review": False,
+                    "review_reason": None,
+                })
+            else:
+                if not review_reasons:
+                    review_reasons.append("No valid in-bounds results from Google Places or Mappls")
+                record["needs_review"] = True
+                record["review_reason"] = "; ".join(review_reasons)
 
         record["maps_url"] = build_google_maps_url(record)
         record["directions_url"] = build_directions_url(record)
@@ -537,6 +646,7 @@ class LocationResolver:
         state: str = "",
         bypass_cache: bool = False,
         persist: bool = True,
+        allow_osm_fallback: bool = False,
     ) -> Dict[str, Any]:
         """
         DB-first resolution entrypoint for API endpoints.
@@ -575,10 +685,16 @@ class LocationResolver:
             district=district,
             state=state,
             search_query=full_query,
+            allow_osm_fallback=allow_osm_fallback,
         )
 
         hospital_id = None
-        if persist and resolved.get("latitude") is not None and resolved.get("longitude") is not None:
+        if (
+            persist
+            and resolved.get("latitude") is not None
+            and resolved.get("longitude") is not None
+            and resolved.get("coord_source") != "osm_nominatim_fallback"
+        ):
             save_res = self.store.save_resolved_hospital(resolved, force=False)
             if save_res.get("record"):
                 resolved = {
