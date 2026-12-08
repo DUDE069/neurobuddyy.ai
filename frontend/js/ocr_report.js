@@ -186,8 +186,11 @@
       summaryDiv.style.cssText = isEmergency
         ? 'background:#fff5f5; border-left:4px solid #ef4444; padding:14px;'
         : 'background:#f5f3ff; border-left:3px solid #6366f1; padding:14px;';
+      const formattedSummary = typeof global.formatBotMarkdown === 'function'
+        ? global.formatBotMarkdown(summaryReply)
+        : esc(summaryReply).replace(/\n/g, '<br>');
       summaryDiv.innerHTML = summaryReply
-        ? `<strong style="color:${isEmergency ? '#b91c1c' : '#4c1d95'};">🧠 Report Key-Term Highlights:</strong><br><div style="margin-top:6px;font-size:0.9rem;line-height:1.55;">${esc(summaryReply).replace(/\n/g, '<br>')}</div>`
+        ? `<strong style="color:${isEmergency ? '#b91c1c' : '#4c1d95'};">🧠 Report Key-Term Highlights:</strong><br><div style="margin-top:6px;font-size:0.9rem;line-height:1.55;">${formattedSummary}</div>`
         : `<strong style="color:#4c1d95;">🧠 Report Summary:</strong><br><span style="font-size:0.88rem;color:#374151;">Extracted text is ready. Ask any specific question about a lab value or symptom below, and review your full report with a licensed clinician.</span>`;
       chatWindow.appendChild(summaryDiv);
 

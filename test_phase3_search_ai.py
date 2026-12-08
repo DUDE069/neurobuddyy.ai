@@ -106,7 +106,7 @@ class Phase3AiFallbackAndContextTests(unittest.TestCase):
                 )
         self.assertTrue(out["ok"])
         self.assertEqual(out["provider"], "gemini")
-        self.assertEqual(out["model"], "gemini-2.5-flash")
+        self.assertEqual(out["model"], "gemini-3.5-flash-lite")
         called_payload = mock_post.call_args.kwargs["json"]
         prompt_text = called_payload["contents"][0]["parts"][0]["text"]
         self.assertIn("62/100", prompt_text)

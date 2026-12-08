@@ -12,6 +12,10 @@
     "jor uthise": { "en": "I have a fever", "as": "জ্বৰ উঠিছে", "hi": "बुखार आया है", "key": "fever" },
     "jor ase": { "en": "I have a fever", "as": "জ্বৰ আছে", "hi": "बुखार है", "key": "fever" },
     "mor mur bikh korise": { "en": "I have a severe headache", "as": "মোৰ মূৰৰ বিষ হৈছে", "hi": "मेरा सिर दर्द हो रहा है", "key": "headache" },
+    "mor muror bish hoise": { "en": "I have a headache", "as": "মোৰ মূৰৰ বিষ হৈছে", "hi": "मेरा सिर दर्द हो रहा है", "key": "headache" },
+    "muror bish hoise": { "en": "I have a headache", "as": "মূৰৰ বিষ হৈছে", "hi": "सिर दर्द हो रहा है", "key": "headache" },
+    "muror bish": { "en": "I have a headache", "as": "মূৰৰ বিষ", "hi": "सिर दर्द", "key": "headache" },
+    "mor muror bikh": { "en": "I have a headache", "as": "মোৰ মূৰৰ বিষ", "hi": "मेरा सिर दर्द", "key": "headache" },
     "mor mur bikh": { "en": "I have a headache", "as": "মোৰ মূৰৰ বিষ", "hi": "मेरा सिर दर्द", "key": "headache" },
     "mur bikh korise": { "en": "I have a severe headache", "as": "মূৰৰ বিষ কৰিছে", "hi": "सिर दर्द हो रहा है", "key": "headache" },
     "mur bikh hise": { "en": "I have a headache", "as": "মূৰৰ বিষ হৈছে", "hi": "सिर दर्द हुआ है", "key": "headache" },
@@ -35,6 +39,8 @@
     "gaa bhal loga nai": { "en": "I am not feeling well", "as": "গা ভাল লগা নাই", "hi": "तबीयत अच्छी नहीं है", "key": "unwell" },
     "mur ghurise": { "en": "I am feeling dizzy", "as": "মূৰ ঘূৰাইছে", "hi": "चक्कर आ रहे हैं", "key": "dizziness" },
     "mur ghuroni hise": { "en": "I am feeling dizzy", "as": "মূৰ ঘূৰণি হৈছে", "hi": "चक्कर आ रहे हैं", "key": "dizziness" },
+    "bomi bhab lagise": { "en": "I feel nausea and like vomiting", "as": "বমি ভাৱ লাগিছে", "hi": "मतली और उल्टी जैसा लग रहा है", "key": "vomiting" },
+    "bomi bhab": { "en": "nausea and feeling like vomiting", "as": "বমি ভাৱ", "hi": "मतली और उल्टी जैसा लगना", "key": "vomiting" },
     "bomi lagise": { "en": "I feel like vomiting", "as": "বমি লাগিছে", "hi": "उल्टी जैसा लग रहा है", "key": "vomiting" },
     "bomi hise": { "en": "I am vomiting", "as": "বমি হৈছে", "hi": "उल्टी हो रही है", "key": "vomiting" },
     "kah hise": { "en": "I have a cough", "as": "কাহ হৈছে", "hi": "खांसी हो रही है", "key": "cough" },
@@ -91,7 +97,15 @@
   "words": {
     "mor": { "as": "মোৰ", "en": "my" },
     "mur": { "as": "মোৰ", "en": "my" },
+    "muror": { "as": "মূৰৰ", "en": "head" },
     "moi": { "as": "মই", "en": "I" },
+    "aru": { "as": "আৰু", "en": "and" },
+    "tumar": { "as": "তোমাৰ", "en": "your" },
+    "nuhua": { "as": "নোহোৱা", "en": "not" },
+    "nohoi": { "as": "নহয়", "en": "not" },
+    "nai": { "as": "নাই", "en": "no" },
+    "lagise": { "as": "লাগিছে", "en": "feel" },
+    "bhab": { "as": "ভাৱ", "en": "nausea" },
     "jor": { "as": "জ্বৰ", "en": "fever" },
     "jur": { "as": "জ্বৰ", "en": "fever" },
     "jwor": { "as": "জ্বৰ", "en": "fever" },
@@ -173,6 +187,10 @@
     "vomiting": {
       "as": "মধ্যমীয়া (MODERATE): বমি হ'লে শৰীৰত পানীৰ অভাৱ (ডিহাইড্ৰেচন) হ'ব পাৰে। সঘনাই অলপ অলপ পানী বা ওআৰএছ (ORS) খাওক। কিছু সময় টান খাদ্য খোৱাৰ পৰা বিৰত থাকক। যদি বমি ২৪ ঘণ্টাতকৈ অধিক সময় থাকে, চিকিৎসকৰ ওচৰলৈ যাওক।",
       "hi": "मध्यम (MODERATE): उल्टी से शरीर में पानी की कमी हो सकती है। बार-बार थोड़ा पानी या ORS पिएं। यदि उल्टी 24 घंटे से अधिक रहे, तो तुरंत डॉक्टर को दिखाएं।"
+    },
+    "nausea": {
+      "as": "মধ্যমীয়া (MODERATE): বমি ভাৱ বা গা বেয়া লাগিলে পোন হৈ বহক বা মূৰটো অলপ ওখকৈ লৈ শুই থাকক। অলপ অলপ ঠাণ্ডা পানী বা আদা চাহ খাওক আৰু তেলীয়া খাদ্য এৰাই চলক। যদি এই অৱস্থা থাকি যায়, চিকিৎসকৰ পৰামৰ্শ লওক।",
+      "hi": "मध्यम (MODERATE): मतली होने पर सीधे बैठें या सिर ऊंचा रखकर लेटें। धीरे-धीरे ठंडा पानी या अदरक की चाय पिएं और तला-भुना भोजन न खाएं। यदि लक्षण बने रहें, तो डॉक्टर से सलाह लें।"
     },
     "dizziness": {
       "as": "মধ্যমীয়া (MODERATE): মূৰ ঘূৰণি পানীৰ অভাৱ বা নিম্ন ৰক্তচাপৰ বাবে হ'ব পাৰে। পৰি যোৱাৰ পৰা ৰক্ষা পাবলৈ তৎক্ষণাৎ বহক বা শুই পৰক। পানী খাওক। যদি মূৰ ঘূৰণি হঠাৎ বুকুৰ বিষ বা কথা ক'বলৈ অসুবিধা হোৱাৰ সৈতে হয়, জৰুৰীকালীনভাৱে ১০৮ ত ফোন কৰক।",

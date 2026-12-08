@@ -9795,6 +9795,15 @@ function toggleMicrophone() {
     }[tag] || tag));
   }
 
+  function formatBotMarkdown(str) {
+    if (!str) return '';
+    const escaped = escapeHtml(String(str));
+    return escaped
+      .replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>');
+  }
+  window.formatBotMarkdown = formatBotMarkdown;
+
   async function sendMessage() {
     if (window._isSendingMessage) {
       console.warn('[Chat] Debounced duplicate send submission.');
@@ -9822,6 +9831,8 @@ function toggleMicrophone() {
 
     if (topTypingBox) topTypingBox.classList.remove('active');
     if (suggestionsBox) suggestionsBox.classList.remove('active');
+
+    const priorChatContext = nbGatherChatContext();
 
     // UI: User message bubble
     const userMsg = document.createElement("div");
@@ -9897,7 +9908,7 @@ function toggleMicrophone() {
     }
 
     return {
-      history: history.slice(-4),
+      history: history.slice(-6),
       neuroscore: neuroscore,
       vitals: vitals,
       language: window.activeBridgeLang || window.currentLang || 'auto'
@@ -9913,7 +9924,7 @@ function toggleMicrophone() {
         body: JSON.stringify({
           text: userText,
           src_lang: selectedLang === 'auto' ? undefined : selectedLang,
-          context: nbGatherChatContext()
+          context: priorChatContext
         })
       });
       clearTimeout(slowTimer);
@@ -9966,7 +9977,7 @@ function toggleMicrophone() {
 
       const contentSpan = document.createElement("span");
       contentSpan.className = "bot-content-text";
-      contentSpan.innerHTML = badgeTxt + escapeHtml(primaryText).replace(/\n/g, '<br>');
+      contentSpan.innerHTML = badgeTxt + formatBotMarkdown(primaryText);
       botMsg.appendChild(contentSpan);
 
       // ── Optional 'Show English / Original' toggle pill ────────────
@@ -9980,10 +9991,10 @@ function toggleMicrophone() {
         toggleBtn.onclick = () => {
           showingEnglish = !showingEnglish;
           if (showingEnglish) {
-            contentSpan.innerHTML = badgeTxt + escapeHtml(englishText).replace(/\n/g, '<br>');
+            contentSpan.innerHTML = badgeTxt + formatBotMarkdown(englishText);
             toggleBtn.textContent = "🌐 Show " + (data.selected_lang === 'as' ? "অসমীয়া" : (data.selected_lang === 'hi' ? "हिन्दी" : "Original"));
           } else {
-            contentSpan.innerHTML = badgeTxt + escapeHtml(primaryText).replace(/\n/g, '<br>');
+            contentSpan.innerHTML = badgeTxt + formatBotMarkdown(primaryText);
             toggleBtn.textContent = "🌐 Show English";
           }
         };

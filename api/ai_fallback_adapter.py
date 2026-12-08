@@ -1,11 +1,11 @@
 """
 ai_fallback_adapter.py - Context-Aware AI & Synthesized Clinical Fallback Layer
 
-Supports Google Gemini Free Tier (`gemini-2.5-flash` via `GEMINI_API_KEY` or
-`AI_API_KEY`), OpenAI / Custom HTTP endpoints, red-flag stroke/seizure/emergency
-escalation across English/Assamese/Axomish/Hindi/Hinglish, and helpful local
-synthesis from FTS5 RAG snippets, NeuroScore trends, and ESP8266 vitals when
-no external LLM key is configured.
+Supports Google Gemini Free Tier (`gemini-3.5-flash-lite` with automatic fallback
+to `gemini-3.8-flash` on HTTP 403/404 via `GEMINI_API_KEY` or `AI_API_KEY`),
+OpenAI / Custom HTTP endpoints, typo-tolerant red-flag escalation across
+English/Assamese/Axomish/Hindi/Hinglish, and helpful local synthesis from FTS5 RAG
+snippets, NeuroScore trends, and ESP8266 vitals when no external LLM key is set.
 """
 
 from __future__ import annotations
@@ -13,69 +13,361 @@ from __future__ import annotations
 import logging
 import os
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
+from rapidfuzz import fuzz
+from rapidfuzz.distance import Levenshtein
 
 logger = logging.getLogger("neurobuddyy.ai_fallback")
 
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3.8-flash"
 
-_RED_FLAG_PATTERNS: List[Tuple[str, str]] = [
+_CONTRACTION_PATTERNS: List[Tuple[re.Pattern, str]] = [
+    (re.compile(r"\bcan['’`]?t\b", re.IGNORECASE), "can not"),
+    (re.compile(r"\bcannot\b", re.IGNORECASE), "can not"),
+    (re.compile(r"\bwon['’`]?t\b", re.IGNORECASE), "will not"),
+    (re.compile(r"\bdon['’`]?t\b", re.IGNORECASE), "do not"),
+    (re.compile(r"\bdidn['’`]?t\b", re.IGNORECASE), "did not"),
+    (re.compile(r"\bisn['’`]?t\b", re.IGNORECASE), "is not"),
+    (re.compile(r"\baren['’`]?t\b", re.IGNORECASE), "are not"),
+    (re.compile(r"\bcouldn['’`]?t\b", re.IGNORECASE), "could not"),
+    (re.compile(r"\bwouldn['’`]?t\b", re.IGNORECASE), "would not"),
+    (re.compile(r"\bshouldn['’`]?t\b", re.IGNORECASE), "should not"),
+    (re.compile(r"\bi['’`]?m\b", re.IGNORECASE), "i am"),
+]
+
+# Critical neurological, cardiac, and crisis red-flag specs:
+# (symptom_key, label, phrases, critical_advice_en)
+_RED_FLAG_SPECS: List[Tuple[str, str, List[str], str]] = [
     (
-        r"\b(face\s*droop\w*|facial\s*droop\w*|mukh\s*beka|chehra\s*(?:tedha|latak|latka)|মুখ\s*বেঁকা|চেহৰা\s*বেঁকা|चेहरा\s*(?:टेढ़ा|लटक))\b",
-        "Possible acute stroke sign (facial drooping)",
+        "stroke_sign",
+        "Possible acute stroke sign (FAST warning)",
+        [
+            "face drooping",
+            "facial drooping",
+            "mouth drooping",
+            "face twisted",
+            "slurred speech",
+            "can not speak",
+            "unable to speak",
+            "speech slurred",
+            "one side weak",
+            "one side weakness",
+            "one sided weakness",
+            "one sided paralysis",
+            "arm weakness",
+            "arm numbness",
+            "sudden weakness",
+            "sudden numbness",
+            "sudden paralysis",
+            "sudden confusion",
+            "mukh beka",
+            "kotha kobo pora nai",
+            "hat dubol",
+            "haath sunn",
+            "chehra tedha",
+            "chehra latak",
+            "bolne me dikkat",
+            "মুখ বেঁকা",
+            "চেহৰা বেঁকা",
+            "কথা ক'ব পৰা নাই",
+            "কথা ক ব পৰা নাই",
+            "কথা ক'বলৈ অসুবিধা",
+            "কথা স্পষ্ট নহয়",
+            "হাত দুৰ্বল",
+            "এক ফাল দুৰ্বল",
+            "চেहरा लटक",
+            "चेहरा टेढ़ा",
+            "बोलने में दिक्कत",
+            "बोलने में कठिनाई",
+            "बोल नहीं पा",
+            "जुबान लड़खड़ा",
+        ],
+        "CRITICAL: The symptoms you described (such as face drooping, slurred or inability to speak, or one-sided weakness) "
+        "are classic warning signs of a STROKE. This is a medical emergency. "
+        "Call 108 immediately. Do not drive. Note the exact time symptoms started.",
     ),
     (
-        r"\b(slurred?\s*speech|cannot\s*speak|can't\s*speak|kotha\s*kobo\s*pora\s*nai|bolne\s*me\s*dikkat)\b|(?:কথা\s*ক['’]?বলৈ\s*অসুবিধা|बोलने\s*में\s*(?:दिक्कत|कठिनाई))",
-        "Possible acute stroke sign (slurred or impaired speech)",
-    ),
-    (
-        r"\b(arm\s*(?:weakness|numbness)|one[\s-]sided\s*(?:weakness|paralysis)|sudden\s*paralysis|hat\s*dubol|haath\s*sunn)\b|(?:হাত[^\n]{0,12}দুৰ্বল|অৱশ)",
-        "Possible acute stroke sign (sudden focal limb weakness/paralysis)",
-    ),
-    (
-        r"\b(unconscious\w*|unresponsive|fainted|passing\s*out|passed\s*out|behosh|gyan\s*heru\w*)\b|(?:অচেতন|জ্ঞান\s*হেৰু|बेहोश)",
-        "Loss of consciousness / fainting emergency",
-    ),
-    (
-        r"\b(seizure\w*|convulsion\w*|status\s*epilepticus|fitting|fits|khichuni|mirgi|daura|jhatke)\b|(?:খিঁচুনি|মৃগী|मिर्गी|दौरा)",
-        "Active seizure or convulsion warning",
-    ),
-    (
-        r"\b(chest\s*pain|heart\s*attack|bukur\s*bikh|bukut\s*bikh|seene\s*me\s*dard|chhati\s*me\s*dard)\b|(?:বুকুৰ\s*বিষ|বুকুত\s*বিষ|सीने\s*में\s*दर्द|छाती\s*में\s*दर्द)",
+        "chest_pain",
         "Severe chest pain / cardiac red flag",
+        [
+            "chest pain",
+            "chest pressure",
+            "chest tightness",
+            "heart attack",
+            "crushing chest",
+            "bukur bish",
+            "bukur bikh",
+            "bukut bish",
+            "bukut bikh",
+            "seene me dard",
+            "chhati me dard",
+            "বুকুৰ বিষ",
+            "বুকুত বিষ",
+            "सीने में दर्द",
+            "छाती में दर्द",
+        ],
+        "CRITICAL: Chest pain can indicate a heart attack or other life-threatening condition. "
+        "Have the person sit or lie down comfortably. "
+        "If prescribed, give aspirin (325 mg) to chew. Call 108 immediately.",
     ),
     (
-        r"\b(can(?:not|'t)\s*breathe|unable\s*to\s*breathe|severe\s*breathlessness|sah\s*lobo\s*pora\s*nai|saas\s*lene\s*me\s*dikkat)\b|(?:শ্বাস\s*ল['’]?ব\s*পৰা\s*নাই|সা[ঁস]\s*নেওয়া)",
+        "breathing_difficulty",
         "Severe breathing difficulty emergency",
+        [
+            "can not breathe",
+            "unable to breathe",
+            "not breathing",
+            "stopped breathing",
+            "difficulty breathing",
+            "shortness of breath",
+            "severe breathlessness",
+            "sah lobo pora nai",
+            "saas lene me dikkat",
+            "শ্বাস ল'ব পৰা নাই",
+            "শ্বাস ল ব পৰা নাই",
+            "উশাহ ল'ব পৰা নাই",
+            "सांस नहीं आ",
+            "सांस लेने में तकलीफ",
+            "सांस लेने में दिक्कत",
+        ],
+        "CRITICAL: Severe difficulty breathing requires immediate attention. "
+        "Sit the person upright to ease breathing. Loosen tight clothing. "
+        "Call 108 immediately if the condition does not improve within 1-2 minutes.",
     ),
     (
-        r"\b(thunderclap\s*headache|worst\s*headache\s*of\s*(?:my|your)?\s*life|bohut\s*jor\s*matha\s*bikh|bahut\s*tez\s*sir\s*dard)\b",
+        "seizure",
+        "Active seizure or convulsion warning",
+        [
+            "seizure",
+            "seizures",
+            "convulsion",
+            "convulsions",
+            "status epilepticus",
+            "shaking uncontrollably",
+            "khichuni",
+            "mirgi",
+            "jhatkhe aana",
+            "jhatke",
+            "খিঁচুনি",
+            "মিৰ্গী",
+            "মৃগী",
+            "জিকাৰি উঠা",
+            "मिर्गी",
+            "दौरा",
+        ],
+        "CRITICAL: Seizure detected. Place the person on their side to prevent choking. "
+        "Clear the area of hard objects. Do NOT put anything in their mouth. "
+        "Time the seizure. If it lasts more than 5 minutes, call 108 immediately.",
+    ),
+    (
+        "loss_of_consciousness",
+        "Loss of consciousness / fainting emergency",
+        [
+            "unconscious",
+            "unresponsive",
+            "passed out",
+            "passing out",
+            "fainted",
+            "not responding",
+            "loss of consciousness",
+            "behosh",
+            "gyan herua",
+            "অচেতন",
+            "জ্ঞান হেৰুৱা",
+            "বেহুঁচ",
+            "बेहोश",
+            "अचेत",
+        ],
+        "CRITICAL: The patient is unconscious or unresponsive. Check breathing immediately. "
+        "If not breathing, begin CPR if trained. Call 108 immediately and stay on the line.",
+    ),
+    (
+        "thunderclap_headache",
         "Sudden severe ('thunderclap') headache red flag",
+        [
+            "worst headache",
+            "thunderclap headache",
+            "sudden severe headache",
+            "bohut jor matha bikh",
+            "bahut tez sir dard",
+        ],
+        "CRITICAL: A sudden, extremely severe headache (thunderclap headache) can indicate "
+        "a brain bleed or aneurysm. This requires IMMEDIATE emergency care. "
+        "Call 108 right now. Do not take pain relievers and wait.",
     ),
     (
-        r"\b(suicid\w*|kill\s*myself|end\s*my\s*life|want\s*to\s*die|self[\s-]?harm)\b",
+        "ear_bleeding",
+        "Bleeding from ear after trauma",
+        [
+            "blood from ear",
+            "ear bleeding",
+            "bleeding from ear",
+        ],
+        "CRITICAL: Bleeding from the ear after a head injury can indicate a skull fracture "
+        "or serious brain trauma. Keep the patient still, do NOT insert anything in the ear, "
+        "and call 108 immediately.",
+    ),
+    (
+        "head_trauma_bleed",
+        "Bleeding from head trauma",
+        [
+            "bleeding from head",
+            "head is bleeding",
+        ],
+        "CRITICAL: Bleeding from the head indicates trauma that may involve internal injury. "
+        "Apply gentle pressure with a clean cloth. Keep the patient calm and still. Call 108 immediately.",
+    ),
+    (
+        "mental_health_crisis",
         "Immediate mental health crisis",
+        [
+            "suicide",
+            "suicidal",
+            "kill myself",
+            "end my life",
+            "want to die",
+            "self harm",
+        ],
+        "CRITICAL: If you are experiencing thoughts of self-harm or suicide, please reach out "
+        "for immediate support. Call 108 / 112 or India's Tele-MANAS helpline (14416 / 1800-891-4416) right now.",
     ),
 ]
 
 
+def _normalize_for_red_flags(text: str) -> Tuple[str, str, List[str]]:
+    """
+    Normalizes Unicode, apostrophes, contractions, and punctuation for red-flag detection.
+    Returns (unicode_normalized, ascii_normalized, ascii_tokens).
+    """
+    if not text:
+        return "", "", []
+
+    norm = unicodedata.normalize("NFC", text)
+    norm = norm.replace("\u2019", "'").replace("\u2018", "'").replace("`", "'")
+    norm = norm.lower().strip()
+
+    for pattern, repl in _CONTRACTION_PATTERNS:
+        norm = pattern.sub(repl, norm)
+
+    unicode_clean = re.sub(r"\s+", " ", norm).strip()
+    ascii_clean = re.sub(r"[^a-z0-9\s]", " ", unicode_clean)
+    ascii_clean = re.sub(r"\s+", " ", ascii_clean).strip()
+    ascii_tokens = ascii_clean.split() if ascii_clean else []
+    return unicode_clean, ascii_clean, ascii_tokens
+
+
+def _tokens_match_with_edit_distance(term_tokens: List[str], text_tokens: List[str]) -> bool:
+    """
+    Checks that every token in `term_tokens` aligns with a token in `text_tokens`
+    within Levenshtein distance <= 1 (exact match required for short tokens <= 3 chars)
+    and within a tight local window.
+    """
+    if not term_tokens or not text_tokens:
+        return False
+
+    matched_positions: List[int] = []
+    for t_tok in term_tokens:
+        max_dist = 0 if len(t_tok) <= 3 else 1
+        found_idx: Optional[int] = None
+        for idx, q_tok in enumerate(text_tokens):
+            if abs(len(t_tok) - len(q_tok)) > max_dist:
+                continue
+            if Levenshtein.distance(t_tok, q_tok) <= max_dist:
+                found_idx = idx
+                break
+        if found_idx is None:
+            return False
+        matched_positions.append(found_idx)
+
+    if len(matched_positions) == 1:
+        return True
+    span = max(matched_positions) - min(matched_positions)
+    return span <= len(term_tokens) + 3
+
+
+def detect_red_flags_detailed(text: str) -> Optional[Dict[str, Any]]:
+    """
+    Typo-tolerant, first-priority Emergency Red-Flag detector.
+    Normalizes contractions/punctuation and applies RapidFuzz partial_ratio (>= 82)
+    plus token-level edit distance (<= 1) across English, Axomish, Assamese, and Hindi terms.
+    Returns structured emergency metadata if matched, else None.
+    """
+    if not text or not text.strip():
+        return None
+
+    unicode_norm, ascii_norm, ascii_tokens = _normalize_for_red_flags(text)
+    unicode_no_punct = re.sub(r"['\",.!?;:()\[\]{}\-]+", " ", unicode_norm)
+    unicode_no_punct = re.sub(r"\s+", " ", unicode_no_punct).strip()
+
+    matched_entries: List[Tuple[str, str, str, str, float]] = []
+
+    for symptom_key, desc_label, terms, advice_en in _RED_FLAG_SPECS:
+        for term in terms:
+            is_ascii = all(ord(ch) < 128 for ch in term)
+            if not is_ascii:
+                term_norm = unicodedata.normalize("NFC", term).replace("\u2019", "'").replace("\u2018", "'").lower().strip()
+                term_no_punct = re.sub(r"['\",.!?;:()\[\]{}\-]+", " ", term_norm)
+                term_no_punct = re.sub(r"\s+", " ", term_no_punct).strip()
+                if term_norm in unicode_norm or term_no_punct in unicode_no_punct:
+                    matched_entries.append((symptom_key, desc_label, term, advice_en, 100.0))
+                    break
+                if len(term_no_punct) >= 6 and fuzz.partial_ratio(term_no_punct, unicode_no_punct) >= 88.0:
+                    matched_entries.append((symptom_key, desc_label, term, advice_en, 90.0))
+                    break
+                continue
+
+            if not ascii_norm:
+                continue
+
+            term_clean = re.sub(r"[^a-z0-9\s]", " ", term.lower()).strip()
+            term_clean = re.sub(r"\s+", " ", term_clean)
+            term_tokens = term_clean.split()
+
+            if re.search(rf"\b{re.escape(term_clean)}\b", ascii_norm):
+                matched_entries.append((symptom_key, desc_label, term, advice_en, 100.0))
+                break
+
+            if len(term_clean) >= 6:
+                p_score = fuzz.partial_ratio(term_clean, ascii_norm)
+                t_score = fuzz.token_set_ratio(term_clean, ascii_norm) if len(term_tokens) >= 2 else p_score
+                if (p_score >= 82.0 or t_score >= 88.0) and _tokens_match_with_edit_distance(term_tokens, ascii_tokens):
+                    matched_entries.append((symptom_key, desc_label, term, advice_en, max(p_score, t_score)))
+                    break
+
+    if not matched_entries:
+        return None
+
+    primary_key, _, primary_term, primary_advice, best_score = matched_entries[0]
+    return {
+        "is_emergency": True,
+        "severity": "EMERGENCY",
+        "triage_level": "critical",
+        "label": "Critical / Emergency",
+        "symptom_key": primary_key,
+        "matched_term": primary_term,
+        "matched_terms": [entry[2] for entry in matched_entries],
+        "descriptions": [entry[1] for entry in matched_entries],
+        "confidence": round(best_score, 2),
+        "response": primary_advice,
+        "source": "red_flag_detector",
+    }
+
+
 def detect_red_flags(text: str) -> List[str]:
     """Return list of triggered clinical emergency red-flag descriptions."""
-    if not text:
-        return []
-    matches: List[str] = []
-    lowered = text.lower()
-    for pattern, label in _RED_FLAG_PATTERNS:
-        if re.search(pattern, lowered, flags=re.IGNORECASE | re.UNICODE):
-            matches.append(label)
-    return matches
+    hit = detect_red_flags_detailed(text)
+    return list(hit.get("descriptions", [])) if hit else []
 
 
 class AIFallbackAdapter:
     """
     Context-aware generative AI adapter (Gemini free tier / OpenAI / custom)
-    with non-diagnostic safety guardrails and rich local FTS5 fallback synthesis.
+    with automatic Gemini 3.5 -> 3.8 model fallback on HTTP 403/404, non-diagnostic
+    safety guardrails, and rich local FTS5 fallback synthesis.
     """
 
     DEFAULT_SYSTEM_PROMPT = (
@@ -90,6 +382,7 @@ class AIFallbackAdapter:
     )
 
     def __init__(self) -> None:
+        self.last_ai_error_code: Optional[Any] = None
         self.reload_config()
 
     def reload_config(self) -> None:
@@ -111,7 +404,8 @@ class AIFallbackAdapter:
             self.api_key = ai_key
 
         self.endpoint_url = os.getenv("AI_ENDPOINT_URL", "").strip()
-        self.model_name = os.getenv("AI_MODEL_NAME", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+        self.model_name = (os.getenv("AI_MODEL_NAME", "") or DEFAULT_GEMINI_MODEL).strip()
+        self.fallback_model_name = (os.getenv("AI_FALLBACK_MODEL_NAME", "") or DEFAULT_GEMINI_FALLBACK_MODEL).strip()
         self.system_prompt = os.getenv("AI_SYSTEM_PROMPT", self.DEFAULT_SYSTEM_PROMPT).strip()
         try:
             self.timeout_seconds = float(os.getenv("AI_TIMEOUT_SECONDS", "12.0"))
@@ -126,12 +420,17 @@ class AIFallbackAdapter:
         return True
 
     def get_status(self) -> Dict[str, Any]:
+        active = self.is_active()
         return {
-            "active": self.is_active(),
+            "active": active,
+            "ai_provider_configured": active,
             "provider": self.provider,
+            "ai_model": self.model_name,
             "model_name": self.model_name,
+            "fallback_model": self.fallback_model_name,
             "has_endpoint": bool(self.endpoint_url),
             "has_key": bool(self.api_key and self.api_key not in ("YOUR_API_KEY_HERE", "placeholder")),
+            "last_ai_error_code": self.last_ai_error_code,
             "timeout_seconds": self.timeout_seconds,
         }
 
@@ -141,13 +440,19 @@ class AIFallbackAdapter:
             return ""
         sections: List[str] = []
 
+        active_symptom = context.get("active_symptom")
+        if active_symptom:
+            sections.append(f"Active Symptom Context: {active_symptom}")
+
         ns = context.get("neuroscore")
-        if isinstance(ns, dict) and ns.get("total_score") is not None:
-            flags = ", ".join(str(x) for x in (ns.get("risk_flags") or [])[:3]) or "none"
-            sections.append(
-                f"Latest NeuroScore Wellness Self-Check: {ns.get('total_score')}/100 "
-                f"({ns.get('category', 'N/A')}); Risk flags: {flags}."
-            )
+        if isinstance(ns, dict):
+            score_val = ns.get("total_score") if ns.get("total_score") is not None else ns.get("score")
+            if score_val is not None:
+                flags = ", ".join(str(x) for x in (ns.get("risk_flags") or [])[:3]) or "none"
+                sections.append(
+                    f"Latest NeuroScore Wellness Self-Check: {score_val}/100 "
+                    f"({ns.get('category', 'N/A')}); Risk flags: {flags}."
+                )
 
         vit = context.get("vitals")
         if isinstance(vit, dict) and (vit.get("bpm") is not None or vit.get("tempC") is not None):
@@ -261,9 +566,10 @@ class AIFallbackAdapter:
             parts.append(vitals_note)
 
         ns = ctx.get("neuroscore") if isinstance(ctx.get("neuroscore"), dict) else {}
-        if ns.get("total_score") is not None:
+        ns_val = ns.get("total_score") if ns.get("total_score") is not None else ns.get("score")
+        if ns_val is not None:
             parts.append(
-                f"Recent NeuroScore Wellness check: {ns.get('total_score')}/100 ({ns.get('category', 'Wellness Self-Check')})."
+                f"Recent NeuroScore Wellness check: {ns_val}/100 ({ns.get('category', 'Wellness Self-Check')})."
             )
 
         if report_summary:
@@ -302,11 +608,20 @@ class AIFallbackAdapter:
                 "model": self.model_name,
             }
 
-        parts.append(
-            "I couldn't find an exact topic match in our local Q&A library for that phrasing. "
-            "Could you share your main symptom (e.g., headache, fever, dizziness, numbness, sleep pattern), "
-            "how long it has lasted, and any warning signs? If symptoms are sudden or severe, dial 108 / 112 right away."
-        )
+        active_symptom = ctx.get("active_symptom")
+        if active_symptom:
+            parts.append(
+                f"Regarding your **{active_symptom}**: if it does not improve by tomorrow, "
+                "worsens, or lasts more than 48-72 hours, please consult a doctor. "
+                "Seek immediate emergency care (**108**) if severe sudden worsening, high fever, "
+                "stiff neck, confusion, vision changes, or weakness develops."
+            )
+        else:
+            parts.append(
+                "I couldn't find an exact topic match in our local Q&A library for that phrasing. "
+                "Could you share your main symptom (e.g., headache, fever, dizziness, numbness, sleep pattern), "
+                "how long it has lasted, and any warning signs? If symptoms are sudden or severe, dial 108 / 112 right away."
+            )
         return {
             "ok": True,
             "active": self.is_active(),
@@ -358,7 +673,17 @@ class AIFallbackAdapter:
             if "suggestions" not in result:
                 result["suggestions"] = [str(s.get("question")) for s in snippets if isinstance(s, dict) and s.get("question")][:4]
             return result
+        except requests.Timeout:
+            self.last_ai_error_code = "timeout"
+            logger.warning("[AIFallback] Provider %s timed out; falling back to local synthesis.", self.provider)
+            return self._synthesize_local_response(query_clean, context=context, red_flags=red_flags)
+        except requests.HTTPError as exc:
+            status_code = exc.response.status_code if getattr(exc, "response", None) is not None else "http_error"
+            self.last_ai_error_code = status_code
+            logger.warning("[AIFallback] Provider %s HTTP %s; falling back to local synthesis.", self.provider, status_code)
+            return self._synthesize_local_response(query_clean, context=context, red_flags=red_flags)
         except Exception as exc:
+            self.last_ai_error_code = type(exc).__name__
             logger.warning("[AIFallback] Provider %s failed (%s); falling back to local synthesis.", self.provider, type(exc).__name__)
             return self._synthesize_local_response(query_clean, context=context, red_flags=red_flags)
 
@@ -367,30 +692,48 @@ class AIFallbackAdapter:
         self.reload_config()
         if not self.is_active() or self.provider != "gemini" or not text.strip():
             return None
-        endpoint = (
-            self.endpoint_url
-            or f"https://generativelanguage.googleapis.com/v1beta/models/{self.model_name}:generateContent"
-        )
+        models_to_try = [self.model_name]
+        if not self.endpoint_url and self.fallback_model_name and self.fallback_model_name != self.model_name:
+            models_to_try.append(self.fallback_model_name)
+
         prompt = (
             f"Translate the following medical/patient text cleanly from {src_lang} to {tgt_lang}. "
             "Preserve placeholders like [[EMJ_0]] and [[URL_0]] verbatim. Output ONLY the translation.\n\n"
             + text.strip()
         )
         try:
-            resp = requests.post(
-                endpoint,
-                json={"contents": [{"parts": [{"text": prompt}]}]},
-                headers={"Content-Type": "application/json", "x-goog-api-key": self.api_key},
-                timeout=min(self.timeout_seconds, 8.0),
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            cands = data.get("candidates") or []
-            if cands:
-                parts = cands[0].get("content", {}).get("parts") or []
-                if parts and parts[0].get("text"):
-                    return str(parts[0]["text"]).strip()
+            for idx, model_candidate in enumerate(models_to_try):
+                endpoint = (
+                    self.endpoint_url
+                    or f"https://generativelanguage.googleapis.com/v1beta/models/{model_candidate}:generateContent"
+                )
+                resp = requests.post(
+                    endpoint,
+                    json={"contents": [{"parts": [{"text": prompt}]}]},
+                    headers={"Content-Type": "application/json", "x-goog-api-key": self.api_key},
+                    timeout=min(self.timeout_seconds, 8.0),
+                )
+                if resp.status_code in (403, 404) and idx + 1 < len(models_to_try):
+                    self.last_ai_error_code = resp.status_code
+                    continue
+                if resp.status_code >= 400:
+                    self.last_ai_error_code = resp.status_code
+                resp.raise_for_status()
+                self.last_ai_error_code = None
+                data = resp.json()
+                cands = data.get("candidates") or []
+                if cands:
+                    parts = cands[0].get("content", {}).get("parts") or []
+                    if parts and parts[0].get("text"):
+                        return str(parts[0]["text"]).strip()
+        except requests.Timeout:
+            self.last_ai_error_code = "timeout"
+            logger.warning("[AIFallback] Gemini translation timed out")
+        except requests.HTTPError as exc:
+            self.last_ai_error_code = exc.response.status_code if getattr(exc, "response", None) is not None else "http_error"
+            logger.warning("[AIFallback] Gemini translation HTTP error (%s)", self.last_ai_error_code)
         except Exception as exc:
+            self.last_ai_error_code = type(exc).__name__
             logger.warning("[AIFallback] Gemini translation failed (%s)", type(exc).__name__)
         return None
 
@@ -400,27 +743,54 @@ class AIFallbackAdapter:
         combined_user_msg = f"{ctx_block}\n\nPatient Query: {query}".strip() if ctx_block else f"Patient Query: {query}"
 
         if self.provider == "gemini":
-            if not endpoint:
-                endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model_name}:generateContent"
-            headers = {
-                "Content-Type": "application/json",
-                "x-goog-api-key": self.api_key,
-            }
-            payload = {
-                "systemInstruction": {"parts": [{"text": self.system_prompt}]},
-                "contents": [{"role": "user", "parts": [{"text": combined_user_msg}]}],
-                "generationConfig": {"temperature": 0.35, "maxOutputTokens": 650},
-            }
-            resp = requests.post(endpoint, json=payload, headers=headers, timeout=self.timeout_seconds)
-            resp.raise_for_status()
-            data = resp.json()
-            candidates = data.get("candidates", [])
-            reply_text = ""
-            if candidates:
-                parts = candidates[0].get("content", {}).get("parts", [])
-                if parts:
-                    reply_text = parts[0].get("text", "")
-            return self._normalize_response(reply_text or "No response generated by Gemini.")
+            models_to_try = [self.model_name]
+            if not endpoint and self.fallback_model_name and self.fallback_model_name != self.model_name:
+                models_to_try.append(self.fallback_model_name)
+
+            last_resp: Optional[requests.Response] = None
+            for idx, model_candidate in enumerate(models_to_try):
+                target_url = (
+                    endpoint
+                    or f"https://generativelanguage.googleapis.com/v1beta/models/{model_candidate}:generateContent"
+                )
+                headers = {
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": self.api_key,
+                }
+                payload = {
+                    "systemInstruction": {"parts": [{"text": self.system_prompt}]},
+                    "contents": [{"role": "user", "parts": [{"text": combined_user_msg}]}],
+                    "generationConfig": {"temperature": 0.35, "maxOutputTokens": 650},
+                }
+                resp = requests.post(target_url, json=payload, headers=headers, timeout=self.timeout_seconds)
+                last_resp = resp
+                if resp.status_code in (403, 404) and idx + 1 < len(models_to_try):
+                    self.last_ai_error_code = resp.status_code
+                    logger.warning(
+                        "[AIFallback] Gemini model '%s' returned HTTP %d; falling back to '%s'",
+                        model_candidate, resp.status_code, models_to_try[idx + 1]
+                    )
+                    continue
+
+                if resp.status_code >= 400:
+                    self.last_ai_error_code = resp.status_code
+                resp.raise_for_status()
+                self.last_ai_error_code = None
+                data = resp.json()
+                candidates = data.get("candidates", [])
+                reply_text = ""
+                if candidates:
+                    parts = candidates[0].get("content", {}).get("parts", [])
+                    if parts:
+                        reply_text = parts[0].get("text", "")
+                return self._normalize_response(
+                    reply_text or "No response generated by Gemini.",
+                    model_used=model_candidate,
+                )
+
+            if last_resp is not None:
+                last_resp.raise_for_status()
+            return self._normalize_response("No response generated by Gemini.")
 
         if self.provider in ("openai", "custom"):
             if not endpoint:
@@ -438,10 +808,13 @@ class AIFallbackAdapter:
                 "temperature": 0.35,
             }
             resp = requests.post(endpoint, json=payload, headers=headers, timeout=self.timeout_seconds)
+            if resp.status_code >= 400:
+                self.last_ai_error_code = resp.status_code
             resp.raise_for_status()
+            self.last_ai_error_code = None
             data = resp.json()
             reply_text = data["choices"][0]["message"]["content"]
-            return self._normalize_response(reply_text)
+            return self._normalize_response(reply_text, model_used=self.model_name)
 
         return {
             "ok": False,
@@ -449,7 +822,7 @@ class AIFallbackAdapter:
             "source": "ai_fallback",
         }
 
-    def _normalize_response(self, text: str) -> Dict[str, Any]:
+    def _normalize_response(self, text: str, model_used: Optional[str] = None) -> Dict[str, Any]:
         return {
             "ok": True,
             "active": True,
@@ -459,7 +832,7 @@ class AIFallbackAdapter:
             "label": "NeuroBuddyy AI Assistant",
             "response": text.strip(),
             "provider": self.provider,
-            "model": self.model_name,
+            "model": model_used or self.model_name,
         }
 
 

@@ -145,7 +145,7 @@ class Phase4FrontendCleanupAndIntegrityTests(unittest.TestCase):
         self.assertIn('nbShowDemoDoctorsToggle', html)
         self.assertIn('Demo Test Account — Not Clinically Verified', html)
         self.assertIn('runDemoVitalsScenario', html)
-        self.assertIn('2.6.0', sw)
+        self.assertIn('2.6.1', sw)
         self.assertIn('/js/hospital_locator.js', sw)
 
         js_compile = r"""
