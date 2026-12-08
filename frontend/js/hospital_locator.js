@@ -521,7 +521,11 @@
     const area = customArea || areaSel || district;
 
     if (!state || !district) {
-      alert('❗ Please select State and District!');
+      if (typeof global.showAppNotification === 'function') {
+        global.showAppNotification('Please select State and District.', 'warning');
+      } else {
+        alert('❗ Please select State and District!');
+      }
       return;
     }
 
@@ -557,11 +561,15 @@
           );
         }
       } else {
-        alert('❗ Failed to find location: ' + (result.message || `HTTP ${response.status}`));
+        const msg = 'Failed to find location: ' + (result.message || `HTTP ${response.status}`);
+        if (typeof global.showAppNotification === 'function') global.showAppNotification(msg, 'error');
+        else alert('❗ ' + msg);
       }
     } catch (error) {
       console.error('Error:', error);
-      alert('Server error. Please check your connection or use Direct 108 in an emergency.');
+      const errMsg = 'Server error. Please check your connection or use Direct 108 in an emergency.';
+      if (typeof global.showAppNotification === 'function') global.showAppNotification(errMsg, 'error');
+      else alert(errMsg);
     }
   }
 
@@ -610,16 +618,22 @@
       const mapsLink = safeHttpUrl(hospital.maps_url || buildGoogleMapsUrl(hospital));
       const directionsLink = safeHttpUrl(hospital.directions_url || buildDirectionsUrl(hospital));
       const hasMapTarget = mapsLink && mapsLink !== '#';
-      const phoneLabel = hospital.phone ? esc(hospital.phone) : 'Not listed — tap Google Maps for latest contact';
+      const rawPhone = String(hospital.phone || '').trim();
+      const telDigits = rawPhone.replace(/[^+\d]/g, '');
+      const phoneHtml = rawPhone
+        ? (telDigits.length >= 3
+            ? `<a href="tel:${encodeURIComponent(telDigits)}" style="color:#2563eb;text-decoration:none;font-weight:600;">${esc(rawPhone)}</a>`
+            : esc(rawPhone))
+        : 'Not listed — tap Google Maps for latest contact';
 
       html += `
         <div style="background: ${bgColor}; padding: 12px; border-radius: 8px; border: 2px solid ${borderColor}; margin-bottom: 10px;">
           <div style="display: flex; justify-content: space-between; align-items: start;">
-            <div style="flex: 1;">
+            <div style="flex: 1; min-width: 0;">
               <p style="font-weight: bold; color: #333; font-size: 0.95rem; margin-bottom: 5px;">
                 ${index + 1}. ${esc(hospital.hospital || hospital.name || 'Hospital')} ${hospital.is_verified ? '<span style="font-size:0.72rem;background:#dcfce7;color:#166534;padding:2px 6px;border-radius:999px;margin-left:4px;">✓ Verified</span>' : ''}
               </p>
-              <p style="font-size: 0.85rem; color: #666; margin: 3px 0;">☎️ ${phoneLabel}</p>
+              <p style="font-size: 0.85rem; color: #666; margin: 3px 0;">☎️ ${phoneHtml}</p>
               ${hospital.distance ? `<p style="font-size: 0.85rem; color: #10b981; margin: 3px 0;">🚑 ${esc(hospital.distance)}</p>` : ''}
               ${hospital.address ? `<p style="font-size: 0.78rem; color: #64748b; margin: 3px 0;">📫 ${esc(hospital.address)}</p>` : ''}
               ${hasMapTarget ? `

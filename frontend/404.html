@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Page Not Found (404) — NEUROBUDDYY.AI</title>
+  <meta name="description" content="The page you requested on NEUROBUDDYY.AI could not be found. Return to the neurological health assistant or NeuroScore assessment.">
+  <link rel="icon" type="image/png" href="/images/neurobuddyy-logo.png">
+  <link rel="shortcut icon" type="image/png" href="/images/neurobuddyy-logo.png">
+  <link rel="apple-touch-icon" href="/images/neurobuddyy-logo.png">
+  <meta name="theme-color" content="#2563eb">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #0f172a 100%);
+      --card-bg: rgba(255, 255, 255, 0.96);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --border: #e2e8f0;
+    }
+
+    body {
+      min-height: 100dvh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--card-bg);
+      border-radius: 22px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      animation: nbCardIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes nbCardIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-weight: 700;
+      font-size: 0.85rem;
+      margin-bottom: 18px;
+    }
+
+    .code {
+      font-size: clamp(3.4rem, 12vw, 4.8rem);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      background: linear-gradient(135deg, #2563eb, #6366f1);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 1.45rem;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+
+    p {
+      color: var(--muted);
+      font-size: 0.96rem;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      text-decoration: none;
+      transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.3);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      transform: translateY(-2px);
+    }
+
+    .btn-secondary {
+      background: #f8fafc;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: #f1f5f9;
+      transform: translateY(-2px);
+    }
+
+    .emergency-note {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .emergency-note a {
+      color: #dc2626;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .emergency-note a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 480px) {
+      .card { padding: 28px 20px; }
+      .btn { width: 100%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001s !important;
+        transition-duration: 0.001s !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">🧠 NEUROBUDDYY.AI</div>
+    <div class="code">404</div>
+    <h1>We couldn't find that page</h1>
+    <p>The link you followed may be outdated, moved, or mistyped. You can jump straight back into the health assistant or run a NeuroScore check-in.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/">🏠 Return to Home</a>
+      <a class="btn btn-secondary" href="/neuroscore_assessment.html">🧠 NeuroScore Assessment</a>
+    </div>
+    <div class="emergency-note">
+      Need urgent medical help? Call <a href="tel:108">108</a> or <a href="tel:112">112</a>, or email <a href="mailto:neurobuddyyai@gmail.com">neurobuddyyai@gmail.com</a>.
+    </div>
+  </main>
+</body>
+</html>

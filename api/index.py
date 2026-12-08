@@ -199,8 +199,36 @@ def add_cors_and_security_headers(response):
     return response
 
 # Standardized Error Handlers (prevent stack trace leak)
+def _load_frontend_html(filename):
+    possible_paths = [
+        f'/var/task/frontend/{filename}',
+        f'frontend/{filename}',
+        f'../frontend/{filename}',
+        os.path.join(os.path.dirname(__file__), '..', 'frontend', filename),
+        f'/var/task/src/frontend/{filename}',
+        f'./frontend/{filename}',
+    ]
+    for file_path in possible_paths:
+        try:
+            if os.path.exists(file_path):
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    return f.read()
+        except Exception:
+            continue
+    return None
+
+
 @app.errorhandler(404)
 def handle_404(e):
+    if request.path.startswith('/api/'):
+        return jsonify({"error": True, "message": "Endpoint not found", "status": 404}), 404
+
+    best_match = request.accept_mimetypes.best_match(['text/html', 'application/json'])
+    if best_match == 'text/html' or request.accept_mimetypes.accept_html:
+        html_404 = _load_frontend_html('404.html')
+        if html_404:
+            return Response(html_404, status=404, mimetype='text/html')
+
     return jsonify({"error": True, "message": "Endpoint not found", "status": 404}), 404
 
 @app.errorhandler(500)
@@ -517,26 +545,13 @@ ENABLE_SMS         = os.getenv("ENABLE_SMS", "False").lower() == "true"
 
 @app.route('/')
 def home():
-    possible_paths = [
-        '/var/task/frontend/index.html',
-        'frontend/index.html',
-        '../frontend/index.html',
-        os.path.join(os.path.dirname(__file__), '..', 'frontend', 'index.html'),
-        '/var/task/src/frontend/index.html',
-        './frontend/index.html',
-    ]
-    
-    for file_path in possible_paths:
-        try:
-            if os.path.exists(file_path):
-                with open(file_path, 'r', encoding='utf-8') as f:
-                    resp = Response(f.read(), mimetype='text/html')
-                    resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-                    return resp
-        except Exception:
-            continue
-    
-    return Response(f"Frontend not found. Tried: {', '.join(possible_paths)}", status=404)
+    html_content = _load_frontend_html('index.html')
+    if html_content is not None:
+        resp = Response(html_content, mimetype='text/html')
+        resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        return resp
+
+    return Response("Frontend index.html not found.", status=404)
 
 def load_greetings():
     paths = ['api/data/greetings.json', 'data/greetings.json', '../data/greetings.json']

@@ -74,11 +74,17 @@
 
   <style>
     /* [KEEP ALL YOUR EXISTING CSS - NO CHANGES] */
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       color: #333;
       margin: 0;
       height: 100vh;
+      height: 100dvh;
       display: flex;
       flex-direction: column;
       background: #f0f4f8;
@@ -87,19 +93,48 @@
     .topbar {
       background: #060000;
       color: #fff;
-      text-align: center;
-      font-size: 1.7rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 1.55rem;
       font-weight: bold;
-      padding: 17px;
+      padding: 10px 16px;
       position: relative;
       box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      z-index: 20;
+    }
+
+    .topbar-brand-btn {
+      background: none;
+      border: none;
+      color: inherit;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: 10px;
+      margin: 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: opacity 0.15s ease, transform 0.15s ease, background 0.15s ease;
+    }
+    .topbar-brand-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      transform: translateY(-1px);
+    }
+    .topbar-brand-btn:active {
+      transform: scale(0.98);
     }
 
     .hamburger {
-      position: absolute;
-      left: 10px;
-      top: 50%;
-      transform: translateY(-50%);
+      position: static;
       z-index: 10;
       min-width: 44px;
       min-height: 44px;
@@ -107,19 +142,29 @@
       align-items: center;
       justify-content: center;
       padding: 0;
-      font-size: 1.8rem;
+      font-size: 1.65rem;
       background: none;
       border: none;
       color: white;
       cursor: pointer;
+      border-radius: 8px;
+      flex-shrink: 0;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .hamburger:hover {
+      background: rgba(255, 255, 255, 0.12);
     }
 
     .container {
       flex: 1;
       display: flex;
-      height:calc(100vh - 60px);
+      min-width: 0;
+      max-width: 100%;
+      height: calc(100vh - 60px);
+      height: calc(100dvh - 60px);
+      overflow: hidden;
     }
 
     .leftbar {
@@ -174,25 +219,32 @@
 
     .chat-section {
       flex: 1;
+      min-width: 0;
+      max-width: 100%;
       display: flex;
       flex-direction: column;
       background: #f9fafb;
       position: relative;
+      overflow-x: hidden;
     }
 
     .chat-window {
       flex: 1;
+      min-width: 0;
       padding: 16px;
       overflow-y: auto;
+      overflow-x: hidden;
     }
 
     .chat-window div {
-      max-width: 70%;
+      max-width: min(72%, 100%);
       padding: 10px 15px;
       border-radius: 15px;
-      line-height: 1.4;
+      line-height: 1.45;
       font-size: 0.95rem;
       margin-bottom: 12px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     .bot-msg {
@@ -501,16 +553,6 @@
 
     .status-offline {
       background: #9ca3af;
-    }
-    @keyframes slideDowm{
-      from {
-        opacity : 0;
-        transform: translateY(-20px);
-      }
-      to{
-        opacity :1;
-        transform: translateY(0);
-      }
     }
 
     @keyframes pulse {
@@ -1183,10 +1225,8 @@ body {
 
 /* ── Language Selector in Topbar ── */
 #langSelect {
-  position: absolute;
-  right: 15px;
-  top: 50%;
-  transform: translateY(-50%);
+  position: static;
+  flex-shrink: 0;
   background: rgba(255,255,255,0.15);
   border: 1.5px solid rgba(255,255,255,0.4);
   color: white;
@@ -1197,7 +1237,7 @@ body {
   cursor: pointer;
   outline: none;
   backdrop-filter: blur(6px);
-  transition: background 0.2s;
+  transition: background 0.18s ease, transform 0.15s ease;
   font-family: 'Noto Sans', 'Segoe UI', Tahoma, sans-serif;
 }
 #langSelect option { background: #060000; color: white; }
@@ -1287,15 +1327,27 @@ body {
   background: #e5e7eb;
 }
 
-/* ── Sidebar Mobile Overlay ── */
+/* ── Sidebar Overlay (Desktop & Mobile) ── */
 #sidebarOverlay {
   display: none;
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.5);
-  z-index: 8999;
-  backdrop-filter: blur(2px);
+  background: rgba(15, 23, 42, 0.55);
+  z-index: 99990;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s ease;
+}
+#sidebarOverlay.active,
+body.sidebar-open #sidebarOverlay {
+  display: block;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 /* ── Offline SOS Modal ── */
@@ -1538,7 +1590,7 @@ body {
     gap: 4px !important;
     flex-shrink: 0 !important;
   }
-  #langSelect { font-size: 0.75rem; padding: 4px 7px; right: 10px; }
+  #langSelect { font-size: 0.78rem; padding: 4px 7px; }
   
   #galleryPanel.open {
     position: fixed !important;
@@ -1548,7 +1600,7 @@ body {
     z-index: 9000;
   }
   .gallery-grid { grid-template-columns: 1fr !important; }
-  .topbar { font-size: 1.2rem !important; padding: 14px 70px !important; }
+  .topbar { font-size: 1.1rem !important; padding: 8px 12px !important; }
 }
 
 /* Phase 3: Modern Auth Modals */
@@ -1606,11 +1658,12 @@ body {
 }
 
 @media (max-width: 480px) {
-  .topbar { font-size: 1rem !important; }
+  .topbar { font-size: 0.98rem !important; padding: 8px 10px !important; gap: 6px !important; }
+  .hamburger { font-size: 1.45rem !important; }
   .btn-role { font-size: 0.95rem; padding: 14px; }
   .role-modal h2 { font-size: 1.3rem; }
   .chat-window div { max-width: 90%; font-size: 0.88rem; }
-  #langSelect { display: none; }
+  #langSelect { font-size: 0.74rem !important; padding: 4px 6px !important; }
 }
 
 /* Phase 1: Comprehensive Responsive Design */
@@ -1861,8 +1914,8 @@ body {
   color: var(--nb-bot-text) !important;
   border-radius: 18px 18px 18px 4px !important;
   box-shadow: 0 2px 12px rgba(37, 99, 235, 0.15) !important;
-  transition: transform 0.2s ease, box-shadow 0.2s ease !important;
-  animation: nb-msg-in 0.35s ease-out !important;
+  transition: transform 0.18s ease, box-shadow 0.18s ease !important;
+  animation: nb-msg-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 .bot-msg:hover {
@@ -1878,13 +1931,13 @@ body {
   backdrop-filter: blur(8px) !important;
   -webkit-backdrop-filter: blur(8px) !important;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06) !important;
-  transition: transform 0.2s ease !important;
-  animation: nb-msg-in 0.35s ease-out !important;
+  transition: transform 0.18s ease !important;
+  animation: nb-msg-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 @keyframes nb-msg-in {
-  from { opacity: 0; transform: translateY(12px) scale(0.97); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 /* ── Search Bar / Input Capsule — PHASE 2 FIX ── */
@@ -2753,30 +2806,36 @@ body {
   transition: width 0.32s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
-/* ── Sidebar Fluid Pop-in/Pop-out Animations for Desktop & Mobile ── */
+/* ── Sidebar Fluid Overlay Drawer for Desktop & Mobile (Never Squeezes Chat) ── */
 @media (min-width: 769px) {
   .leftbar {
-    width: 0 !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 280px !important;
+    max-width: 85vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    z-index: 99999 !important;
+    box-shadow: 10px 0 40px rgba(0, 0, 0, 0.22) !important;
     opacity: 0 !important;
     visibility: hidden !important;
     pointer-events: none !important;
-    transform: scaleX(0.95) !important;
-    transform-origin: left center !important;
-    transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-                transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                visibility 0.35s ease !important;
+    transform: translateX(-105%) !important;
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.2s ease,
+                visibility 0.22s ease !important;
     overflow: hidden !important;
     display: flex !important;
     flex-direction: column !important;
     padding: 0 !important;
   }
   .leftbar.open {
-    width: 250px !important;
+    width: 280px !important;
     opacity: 1 !important;
     visibility: visible !important;
     pointer-events: auto !important;
-    transform: scaleX(1) !important;
+    transform: translateX(0) !important;
   }
 }
 
@@ -3178,6 +3237,10 @@ body {
   flex-shrink: 0;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
   z-index: 5;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
 }
 [data-theme="dark"] .vitals-dashboard {
   background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
@@ -3219,6 +3282,9 @@ body {
   font-weight: 600;
   border: 1px solid transparent;
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .vitals-pill-live { background: #dcfce7; color: #166534; border-color: #86efac; }
 .vitals-pill-wait { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
@@ -3253,6 +3319,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 [data-theme="dark"] .vitals-card {
   background: rgba(30, 41, 59, 0.85);
@@ -3384,7 +3451,10 @@ body {
   font-size: 0.76rem;
   background: #ffffff;
   color: #0f172a;
-  width: 120px;
+  flex: 1 1 110px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 [data-theme="dark"] .vitals-pair-input {
   background: #0f172a;
@@ -3407,7 +3477,14 @@ body {
   .vitals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .vitals-rules-grid { grid-template-columns: 1fr; }
   .vitals-card-value { font-size: 0.96rem; }
+  #vitalsPairingControls { width: 100%; }
 }
+
+/* Standardized Toast Feedback */
+#appNotification.nb-toast-error { background: #dc2626 !important; }
+#appNotification.nb-toast-success { background: #059669 !important; }
+#appNotification.nb-toast-warning { background: #d97706 !important; }
+#appNotification.nb-toast-info { background: #1e40af !important; }
 
   </style>
 
@@ -3433,8 +3510,10 @@ body {
 <div id="sidebarOverlay" onclick="toggleMenu()" aria-hidden="true"></div>
 
   <header class="topbar" role="banner">
-    <button class="hamburger" onclick="toggleMenu()" aria-label="Open navigation menu" id="hamburgerBtn">☰</button>
-    <span data-i18n="brand">🧠 NEURO BUDDYY</span>
+    <button class="hamburger" onclick="toggleMenu()" aria-label="Open navigation menu" id="hamburgerBtn" type="button">☰</button>
+    <button type="button" id="brandHomeBtn" class="topbar-brand-btn" onclick="returnToMainView()" aria-label="NEURO BUDDYY — Return to main view">
+      <span data-i18n="brand">🧠 NEURO BUDDYY</span>
+    </button>
     <!-- Language Selector Dropdown -->
     <select id="langSelect" aria-label="Select language / ভাষা বাছক / भाषा चुनें" title="Change language">
       <option value="en">🌐 EN</option>
@@ -3693,7 +3772,7 @@ body {
       <div class="form-buttons">
         <button type="submit" class="btn-submit">
           <span id="loginBtnText">Login</span>
-          <span id="loginBtnLoader" style="display: none;">🌬️ Logging in...</span>
+          <span id="loginBtnLoader" style="display: none;">⏳ Logging in...</span>
         </button>
         <button type="button" class="btn-cancel" onclick="closeDoctorLogin()">Cancel</button>
       </div>
@@ -3738,19 +3817,23 @@ body {
   </div>
 </div>
 
-<div id="appNotification" style="
+<div id="appNotification" role="status" aria-live="polite" style="
   position: fixed;
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
   background: #1e40af;
   color: #fff;
-  padding: 10px 18px;
+  padding: 11px 18px;
   border-radius: 999px;
   font-size: 0.9rem;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+  font-weight: 600;
+  max-width: min(92vw, 480px);
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.25);
   display: none;
-  z-index: 12000;
+  z-index: 100005;
+  animation: nbFadeIn 0.18s ease both;
 "></div>
 
 
@@ -4000,8 +4083,8 @@ body {
         </div>
 
         <div class="status-selector">
-          <label>🟢 Current Status</label>
-          <select id="doctorStatusSelect" onchange="updateDoctorStatus(this.value)">
+          <label for="profileDoctorStatusSelect">🟢 Current Status</label>
+          <select id="profileDoctorStatusSelect" onchange="updateDoctorStatus(this.value)">
             <option value="available">✅ Available</option>
             <option value="busy">🔴 Busy / Engaged</option>
             <option value="offline">⚫ Offline</option>
@@ -5496,7 +5579,7 @@ async function clearChatHistory() {
   }
 
   loadChatHistoryUI();
-  alert('Chat history cleared!');
+  showAppNotification('🗑️ Chat history cleared.', 'success');
 }
 
 // Helper: Get time ago text (e.g., "2 hours ago")
@@ -5722,13 +5805,13 @@ async function handleSupportSubmit() {
   const notice = document.getElementById('supportFormNotice');
 
   if (!email || !msg) {
-    alert('Please enter your email and message so we can respond to your inquiry.');
+    showAppNotification('Please enter your email and message so we can respond to your inquiry.', 'warning');
     return;
   }
 
   const user = window.firebaseAuth && window.firebaseAuth.currentUser;
   if (!user) {
-    alert('Please sign in first to submit a tracked support ticket in Firebase, or email neurobuddyyai@gmail.com directly.');
+    showAppNotification('Please sign in first to submit a tracked ticket, or email neurobuddyyai@gmail.com.', 'warning');
     return;
   }
 
@@ -5753,7 +5836,7 @@ async function handleSupportSubmit() {
     }
   } catch (err) {
     console.error('[Support] Failed to save support ticket:', err);
-    alert('❌ Could not save support ticket. Please email neurobuddyyai@gmail.com directly.');
+    showAppNotification('Could not save support ticket. Please email neurobuddyyai@gmail.com directly.', 'error');
   }
 }
 
@@ -6113,7 +6196,7 @@ async function registerPatient(event) {
   const password = document.getElementById('patientRegPassword').value;
   const consentBox = document.getElementById('patientConsentCheckbox');
   if (consentBox && !consentBox.checked) {
-    alert('Please review and accept the prototype notice and Privacy Policy consent before registering.');
+    showAppNotification('Please review and accept the prototype notice and Privacy Policy consent before registering.', 'warning');
     return;
   }
   
@@ -6147,7 +6230,7 @@ async function registerPatient(event) {
     
     // ✅ Wait a bit then show message
     setTimeout(() => {
-      alert('Registration successful! You are now logged in.');
+      showAppNotification('✅ Registration successful! You are now logged in.', 'success');
       // Don't call initializePatientMode here - auth state listener will handle it
     }, 300);
     
@@ -6155,11 +6238,11 @@ async function registerPatient(event) {
     console.error('❌ Registration error:', error);
     
     if (error.code === 'auth/email-already-in-use') {
-      alert('This email is already registered. Please login instead.');
+      showAppNotification('This email is already registered. Please login instead.', 'warning');
     } else if (error.code === 'auth/weak-password') {
-      alert('Password should be at least 6 characters.');
+      showAppNotification('Password should be at least 6 characters.', 'warning');
     } else {
-      alert('Registration failed: ' + error.message);
+      showAppNotification('Registration failed: ' + error.message, 'error');
     }
   } finally {
     // Hide loading
@@ -7794,7 +7877,7 @@ function renderSymptomCards() {
     card.dataset.key = key;
 
     card.innerHTML = `
-      <img src="${s.image}" alt="${s.name}" class="symptom-img">
+      <img src="${s.image}" alt="${s.name}" class="symptom-img" loading="lazy">
       <p class="symptom-name">${s.name}</p>
       <span class="symptom-tag">${s.category}</span>
     `;
@@ -7878,7 +7961,7 @@ if (symptomModal) {
 // Extra help button
 if (symptomMoreBtn) {
   symptomMoreBtn.onclick = () => {
-    alert('If symptoms are severe, sudden, or getting worse, call your local emergency number (for example 108 in India) or go to the nearest emergency department.');
+    showAppNotification('If symptoms are severe, sudden, or worsening, call 108/112 or visit the nearest emergency department.', 'warning');
   };
 }
 
@@ -7949,47 +8032,13 @@ function showImageInfo(title, description) {
     symptomModalAdvice.textContent = s.advice;
     symptomModal.classList.add('open');
   } else {
-    alert(`❗ ${title}\n\n${description}`);
+    showAppNotification(`${title}: ${description}`, 'info');
   }
 }
-
-function showUploadMessage() {
-  alert('❗ Upload Feature\n\nImage upload functionality will be available in the next update. For now, please describe your symptoms in the chat.');
-}
-
 
 // ============================================
-// 2. DOCTOR PORTAL FUNCTION
+// 2. DOCTOR PORTAL FUNCTION (canonical definition below)
 // ============================================
-function openDoctorDashboard() {
-  const doctorData = localStorage.getItem('currentDoctor');
-  
-  if (!doctorData) {
-    // Not logged in - show login modal
-    showDoctorLogin();
-    return;
-  }
-  
-  // Logged in - show dashboard
-  try {
-    const doctor = JSON.parse(doctorData);
-    
-    // Populate dashboard
-    document.getElementById('dashboardName').textContent = doctor.name;
-    document.getElementById('dashboardSpecialty').textContent = doctor.specialty;
-    document.getElementById('dashboardEmail').textContent = doctor.email;
-    document.getElementById('doctorStatusSelect').value = doctor.status || 'available';
-    
-    // Show dashboard modal
-    document.getElementById('doctorDashboard').style.display = 'flex';
-    
-  } catch (error) {
-    console.error('Error opening dashboard:', error);
-    alert('❗ Error loading dashboard. Please login again.');
-    localStorage.removeItem('currentDoctor');
-    showDoctorLogin();
-  }
-}
 
 // ============================================
 // DOCTOR CONNECTION CONFIRMATION MODAL (FIXED)
@@ -8583,9 +8632,9 @@ async function requestResetCode() {
     <div style="padding: 15px;">
       <p style="font-size: 0.9rem; color: #666; margin-bottom: 15px;">Visual guide to neurological symptoms and conditions</p>
       
-      <!-- Upload Button (Fake) -->
-      <button onclick="showUploadMessage()" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; border-radius: 8px; font-weight: bold; margin-bottom: 20px; cursor: pointer; transition: 0.3s;">
-       ⬆️ Upload Your Image
+      <!-- Upload Report / Image for OCR Analysis -->
+      <button type="button" onclick="closeGallery(); document.getElementById('fileUploadInput')?.click();" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; border-radius: 8px; font-weight: bold; margin-bottom: 20px; cursor: pointer; transition: transform 0.15s ease;">
+       ⬆️ Upload Medical Image / Report
       </button>
       
       <!-- Gallery Grid -->
@@ -8998,7 +9047,7 @@ async function requestResetCode() {
           <div style="background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); padding: 18px; border-radius: 12px; border-left: 5px solid #dc2626;">
             <h3 style="color: #991b1b; margin: 0 0 6px 0; font-size: 1.12rem;">⚠️ Important Disclaimer</h3>
             <p style="color: #7f1d1d; margin: 0; line-height: 1.7; font-size: 0.92rem;">
-              NEUROBUDDYY.AI is an informational tool and <strong>NOT a replacement for professional medical advice, diagnosis, or treatment</strong>. Always consult with qualified healthcare providers for medical concerns. In case of emergency, call your local emergency services (<strong>108 / 112</strong>) immediately.
+              NEUROBUDDYY.AI is an informational tool and <strong>NOT a replacement for professional medical advice, diagnosis, or treatment</strong>. Always consult with qualified healthcare providers for medical concerns. In case of emergency, call your local emergency services (<strong><a href="tel:108" style="color:#991b1b;text-decoration:underline;">108</a> / <a href="tel:112" style="color:#991b1b;text-decoration:underline;">112</a></strong>) immediately.
             </p>
           </div>
         </section>
@@ -9115,7 +9164,7 @@ async function requestResetCode() {
         <div style="background: #fef2f2; border: 1px solid #fecaca; padding: 16px; border-radius: 10px; border-left: 5px solid #dc2626; margin: 15px 0;">
           <h4 style="margin: 0 0 6px 0; color: #991b1b; font-size: 1.05rem;">⚠️ EDUCATIONAL PROTOTYPE — NOT MEDICAL DIAGNOSIS</h4>
           <p style="margin: 0; font-size: 0.92rem; color: #7f1d1d; line-height: 1.6;">
-            NEUROBUDDYY.AI is an <strong>Educational Prototype &amp; Brain-Health Awareness Tool</strong>. Chatbot replies, NeuroScore wellness scores, OCR keyword lookups, and vital thresholds are <strong>NOT</strong> medical diagnoses, clinical screening, or treatment. Always dial <strong>108 / 112</strong> directly in any acute medical emergency.
+            NEUROBUDDYY.AI is an <strong>Educational Prototype &amp; Brain-Health Awareness Tool</strong>. Chatbot replies, NeuroScore wellness scores, OCR keyword lookups, and vital thresholds are <strong>NOT</strong> medical diagnoses, clinical screening, or treatment. Always dial <strong><a href="tel:108" style="color:#991b1b;text-decoration:underline;">108</a> / <a href="tel:112" style="color:#991b1b;text-decoration:underline;">112</a></strong> directly in any acute medical emergency.
           </p>
         </div>
 
@@ -9182,7 +9231,7 @@ async function requestResetCode() {
             <div style="font-size: 1.8rem; margin-bottom: 6px;">🚨</div>
             <h4 style="margin: 0 0 4px 0; color: #991b1b; font-size: 1rem;">Emergency Hotlines</h4>
             <p style="margin: 0 0 8px 0; font-size: 0.88rem; color: #7f1d1d;">In acute neurological crises:</p>
-            <div style="font-size: 1rem; font-weight: bold; color: #dc2626;">📞 Dial 108 / 112 (India)</div>
+            <div style="font-size: 1rem; font-weight: bold; color: #dc2626;">📞 Dial <a href="tel:108" style="color:#dc2626;text-decoration:underline;">108</a> / <a href="tel:112" style="color:#dc2626;text-decoration:underline;">112</a> (India)</div>
           </div>
 
           <div style="background: #fefce8; padding: 16px; border-radius: 12px; border: 1px solid #fef08a;">
@@ -9225,7 +9274,7 @@ async function requestResetCode() {
       <!-- Release Footer Bar -->
       <div class="official-portal-footer">
         <div class="official-footer-meta">
-          <span class="official-footer-brand">© 2026 NEUROBUDDYY.AI</span>
+          <span class="official-footer-brand">© <span id="copyrightYear">2026</span> NEUROBUDDYY.AI</span>
           <span class="official-footer-tagline">• Educational Brain-Health Prototype</span>
         </div>
         <button class="official-close-btn" onclick="closeOfficialModal()">Close</button>
@@ -9265,18 +9314,6 @@ async function requestResetCode() {
   </div>
 </div>
 
-<!-- Symptom detail popup -->
-<div id="symptomModal" class="symptom-modal">
-  <div class="symptom-modal-content">
-    <span class="symptom-modal-close">&times;</span>
-    <img id="symptomModalImg" src="" alt="">
-    <h3 id="symptomModalTitle"></h3>
-    <p id="symptomModalText"></p>
-    <div id="symptomModalAdvice" class="symptom-advice"></div>
-    <button id="symptomMoreBtn">General safety advice</button>
-  </div>
-</div>
-
 
 <script>
   const BACKEND_URL = (
@@ -9292,23 +9329,6 @@ async function requestResetCode() {
 <script src="/js/hospital_locator.js"></script>
 <script src="/js/emergency_sos.js"></script>
 <script>
-// Function to Open the About Modal (routes to unified official portal)
-function showAboutModal() {
-  if (typeof showOfficialModal === 'function') {
-    showOfficialModal('about');
-  }
-}
-
-// Function to Close the About Modal
-function closeAbout() {
-  if (typeof closeOfficialModal === 'function') {
-    closeOfficialModal();
-  }
-}
-
-
-
-
 // showEmergencyModal() provided cleanly by /js/emergency_sos.js
 
   // ========== CHAT HISTORY FEATURE (MODULAR & FUTURE-PROOF) ==========
@@ -9516,12 +9536,10 @@ closeNeuroHistory?.addEventListener('click', () => {
 
   if (shouldOpen) {
     sidebar.classList.add("open");
-    if (window.innerWidth <= 768) {
-      document.body.classList.add("sidebar-open");
-      if (overlay) {
-        overlay.style.display = 'block';
-        overlay.classList.add('active');
-      }
+    document.body.classList.add("sidebar-open");
+    if (overlay) {
+      overlay.style.display = 'block';
+      requestAnimationFrame(() => overlay.classList.add('active'));
     }
   } else {
     sidebar.classList.remove("open");
@@ -9530,7 +9548,9 @@ closeNeuroHistory?.addEventListener('click', () => {
     if (galleryPanel) galleryPanel.classList.remove("open");
     if (overlay) {
       overlay.classList.remove('active');
-      overlay.style.display = 'none';
+      setTimeout(() => {
+        if (!sidebar.classList.contains('open')) overlay.style.display = 'none';
+      }, 220);
     }
   }
 }
@@ -9539,6 +9559,24 @@ window.toggleMenu = toggleMenu;
 window.closeSidebar = function closeSidebar() {
   toggleMenu(false);
 };
+
+function returnToMainView() {
+  toggleMenu(false);
+  if (typeof closeOfficialModal === 'function') closeOfficialModal();
+  if (typeof closeUserProfile === 'function') closeUserProfile();
+  if (typeof closePatientHistory === 'function') closePatientHistory();
+  if (typeof closeChatHistory === 'function') closeChatHistory();
+  if (typeof closeGallery === 'function') closeGallery();
+  if (typeof closeMobilePanels === 'function') closeMobilePanels();
+  const neuroPanel = document.getElementById('neuroHistoryPanel');
+  if (neuroPanel) neuroPanel.classList.remove('open');
+
+  const cw = document.getElementById('chatWindow');
+  if (cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' });
+  const input = document.getElementById('userInput');
+  if (input && window.innerWidth > 768) input.focus();
+}
+window.returnToMainView = returnToMainView;
 
 
   let debounceTimer;
@@ -10196,17 +10234,22 @@ function showUrgencySelectionModal(doctorId, doctorData) {
 
 
 
-function showAppNotification(message) {
+let _appNotifyTimer = null;
+function showAppNotification(message, type = 'info') {
   const bar = document.getElementById('appNotification');
   if (!bar) return;
 
   bar.textContent = message;
+  bar.classList.remove('nb-toast-info', 'nb-toast-success', 'nb-toast-warning', 'nb-toast-error');
+  bar.classList.add(`nb-toast-${type}`);
   bar.style.display = 'block';
 
-  setTimeout(() => {
+  clearTimeout(_appNotifyTimer);
+  _appNotifyTimer = setTimeout(() => {
     bar.style.display = 'none';
-  }, 3000);
+  }, 3400);
 }
+window.showAppNotification = showAppNotification;
 
 
 
@@ -11742,7 +11785,8 @@ async function updateDoctorSpecialty() {
 async function updateDoctorStatus(newStatus) {
   // If no status passed, try to get it from the dropdown
   if (!newStatus) {
-      newStatus = document.getElementById('doctorStatusSelect').value;
+    const sel = document.getElementById('profileDoctorStatusSelect') || document.getElementById('doctorStatusSelect');
+    if (sel) newStatus = sel.value;
   }
 
   // Check for doctor session (supports both global var and localStorage)
@@ -11754,7 +11798,7 @@ async function updateDoctorStatus(newStatus) {
   }
 
   if (!docData || !docData.id) {
-    alert('❗ Error: Doctor session not active. Please login again.');
+    showAppNotification('Doctor session not active. Please login again.', 'error');
     return;
   }
 
@@ -11772,24 +11816,27 @@ async function updateDoctorStatus(newStatus) {
     }
 
     // 3. Update LocalStorage (Crucial! This saves it for page reloads)
-    // We update 'docData' with the new status and save it back
     docData.status = newStatus;
     localStorage.setItem('activeDoctorSession', JSON.stringify(docData));
-    
-    // 4. Also update sessionStorage just in case legacy code uses it
     sessionStorage.setItem('doctorSession', JSON.stringify(docData));
 
+    const dashSel = document.getElementById('doctorStatusSelect');
+    const profSel = document.getElementById('profileDoctorStatusSelect');
+    if (dashSel) dashSel.value = newStatus;
+    if (profSel) profSel.value = newStatus;
+
     console.log(`✅ Status successfully changed to: ${newStatus}`);
-    
-    // Optional: Only show alert if it's an error, otherwise just let it change smoothly
-    // alert('Status updated!'); 
+    showAppNotification(`✅ Status updated to ${newStatus}`, 'success');
 
   } catch (error) {
     console.error("❗ Status update failed:", error);
-    alert("Failed to update status. Please check your internet connection.");
+    showAppNotification('Failed to update status. Please check your internet connection.', 'error');
     
-    // If it failed, revert the dropdown to the old status
-    document.getElementById('doctorStatusSelect').value = docData.status;
+    // If it failed, revert the dropdowns to the old status
+    const dashSel = document.getElementById('doctorStatusSelect');
+    const profSel = document.getElementById('profileDoctorStatusSelect');
+    if (dashSel) dashSel.value = docData.status;
+    if (profSel) profSel.value = docData.status;
   }
 }
 
@@ -11799,7 +11846,7 @@ async function updateDoctorStatus(newStatus) {
 // toggleMenu is defined once globally with null-safe panel & overlay cleanup.
 
 // ✅ FORCE CACHE CLEAR - ADD THIS
-console.log('ðŸ”„ Script version: 2.0 - ' + new Date().toISOString());
+console.log('🔄 Script version: 2.0 - ' + new Date().toISOString());
 
 // Verify functions exist
 console.log('✅ Functions loaded:', {
@@ -11842,7 +11889,7 @@ async function logoutUser() {
     location.reload(); 
   } catch (error) {
     console.error("Logout failed:", error);
-    alert("Logout failed. Please try again.");
+    showAppNotification('Logout failed. Please try again.', 'error');
   }
 }
 
@@ -11878,23 +11925,6 @@ const authCheckInterval = setInterval(() => {
     });
   }
 }, 100); // Check every 100ms
-
-
-// Show About Modal (routes to unified official center)
-function showAboutModal() {
-  if (typeof showOfficialModal === 'function') {
-    showOfficialModal('about');
-  }
-}
-
-// Close About Modal
-function closeAbout() {
-  if (typeof closeOfficialModal === 'function') {
-    closeOfficialModal();
-  }
-}
-
-
 
 
 // ✅ Edit & Save Profile logic unified below in FEATURE 4
@@ -12053,6 +12083,9 @@ async function openUserProfile() {
       if (document.getElementById('profileSpecialty')) {
         document.getElementById('profileSpecialty').value = docData.specialty || 'General';
       }
+      if (document.getElementById('profileDoctorStatusSelect')) {
+        document.getElementById('profileDoctorStatusSelect').value = docData.status || 'available';
+      }
       if (document.getElementById('doctorStatusSelect')) {
         document.getElementById('doctorStatusSelect').value = docData.status || 'available';
       }
@@ -12190,7 +12223,7 @@ function openNeuroScore() {
 
   // Guest: must register first
   if (!isLoggedIn || role === 'guest') {
-    showAppNotification('🌬️ NeuroScore is a premium feature. Please login as a patient or doctor to access it.');
+    showAppNotification('🧠 NeuroScore is a registered-user feature. Please login as a patient or doctor to access it.', 'warning');
     return;
   }
 
@@ -12681,6 +12714,30 @@ if (typeof window.closeSidebar !== 'function') {
     if (typeof window.toggleMenu === 'function') window.toggleMenu(false);
   };
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+  const yearEl = document.getElementById('copyrightYear');
+  if (yearEl) {
+    const y = new Date().getFullYear();
+    yearEl.textContent = y >= 2026 ? String(y) : '2026';
+  }
+  document.querySelectorAll('.leftbar [role="button"]').forEach(el => {
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        el.click();
+      }
+    });
+  });
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (typeof window.closeSidebar === 'function') window.closeSidebar();
+    if (typeof closeMobilePanels === 'function') closeMobilePanels();
+    if (typeof closeOfficialModal === 'function') closeOfficialModal();
+  }
+});
 
 // Skeleton loader integrated directly inside canonical loadRealDoctors()
 
@@ -13535,7 +13592,7 @@ async function saveUserProfile() {
   const userMode = localStorage.getItem('userMode');
   const user = window.firebaseAuth && window.firebaseAuth.currentUser;
 
-  if (!user) { alert('Please log in to save profile.'); return; }
+  if (!user) { showAppNotification('Please log in to save profile.', 'warning'); return; }
 
   const newName   = (document.getElementById('editFullName')?.value || '').trim();
   const newAge    = parseInt(document.getElementById('editAge')?.value) || null;
@@ -13543,7 +13600,7 @@ async function saveUserProfile() {
   const newEmName = (document.getElementById('editEmergencyName')?.value || '').trim();
   const newEmPhone = (document.getElementById('editEmergencyPhone')?.value || '').trim();
 
-  if (!newName) { alert('Name cannot be empty.'); return; }
+  if (!newName) { showAppNotification('Name cannot be empty.', 'warning'); return; }
 
   const emContactObj = { name: newEmName, phone: newEmPhone, email: '' };
   if (typeof nbSaveEmergencyContactToStorage === 'function') {
@@ -13595,15 +13652,10 @@ async function saveUserProfile() {
     _profileEditMode = true;  // force toggle back
     toggleEditProfile();
 
-    // Notify
-    const nb = document.createElement('div');
-    nb.style.cssText = 'position:fixed;top:20px;right:20px;z-index:99999;background:#059669;color:white;padding:12px 20px;border-radius:12px;font-weight:600;font-size:0.9rem;animation:glassSlideIn 0.3s ease both;box-shadow:0 4px 14px rgba(0,0,0,0.2);';
-    nb.textContent = '✅ Profile saved successfully!';
-    document.body.appendChild(nb);
-    setTimeout(() => nb.remove(), 3000);
+    showAppNotification('✅ Profile saved successfully!', 'success');
 
   } catch(e) {
-    alert('❌ Failed to save profile: ' + e.message);
+    showAppNotification('Failed to save profile: ' + e.message, 'error');
     console.error(e);
   }
 }
@@ -13653,8 +13705,8 @@ async function patientEndSession() {
   if (window.messageListener)          { try { window.messageListener(); } catch(e){} window.messageListener = null; }
   if (window.consultationEndListener)  { try { window.consultationEndListener(); } catch(e){} window.consultationEndListener = null; }
 
-  alert('✅ Consultation ended. Thank you for using NEUROBUDDYY.AI.');
-  location.reload();
+  showAppNotification('✅ Consultation ended. Thank you for using NEUROBUDDYY.AI.', 'success');
+  setTimeout(() => location.reload(), 900);
 }
 
 /* ─── Patch patient consultation UI to inject correct buttons ─── */
@@ -14741,7 +14793,7 @@ function callAmbulanceNow() {
   globalScope.linkPhysicalModel = async function linkPhysicalModel() {
     const key = getLinkedDeviceStorageKey(activePatientMeta.uid);
     if (!key) {
-      alert('Please log in to your account first before linking your physical model.');
+      showAppNotification('Please log in to your account first before linking your physical model.', 'warning');
       return;
     }
     const devInput = document.getElementById('linkDeviceIdInput');
@@ -14749,7 +14801,7 @@ function callAmbulanceNow() {
     const deviceId = devInput ? devInput.value.trim().toUpperCase() : '';
     const pairingCode = codeInput ? codeInput.value.trim() : '';
     if (!deviceId || !pairingCode) {
-      alert('Please enter both Device ID and Pairing Code from your ESP screen.');
+      showAppNotification('Please enter both Device ID and Pairing Code from your ESP screen.', 'warning');
       return;
     }
     const deviceObj = { deviceId, pairingCode };
@@ -14762,7 +14814,7 @@ function callAmbulanceNow() {
         });
         if (claimRes.status === 403) {
           const errJson = await claimRes.json().catch(() => ({}));
-          alert('❗ ' + (errJson.error || 'Device ID is already claimed by another account.'));
+          showAppNotification(errJson.error || 'Device ID is already claimed by another account.', 'error');
           return;
         }
       } catch (_) {}

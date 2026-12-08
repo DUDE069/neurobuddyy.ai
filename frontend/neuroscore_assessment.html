@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>NeuroScore Wellness Self-Check (0–100, Not a Medical Diagnosis) - NEUROBUDDYY.AI</title>
+  <meta name="description" content="Complete your daily NeuroScore Wellness Self-Check on NEUROBUDDYY.AI to reflect on sleep, stress, focus, and lifestyle habits.">
   <!-- ✅ FAVICON (Browser Tab Logo) -->
   <link rel="icon" type="image/png" href="images/neurobuddyy-logo.png">
   <link rel="shortcut icon" type="image/png" href="images/neurobuddyy-logo.png">
@@ -112,6 +113,38 @@
       text-align: center;
       flex: 1;
     }
+
+    .nav-spacer {
+      width: 150px;
+      flex-shrink: 0;
+    }
+
+    .nb-toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      background: #1e40af;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+      z-index: 100002;
+      max-width: min(92vw, 480px);
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .nb-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .nb-toast.nb-toast-warn { background: #b45309; }
+    .nb-toast.nb-toast-error { background: #dc2626; }
+    .nb-toast.nb-toast-success { background: #059669; }
 
     .container {
       background: white;
@@ -252,12 +285,13 @@
 
     .yesno-buttons {
       display: flex;
-      gap: 15px;
+      gap: 12px;
+      flex-wrap: wrap;
     }
 
     .yesno-btn {
-      flex: 1;
-      padding: 15px;
+      flex: 1 1 120px;
+      padding: 14px;
       border: 2px solid #e5e7eb;
       border-radius: 8px;
       background: white;
@@ -540,8 +574,67 @@
 
     /* Mobile responsive */
     @media (max-width: 768px) {
+      body {
+        padding: 12px;
+      }
+
+      .top-navbar {
+        padding: 12px 14px;
+        gap: 10px;
+      }
+
+      .nav-back-btn {
+        padding: 8px 12px;
+        font-size: 0.88rem;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .nav-title {
+        font-size: 1.02rem;
+        text-align: right;
+        min-width: 0;
+      }
+
+      .nav-spacer {
+        display: none;
+      }
+
+      .container {
+        padding: 22px 16px;
+        margin: 72px auto 16px auto;
+        border-radius: 16px;
+      }
+
+      h1 {
+        font-size: 1.5rem;
+      }
+
+      .subtitle {
+        font-size: 0.95rem;
+        margin-bottom: 20px;
+      }
+
+      .section {
+        padding: 16px 14px;
+        margin-bottom: 18px;
+      }
+
+      .rating-btn {
+        min-width: 84px;
+        padding: 10px 8px;
+        font-size: 0.85rem;
+      }
+
+      .floating-back-btn {
+        top: 12px;
+        left: 12px;
+        padding: 10px 16px;
+        font-size: 0.92rem;
+      }
+
       .result-content {
-        padding: 30px 20px;
+        padding: 28px 18px;
       }
       
       .score-number {
@@ -549,7 +642,14 @@
       }
       
       .score-category {
-        font-size: 1.5rem;
+        font-size: 1.45rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001s !important;
+        transition-duration: 0.001s !important;
       }
     }
   </style>
@@ -561,16 +661,18 @@
   <span style="font-size: 1.5rem;">←</span> Back to Homepage
 </a>
 
+<div id="neuroToast" class="nb-toast" role="status" aria-live="polite"></div>
+
 <!-- Top Navigation Bar -->
 <div class="top-navbar">
-  <button onclick="confirmBackToHome()" class="nav-back-btn">
-    <span style="font-size: 1.3rem;">←</span>
+  <button onclick="confirmBackToHome()" class="nav-back-btn" type="button">
+    <span style="font-size: 1.2rem;">←</span>
     <span>Back to Homepage</span>
   </button>
   
   <h2 class="nav-title">🧠 NeuroScore Wellness Self-Check</h2>
   
-  <div style="width: 150px;"></div> <!-- Spacer for alignment -->
+  <div class="nav-spacer"></div> <!-- Spacer for alignment -->
 </div>
 
 <div class="container">
@@ -885,13 +987,25 @@
     });
   });
 
+  let _toastTimer = null;
+  function showToast(message, type = 'info') {
+    const toast = document.getElementById('neuroToast');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.className = `nb-toast show nb-toast-${type}`;
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => {
+      toast.classList.remove('show');
+    }, 3500);
+  }
+
   // Form submission
   document.getElementById('neuroForm').addEventListener('submit', async (e) => {
     e.preventDefault();
 
     if (!currentUser || currentUserRole === 'guest') {
-      alert('⚠️ Please login as a Doctor or Patient to use this feature');
-      window.location.href = 'index.html';
+      showToast('⚠️ Please login as a Doctor or Patient to use NeuroScore.', 'warn');
+      setTimeout(() => { window.location.href = 'index.html'; }, 1200);
       return;
     }
 
@@ -959,7 +1073,7 @@
         const localResult = calculateScoreLocally(responses);
         await saveNeuroScoreToFirestore(localResult);
         displayResults(localResult);
-        alert('⚠️ Backend unavailable. Score calculated locally and saved to your account.');
+        showToast('⚠️ Backend unavailable — score calculated locally and saved.', 'warn');
         return;
       }
 
@@ -970,19 +1084,19 @@
         await saveNeuroScoreToFirestore(result);
         displayResults(result);
       } else {
-        alert('Error: ' + (result.message || 'Invalid response'));
+        showToast('❌ ' + (result.message || 'Invalid response from server.'), 'error');
       }
 
     } catch (error) {
       console.error('❌ Error:', error);
       
-      if (error.message.includes('fetch') || error.name === 'TypeError') {
+      if ((error.message && error.message.includes('fetch')) || error.name === 'TypeError') {
         const localResult = calculateScoreLocally(responses);
         await saveNeuroScoreToFirestore(localResult);
         displayResults(localResult);
-        alert('⚠️ Cannot connect to server. Score calculated locally and saved.');
+        showToast('⚠️ Cannot connect to server — score calculated locally and saved.', 'warn');
       } else {
-        alert('⚠️ Failed to calculate NeuroScore.');
+        showToast('⚠️ Failed to calculate NeuroScore.', 'error');
       }
       
     } finally {

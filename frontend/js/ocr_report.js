@@ -32,7 +32,9 @@
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Please upload a clear photo or screenshot of your report (JPG, PNG, or WebP). Direct PDF files are not supported.');
+      const msg = 'Please upload a clear photo or screenshot of your report (JPG, PNG, or WebP). Direct PDF files are not supported.';
+      if (typeof global.showAppNotification === 'function') global.showAppNotification(msg, 'warning');
+      else alert(msg);
       return;
     }
 
@@ -114,7 +116,9 @@
   async function analyseExtractedText() {
     const text = (document.getElementById('ocrExtractedText').value || _ocrExtractedText).trim();
     if (!text) {
-      alert('No text found. Please type the relevant content from your report.');
+      const msg = 'No text found. Please type the relevant content from your report.';
+      if (typeof global.showAppNotification === 'function') global.showAppNotification(msg, 'warning');
+      else alert(msg);
       return;
     }
 
