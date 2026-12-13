@@ -1107,9 +1107,9 @@
   });
 
   async function saveNeuroScoreToFirestore(result) {
-    if (!currentUser || !result) return;
+    if (!currentUser || !result) return null;
     try {
-      await addDoc(collection(db, 'neuroscores'), {
+      const docRef = await addDoc(collection(db, 'neuroscores'), {
         userId: currentUser.uid,
         userEmail: currentUser.email,
         userRole: currentUserRole,
@@ -1121,9 +1121,12 @@
         recommendations: result.recommendations || [],
         timestamp: serverTimestamp()
       });
-      console.log('✅ Saved to Firestore');
+      result._firestoreId = docRef.id;
+      console.log('✅ Saved to Firestore:', docRef.id);
+      return docRef.id;
     } catch (err) {
       console.warn('⚠️ Firestore save failed:', err);
+      return null;
     }
   }
 
@@ -1250,13 +1253,33 @@
 
   // DISPLAY RESULTS IN FULLSCREEN MODAL
   function displayResults(result) {
+    const takenAt = new Date().toISOString();
     try {
       localStorage.setItem('latestNeuroScore', JSON.stringify({
         total_score: result.total_score,
         category: result.category,
         risk_flags: result.risk_flags || [],
-        taken_at: new Date().toISOString()
+        taken_at: takenAt
       }));
+
+      const historyKey = 'nb_neuroscore_history';
+      const existingRaw = JSON.parse(localStorage.getItem(historyKey) || '[]');
+      const historyList = Array.isArray(existingRaw) ? existingRaw : [];
+      const entryId = result._firestoreId || ('local_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+      const newEntry = {
+        id: entryId,
+        score: Number(result.total_score),
+        category: result.category || '',
+        domains: (result.breakdown && typeof result.breakdown === 'object') ? result.breakdown : {},
+        risk_flags: Array.isArray(result.risk_flags) ? result.risk_flags : [],
+        timestamp: takenAt,
+        source: result._firestoreId ? 'firestore+local' : 'local'
+      };
+      if (!historyList.some((item) => item && item.id === newEntry.id)) {
+        historyList.push(newEntry);
+      }
+      const capped = historyList.slice(-100);
+      localStorage.setItem(historyKey, JSON.stringify(capped));
     } catch (_) {}
     document.getElementById('totalScore').textContent = result.total_score;
     document.getElementById('scoreCategory').textContent = result.category;

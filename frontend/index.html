@@ -1152,6 +1152,7 @@
   top: 0;
   right: -360px;
   width: 320px;
+  max-width: 100vw;
   height: 100vh;
   background: #f9fafb;
   box-shadow: -4px 0 18px rgba(0,0,0,0.2);
@@ -4396,8 +4397,9 @@ body {
     <h3>🧠 NeuroScore History</h3>
     <button id="closeNeuroHistory" class="close-side-panel">✕</button>
   </div>
-  <div id="neuroHistoryList" class="side-panel-body">
-    Loading...
+  <div class="side-panel-body">
+    <div id="neuroTrendWidgetMount"></div>
+    <div id="neuroHistoryList">Loading...</div>
   </div>
 </div>
 
@@ -5856,6 +5858,7 @@ function closePatientHistory() {
 
 async function loadPatientHistoryData() {
   const listEl = document.getElementById('patientHistoryList');
+  const neuroMountEl = document.getElementById('patientNeuroTrendMount');
   if (!listEl) return;
   
   listEl.innerHTML = `
@@ -5864,6 +5867,21 @@ async function loadPatientHistoryData() {
       <div>Retrieving consultation records...</div>
     </div>
   `;
+
+  if (neuroMountEl && typeof window.nbLoadMergedNeuroHistory === 'function' && window.NeuroScoreTrend) {
+    try {
+      const mergedScores = await window.nbLoadMergedNeuroHistory();
+      const renderPatientTrend = (entries) => {
+        window.NeuroScoreTrend.renderNeuroTrendWidget(neuroMountEl, entries, {
+          onConsultDoctor: () => window.openTeleconsultationHub && window.openTeleconsultationHub(),
+          onHistoryUpdated: (updated) => renderPatientTrend(updated)
+        });
+      };
+      renderPatientTrend(mergedScores);
+    } catch (trendErr) {
+      console.warn('[PatientHistory] NeuroScore trend load failed:', trendErr);
+    }
+  }
 
   let records = [];
 
@@ -9567,6 +9585,8 @@ async function requestResetCode() {
       </div>
     </div>
 
+    <div id="patientNeuroTrendMount" style="margin-bottom: 14px;"></div>
+
     <div id="patientHistoryList" style="display: flex; flex-direction: column; gap: 12px; min-height: 180px;">
       <!-- Populated dynamically by loadPatientHistoryData() -->
       <div style="text-align: center; padding: 40px; color: #94a3b8;">
@@ -9596,6 +9616,7 @@ async function requestResetCode() {
 </script>
 <script src="/js/hospital_locator.js"></script>
 <script src="/js/emergency_sos.js"></script>
+<script src="/js/neuro_trend.js"></script>
 <script>
 // showEmergencyModal() provided cleanly by /js/emergency_sos.js
 
@@ -9719,59 +9740,144 @@ console.groupEnd();
 // NeuroScore History Panel
 const neuroHistoryPanel = document.getElementById('neuroHistoryPanel');
 const neuroHistoryList = document.getElementById('neuroHistoryList');
+const neuroTrendWidgetMount = document.getElementById('neuroTrendWidgetMount');
 const closeNeuroHistory = document.getElementById('closeNeuroHistory');
+
+window.openTeleconsultationHub = function openTeleconsultationHub() {
+  if (neuroHistoryPanel) neuroHistoryPanel.classList.remove('open');
+  if (typeof closePatientHistory === 'function') closePatientHistory();
+  if (typeof window.closeSidebar === 'function') window.closeSidebar();
+
+  if (window.innerWidth <= 768 && typeof window.toggleDoctorModalMobileSafe === 'function') {
+    window.toggleDoctorModalMobileSafe();
+    return;
+  }
+  const container = document.getElementById('doctorListContainer');
+  const btnText = document.getElementById('patientBtnText');
+  if (container) {
+    container.classList.add('expanded');
+    if (btnText) btnText.textContent = '❌ Close Doctor List';
+    if (typeof loadRealDoctors === 'function') loadRealDoctors();
+    try { doctorListVisible = true; } catch (_) {}
+    if (typeof container.scrollIntoView === 'function') {
+      container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  } else if (typeof toggleDoctorList === 'function') {
+    toggleDoctorList();
+  }
+};
+
+window.nbLoadMergedNeuroHistory = async function nbLoadMergedNeuroHistory() {
+  const trendApi = window.NeuroScoreTrend;
+  const localEntries = trendApi ? trendApi.loadLocalHistory() : [];
+  let firestoreEntries = [];
+
+  const auth = window.firebaseAuth;
+  const db = window.firebaseDB;
+  const user = auth && auth.currentUser;
+  const isOnline = (typeof navigator === 'undefined' || navigator.onLine !== false);
+
+  if (isOnline && user && db && window.firestoreFunctions) {
+    try {
+      const { collection, query, where, orderBy, limit, getDocs } = window.firestoreFunctions;
+      const q = query(
+        collection(db, 'neuroscores'),
+        where('userId', '==', user.uid),
+        orderBy('timestamp', 'desc'),
+        limit(30)
+      );
+      const snap = await Promise.race([
+        getDocs(q),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 3500))
+      ]);
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() || {};
+        firestoreEntries.push({
+          id: docSnap.id,
+          score: d.score !== undefined ? d.score : d.total_score,
+          category: d.category || '',
+          domains: d.breakdown || d.domains || {},
+          risk_flags: d.risk_flags || [],
+          timestamp: d.timestamp,
+          source: 'firestore'
+        });
+      });
+    } catch (err) {
+      console.warn('[NeuroHistory] Firestore unavailable, using offline history:', err);
+    }
+  }
+
+  let latestFallback = null;
+  try {
+    latestFallback = JSON.parse(localStorage.getItem('latestNeuroScore') || 'null');
+  } catch (_) {}
+
+  if (trendApi) {
+    return trendApi.mergeAndDeduplicateHistory(firestoreEntries, localEntries, latestFallback);
+  }
+  return firestoreEntries;
+};
+
+function renderNeuroHistoryListItems(entries) {
+  if (!neuroHistoryList) return;
+  if (!entries || entries.length === 0) {
+    const isLoggedIn = Boolean(window.firebaseAuth && window.firebaseAuth.currentUser);
+    neuroHistoryList.innerHTML = `<p style="text-align:center;color:#64748b;font-size:0.86rem;">${
+      isLoggedIn
+        ? 'No NeuroScore history yet. Complete a check-in to begin tracking.'
+        : 'No offline NeuroScore history yet. Complete a check-in or sign in to sync cloud records.'
+    }</p>`;
+    return;
+  }
+
+  const newestFirst = entries.slice().reverse();
+  neuroHistoryList.innerHTML = newestFirst.map((entry) => {
+    const dt = entry.timestamp ? new Date(entry.timestamp) : null;
+    const dateText = (dt && Number.isFinite(dt.getTime())) ? dt.toLocaleString() : 'Unknown date';
+    const srcLabel = entry.source === 'demo'
+      ? 'Demo'
+      : (entry.source && entry.source.indexOf('firestore') !== -1 ? 'Synced' : 'Offline Cache');
+    return `
+      <div class="neuro-history-item">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <div class="date">${sanitizeHTML(dateText)}</div>
+          <span style="font-size:0.7rem;color:#64748b;background:#f1f5f9;padding:2px 6px;border-radius:999px;">${sanitizeHTML(srcLabel)}</span>
+        </div>
+        <div class="score">Score: ${sanitizeHTML(entry.score)}/100</div>
+        <div class="category">${sanitizeHTML(entry.category || '')}</div>
+      </div>
+    `;
+  }).join('');
+}
 
 async function openNeuroHistoryPanel() {
   if (typeof window.closeSidebar === 'function') {
     window.closeSidebar();
   }
-  const auth = window.firebaseAuth;
-  const db = window.firebaseDB;
-  const user = auth.currentUser;
-
-  if (!user) {
-    alert('Please login to view your NeuroScore history.');
-    return;
-  }
+  if (!neuroHistoryPanel) return;
 
   neuroHistoryPanel.classList.add('open');
-  neuroHistoryList.innerHTML = '<p style="text-align:center;color:#666;">Loading...</p>';
+  if (neuroHistoryList) {
+    neuroHistoryList.innerHTML = '<p style="text-align:center;color:#666;">Loading...</p>';
+  }
 
   try {
-    const { collection, query, where, orderBy, limit, getDocs } = window.firestoreFunctions;
-    const q = query(
-      collection(db, 'neuroscores'),
-      where('userId', '==', user.uid),
-      orderBy('timestamp', 'desc'),
-      limit(30)
-    );
-    const snap = await getDocs(q);
-
-    if (snap.empty) {
-      neuroHistoryList.innerHTML = '<p style="text-align:center;color:#666;">No NeuroScore history yet.</p>';
-      return;
-    }
-
-    let html = '';
-    snap.forEach(docSnap => {
-      const d = docSnap.data();
-      const ts = d.timestamp?.toDate ? d.timestamp.toDate() : null;
-      const dateText = ts ? ts.toLocaleString() : 'Unknown date';
-      const score = d.score ?? d.total_score ?? '--';
-
-      html += `
-        <div class="neuro-history-item">
-          <div class="date">${sanitizeHTML(dateText)}</div>
-          <div class="score">Score: ${sanitizeHTML(score)}/100</div>
-          <div class="category">${sanitizeHTML(d.category || '')}</div>
-        </div>
-      `;
-    });
-
-    neuroHistoryList.innerHTML = html;
+    const mergedEntries = await window.nbLoadMergedNeuroHistory();
+    const renderAll = (entries) => {
+      if (neuroTrendWidgetMount && window.NeuroScoreTrend) {
+        window.NeuroScoreTrend.renderNeuroTrendWidget(neuroTrendWidgetMount, entries, {
+          onConsultDoctor: () => window.openTeleconsultationHub(),
+          onHistoryUpdated: (updatedEntries) => renderAll(updatedEntries)
+        });
+      }
+      renderNeuroHistoryListItems(entries);
+    };
+    renderAll(mergedEntries);
   } catch (err) {
     console.error('NeuroScore history load error:', err);
-    neuroHistoryList.innerHTML = '<p style="text-align:center;color:#666;">Error loading history.</p>';
+    if (neuroHistoryList) {
+      neuroHistoryList.innerHTML = '<p style="text-align:center;color:#666;">Error loading history.</p>';
+    }
   }
 }
 
@@ -13826,7 +13932,7 @@ console.log(
       const isClickInsideHospital = hospital && hospital.contains(e.target);
       const isClickInsideHistory = chatHistory && chatHistory.contains(e.target);
       const isGalleryBtn = e.target.closest('[onclick="toggleGalleryMobileSafe()"]');
-      const isDoctorBtn = e.target.closest('[onclick="toggleDoctorModalMobileSafe()"]');
+      const isDoctorBtn = e.target.closest('[onclick="toggleDoctorModalMobileSafe()"], [data-action="consult-doctor"]');
       const isHospitalBtn = e.target.closest('[onclick="toggleHospitalModalMobileSafe()"]');
       const isHistoryBtn = e.target.closest('#chatHistoryBtn');
       
