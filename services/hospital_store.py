@@ -23,6 +23,7 @@ _REPO_ROOT = os.path.dirname(_SERVICES_DIR)
 _SCHEMA_PATH = os.path.join(_SERVICES_DIR, "schema.sql")
 
 DEFAULT_DB_PATH = os.getenv("HOSPITAL_DB_PATH") or os.path.join(_REPO_ROOT, "data", "hospital_locations.db")
+DEFAULT_BASELINE_PATH = os.path.join(_REPO_ROOT, "data", "baseline_hospitals.json")
 DEFAULT_CACHE_TTL_SECONDS = int(os.getenv("HOSPITAL_CACHE_TTL_SECONDS", "604800"))  # 7 days
 
 
@@ -56,13 +57,21 @@ def _row_to_dict(row: Optional[sqlite3.Row]) -> Optional[Dict[str, Any]]:
 class HospitalStore:
     """Thread-safe SQLite repository for hospital locations and geocoding cache."""
 
-    def __init__(self, db_path: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        db_path: Optional[str] = None,
+        seed_if_empty: bool = True,
+        baseline_path: Optional[str] = None,
+    ) -> None:
         self.db_path = db_path or DEFAULT_DB_PATH
+        self.baseline_path = baseline_path or DEFAULT_BASELINE_PATH
         self._lock = threading.Lock()
         parent = os.path.dirname(os.path.abspath(self.db_path))
         if parent:
             os.makedirs(parent, exist_ok=True)
         self._init_schema()
+        if seed_if_empty:
+            self.seed_baseline_if_empty()
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -79,6 +88,86 @@ class HospitalStore:
             schema_sql = fp.read()
         with self._lock, self._connect() as conn:
             conn.executescript(schema_sql)
+
+    def count_hospitals(self) -> int:
+        with self._lock, self._connect() as conn:
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM hospitals").fetchone()
+            return int(row["cnt"]) if row else 0
+
+    def seed_baseline_if_empty(self) -> int:
+        """
+        Gracefully seed verified baseline coordinates from `data/baseline_hospitals.json`
+        (generated via `scripts/sync_hospital_coords.py`) when the `hospitals` table has 0 rows.
+        """
+        if not self.baseline_path or not os.path.isfile(self.baseline_path):
+            return 0
+        try:
+            with open(self.baseline_path, "r", encoding="utf-8") as fp:
+                records = json.load(fp)
+        except Exception:
+            return 0
+        if not isinstance(records, list) or not records:
+            return 0
+
+        now = _utc_iso_now()
+        inserted = 0
+        with self._lock, self._connect() as conn:
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM hospitals").fetchone()
+            if row and int(row["cnt"]) > 0:
+                return 0
+            for record in records:
+                if not isinstance(record, dict):
+                    continue
+                name = str(record.get("name") or "").strip()
+                lat = record.get("latitude")
+                lng = record.get("longitude")
+                if not name or lat is None or lng is None:
+                    continue
+                town = str(record.get("town") or "").strip()
+                district = str(record.get("district") or "").strip()
+                state = str(record.get("state") or "").strip()
+                search_query = str(record.get("search_query") or "").strip() or build_search_query(
+                    name, town=town, district=district, state=state
+                )
+                is_verified_int = 1 if record.get("is_verified", True) else 0
+                needs_review_int = 1 if record.get("needs_review", False) else 0
+                confidence = max(0, min(100, int(record.get("confidence_score") or 90)))
+                coord_source = str(record.get("coord_source") or "manual_verified")
+                cur = conn.execute(
+                    """
+                    INSERT OR IGNORE INTO hospitals (
+                        name, town, district, state, search_query,
+                        latitude, longitude, place_id, mappls_eloc,
+                        formatted_address, google_maps_uri, coord_source,
+                        confidence_score, is_verified, needs_review,
+                        review_reason, last_verified_at, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        name,
+                        town,
+                        district,
+                        state,
+                        search_query,
+                        float(lat),
+                        float(lng),
+                        record.get("place_id"),
+                        record.get("mappls_eloc"),
+                        record.get("formatted_address"),
+                        record.get("google_maps_uri"),
+                        coord_source,
+                        confidence,
+                        is_verified_int,
+                        needs_review_int,
+                        record.get("review_reason"),
+                        record.get("last_verified_at") or (now if is_verified_int else None),
+                        now,
+                        now,
+                    ),
+                )
+                if cur.rowcount and cur.rowcount > 0:
+                    inserted += int(cur.rowcount)
+        return inserted
 
     def get_by_id(self, hospital_id: int) -> Optional[Dict[str, Any]]:
         with self._lock, self._connect() as conn:

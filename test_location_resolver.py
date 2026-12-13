@@ -15,7 +15,12 @@ import backend.app as backend_module
 from services.hospital_store import HospitalStore, build_search_query
 from services.locationResolver import LocationResolver, haversine_km, is_within_bounding_box
 from services.mapsUrl import build_directions_url, build_google_maps_url
-from scripts.sync_hospital_coords import run_sync
+from scripts.sync_hospital_coords import (
+    export_baseline_json,
+    extract_baseline_hospitals,
+    run_sync,
+    seed_baseline_hospitals,
+)
 
 
 def _mock_response(status_code: int, json_body: dict):
@@ -304,6 +309,52 @@ assert(d.includes('destination_place_id=PID99'));
         self.assertEqual(updated["place_id"], "NEW_PID")
         self.assertAlmostEqual(updated["latitude"], 26.1445, places=4)
         self.assertTrue(updated["is_verified"])
+
+    def test_baseline_seeding_on_empty_hospital_store_and_sync_cli(self):
+        # 1. Fresh HospitalStore auto-seeds verified Assam + major Indian neurology centers when empty
+        self.assertGreaterEqual(self.store.count_hospitals(), 30)
+        required_centers = [
+            ("Goalpara Civil Hospital - Neurology Department", "Goalpara", "Assam"),
+            ("Gauhati Medical College Hospital - Neurology Department", "Guwahati", "Assam"),
+            ("Jorhat Medical College - Neurology Department", "Jorhat", "Assam"),
+            ("Assam Medical College - Neurology Department", "Dibrugarh", "Assam"),
+            ("Silchar Medical College - Neurology Department", "Cachar", "Assam"),
+            ("AIIMS Delhi - Neurosciences Centre", "South Delhi", "Delhi"),
+            ("NIMHANS - Neurosciences Centre", "Bangalore Urban", "Karnataka"),
+        ]
+        for name, district, state in required_centers:
+            rec = self.store.find_by_name_and_area(name, district=district, state=state)
+            self.assertIsNotNone(rec, f"Expected seeded baseline hospital: {name}")
+            self.assertTrue(rec["is_verified"], f"Expected is_verified=True for {name}")
+            self.assertEqual(rec["coord_source"], "manual_verified")
+            ok_bbox, bbox_err = is_within_bounding_box(rec["latitude"], rec["longitude"], state=state)
+            self.assertTrue(ok_bbox, f"Baseline out of bounds for {name}: {bbox_err}")
+
+        # 2. Idempotent when table already has > 0 rows
+        self.assertEqual(self.store.seed_baseline_if_empty(), 0)
+
+        # 3. Calling HospitalStore(seed_if_empty=False) starts empty and seeds on explicit sync
+        empty_db = os.path.join(self._tmpdir.name, "manual_seed.db")
+        manual_store = HospitalStore(db_path=empty_db, seed_if_empty=False)
+        self.assertEqual(manual_store.count_hospitals(), 0)
+        ns = argparse.Namespace(
+            dry_run=False,
+            limit=None,
+            force=False,
+            refresh_place_ids=False,
+            seed_existing=False,
+            seed_baseline=True,
+            export_baseline=False,
+            query=None,
+            delay_ms=0,
+            db_path=empty_db,
+            review_csv=os.path.join(self._tmpdir.name, "unused_review.csv"),
+        )
+        with patch.dict(os.environ, {"GOOGLE_PLACES_API_KEY": "", "MAPPLS_ACCESS_TOKEN": ""}):
+            rc = run_sync(ns)
+        self.assertEqual(rc, 0)
+        self.assertEqual(manual_store.count_hospitals(), len(extract_baseline_hospitals()))
+        self.assertEqual(seed_baseline_hospitals(manual_store, only_if_empty=True), 0)
 
     def test_flask_endpoints_never_expose_api_keys(self):
         for app_obj in (api_module.app, backend_module.app):

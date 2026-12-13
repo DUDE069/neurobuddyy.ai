@@ -25,6 +25,7 @@ const SHELL_ASSETS = [
   '/js/loop_triage.js',
   '/js/neuro_trend.js',
   '/js/teleconsult_upgrade.js',
+  '/js/consent_banner.js',
   '/offline_engine.js',
   '/manifest.json',
   '/images/neurobuddyy-logo.png'
