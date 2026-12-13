@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: neurobuddyy-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn api.index:app --config gunicorn.conf.py --workers 1 --threads 4 --worker-class gthread --preload --max-requests 1000 --max-requests-jitter 100 --timeout 120 --bind 0.0.0.0:$PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: RENDER
+        value: "true"
+      - key: DISABLE_LOCAL_ONNX
+        value: "true"

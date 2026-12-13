@@ -1,0 +1,9 @@
+# Implementation Tasks: `02-offline-pwa-sync`
+
+- [x] **T1 — SpecKit Documentation**: Create `spec.md`, `plan.md`, `tasks.md`, and `contracts.md` under `specs/02-offline-pwa-sync/`.
+- [x] **T2 — Deterministic Pack Builder**: Upgrade `scripts/build_offline_pack.py` to compute deterministic SHA-256 `"version"` and emit both `frontend/offline_qa_pack.json` and `frontend/offline_pack_meta.json` (< 200 bytes). Run and verify raw/gzip sizes.
+- [x] **T3 — IndexedDB v2 + Hash Sync + Pending Queue**: Upgrade `frontend/offline_engine.js` with `qa_pack`, `meta`, and `pending_sync_logs` stores, `navigator.storage.estimate()` check, meta-first hash sync, chunked index build, Hinglish/Axomish normalization, and `online` queue flushing.
+- [x] **T4 — Service Worker & Manifest**: Create/sync `frontend/sw.js` (and `frontend/service-worker.js`) using Workbox CacheFirst (shell), StaleWhileRevalidate (pack/meta), and NetworkFirst 2.5s timeout semantics. Verify `frontend/manifest.json` installability fields.
+- [x] **T5 — Frontend Router & PWA UX**: Update `frontend/index.html` to register `/sw.js`, route chat/suggestions with `2500 ms` timeout, display `Online AI` vs `Offline Brain Ready (N Q&As)` status pill, keep 1-tap `Install App (< 3 MB)` banner, and ensure 0 console errors offline.
+- [x] **T6 — Autonomous Verification Loop**: Run `scripts/build_offline_pack.py`, unit tests, and a real headless Chrome CDP test (online SW activation + IDB population -> Airplane Mode reload with 0 console errors + `"bukhar hai"` & `"muh tedha ho gaya"` < 50 ms -> reconnect to `Online AI` + flush `pending_sync_logs`).
+- [x] **T7 — Production Hardening (Merge-Ready)**: Move `offline_pack_meta.json` to NetworkFirst (2s timeout) in `sw.js`/`service-worker.js` (`v3.1.2`) and verify Flask `200` + `Content-Type` parity across `backend/app.py` and `api/index.py`.

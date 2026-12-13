@@ -27,6 +27,8 @@ from api.index import (  # noqa: F401
     greetings_database,
     hospitals_database,
     language_bridge,
+    qa_search_engine,
+    qa_store,
     questions_database,
     send_emergency_email,
     send_emergency_sms,

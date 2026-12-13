@@ -1,9 +1,10 @@
-from flask import Flask, request, jsonify, send_from_directory, Response, make_response, g
+from flask import Flask, request, jsonify, send_from_directory, send_file, Response, make_response, g
 from flask_cors import CORS
 from flask_limiter import Limiter
 from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 import hmac
+import html as _html
 import json
 import random
 from datetime import datetime
@@ -43,7 +44,6 @@ except ImportError:
 
 try:
     from api.search_index import (
-        MedicalKnowledgeIndex,
         extract_active_symptom_from_history,
         is_vague_followup_query,
         is_personalized_query,
@@ -53,7 +53,6 @@ try:
     )
 except ImportError:
     from search_index import (
-        MedicalKnowledgeIndex,
         extract_active_symptom_from_history,
         is_vague_followup_query,
         is_personalized_query,
@@ -61,6 +60,10 @@ except ImportError:
         build_targeted_followup_response,
         normalize_target_lang,
     )
+
+from services.qa_store import QAStore, QuestionListView, discover_question_files, normalize_question_text
+from services.http_cache import register_http_optimizations
+from services.qa_search import QASearchEngine
 
 try:
     from api.language_bridge import language_bridge
@@ -115,7 +118,7 @@ def _client_ip():
 limiter = Limiter(
     key_func=_client_ip,
     app=app,
-    default_limits=["500 per day", "120 per hour"],
+    default_limits=["2000 per day", "500 per hour"],
     storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
 )
 
@@ -194,9 +197,15 @@ def add_cors_and_security_headers(response):
     response.headers['Cross-Origin-Resource-Policy'] = 'same-site'
     response.headers['Content-Security-Policy'] = CONTENT_SECURITY_POLICY
     
-    if request.path == '/service-worker.js':
+    if request.path in ('/service-worker.js', '/sw.js'):
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return response
+
+
+register_http_optimizations(app, _REPO_ROOT)
+for _ep_name in ('serve_offline_qa_pack', 'serve_offline_pack_meta'):
+    if _ep_name in app.view_functions:
+        limiter.exempt(app.view_functions[_ep_name])
 
 # Standardized Error Handlers (prevent stack trace leak)
 def _load_frontend_html(filename):
@@ -251,6 +260,8 @@ def health_check():
         'status': 'healthy',
         'message': 'CORS is working!',
         'timestamp': datetime.now().isoformat(),
+        'total_questions': len(qa_store),
+        'unique_answers': len(qa_store.answer_pool),
         'ai_provider_configured': ai_status['ai_provider_configured'],
         'ai_model': ai_status['ai_model'],
         'last_ai_error_code': ai_status['last_ai_error_code'],
@@ -279,6 +290,25 @@ def keep_alive_check():
         'uptime_s': round(_time.time() - _SERVER_START_TIME, 1),
         'project':  'NEUROBUDDYY.AI'
     }), 200
+
+
+@app.route('/healthz', methods=['GET'])
+@limiter.exempt
+def healthz():
+    """Lightweight Render readiness & RSS memory diagnostic probe."""
+    import psutil
+    rss_mb = round(psutil.Process(os.getpid()).memory_info().rss / (1024 * 1024), 2)
+    q_count = len(qa_store)
+    status_code = 200 if q_count > 0 else 503
+    return jsonify({
+        'ok': q_count > 0,
+        'status': 'ready' if q_count > 0 else 'not_ready',
+        'questions_loaded': q_count,
+        'unique_answers': len(qa_store.answer_pool),
+        'rss_mb': rss_mb,
+        'uptime_s': round(_time.time() - _SERVER_START_TIME, 1),
+        'project': 'NEUROBUDDYY.AI',
+    }), status_code
 
 # ================================
 # NEUROSCORE ASSESSMENT ENDPOINT
@@ -543,7 +573,21 @@ GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD", "")
 FAST2SMS_API_KEY   = os.getenv("FAST2SMS_API_KEY", "")
 ENABLE_SMS         = os.getenv("ENABLE_SMS", "False").lower() == "true"
 
+def _find_frontend_asset(filename):
+    candidates = [
+        os.path.join(_REPO_ROOT, 'frontend', filename),
+        f'/var/task/frontend/{filename}',
+        f'frontend/{filename}',
+        f'../frontend/{filename}',
+    ]
+    for p in candidates:
+        if os.path.isfile(p):
+            return p
+    return None
+
+
 @app.route('/')
+@limiter.exempt
 def home():
     html_content = _load_frontend_html('index.html')
     if html_content is not None:
@@ -553,8 +597,55 @@ def home():
 
     return Response("Frontend index.html not found.", status=404)
 
+
+@app.route('/sw.js', methods=['GET'])
+@limiter.exempt
+def serve_sw_js():
+    p = _find_frontend_asset('sw.js')
+    if p:
+        resp = send_file(p, mimetype='application/javascript')
+        resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        return resp
+    return jsonify({'error': True, 'message': 'sw.js not found'}), 404
+
+
+@app.route('/service-worker.js', methods=['GET'])
+@limiter.exempt
+def serve_service_worker_js():
+    p = _find_frontend_asset('service-worker.js')
+    if p:
+        resp = send_file(p, mimetype='application/javascript')
+        resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        return resp
+    return jsonify({'error': True, 'message': 'service-worker.js not found'}), 404
+
+
+@app.route('/offline_engine.js', methods=['GET'])
+@limiter.exempt
+def serve_offline_engine_js():
+    p = _find_frontend_asset('offline_engine.js')
+    if p:
+        return send_file(p, mimetype='application/javascript')
+    return jsonify({'error': True, 'message': 'offline_engine.js not found'}), 404
+
+
+@app.route('/manifest.json', methods=['GET'])
+@limiter.exempt
+def serve_manifest_json():
+    p = _find_frontend_asset('manifest.json')
+    if p:
+        return send_file(p, mimetype='application/manifest+json')
+    return jsonify({'error': True, 'message': 'manifest.json not found'}), 404
+
+
 def load_greetings():
-    paths = ['api/data/greetings.json', 'data/greetings.json', '../data/greetings.json']
+    paths = [
+        os.path.join(_REPO_ROOT, 'api', 'data', 'greetings.json'),
+        os.path.join(_REPO_ROOT, 'backend', 'data', 'greetings.json'),
+        'api/data/greetings.json',
+        'data/greetings.json',
+        '../data/greetings.json',
+    ]
     for path in paths:
         try:
             if os.path.exists(path):
@@ -565,45 +656,33 @@ def load_greetings():
     print("⚠️ greetings.json not found")
     return []
 
+
+qa_store = QAStore()
+
+
 def load_questions():
-    all_questions = []
-    files = ['category1_questions.json', 'category2_questions.json', 
-             'category3_questions.json', 'category4_questions.json']
-    
-    # Try multiple possible directories on Render
-    dirs = [
+    candidate_dirs = [
+        os.path.join(_REPO_ROOT, 'backend', 'data'),
+        os.path.join(_REPO_ROOT, 'api', 'data'),
         'backend/data/',
         'api/data/',
         'data/',
         '../data/',
         '/var/task/backend/data/',
         '/var/task/data/',
-        './backend/data/',
-        './data/'
     ]
-    
-    for file in files:
-        loaded = False
-        for d in dirs:
-            try:
-                path = os.path.join(d, file)
-                if os.path.exists(path):
-                    with open(path, 'r', encoding='utf-8') as f:
-                        data = json.load(f)
-                        questions = data.get('questions', [])
-                        all_questions.extend(questions)
-                        print(f"✅ Loaded {len(questions)} questions from {file}")
-                        loaded = True
-                    break
-            except Exception as e:
-                print(f"⚠️ Error loading {path}: {str(e)}")
-                continue
-        
-        if not loaded:
-            print(f"❌ WARNING: Could not load {file}!")
-    
-    print(f"📊 TOTAL: {len(all_questions)} questions loaded from all categories")
-    return all_questions
+    files = discover_question_files(candidate_dirs)
+    if not files:
+        print("❌ WARNING: Could not locate any category*_questions.json files!")
+        return QuestionListView(qa_store)
+
+    qa_store.load_from_paths(
+        files,
+        on_file_loaded=lambda path, count: print(f"✅ Loaded {count} questions from {os.path.basename(path)}"),
+        on_file_error=lambda path, exc: print(f"⚠️ Error loading {path}: {exc}"),
+    )
+    print(f"📊 TOTAL: {len(qa_store)} questions loaded from all categories")
+    return QuestionListView(qa_store)
 
 # ========== DOCTOR AUTHENTICATION FUNCTIONS ==========
 
@@ -655,42 +734,14 @@ def verify_password(stored_hash, password):
 greetings_database = load_greetings()
 questions_database = load_questions()
 
-print(f"✓ Loaded {len(greetings_database)} greetings, {len(questions_database)} questions")
+_qa_stats = qa_store.memory_stats()
+print(f"✓ Loaded {len(greetings_database)} greetings, {len(qa_store)} questions ({_qa_stats['unique_answers']} unique answers deduplicated)")
 
-knowledge_index = MedicalKnowledgeIndex(questions_database)
-unique_words = knowledge_index.unique_words
-print(f"⚡ Built FTS5 knowledge index ({knowledge_index.total_indexed} docs, {len(unique_words)} unique words) in {knowledge_index.build_seconds:.4f}s.")
+qa_search_engine = QASearchEngine(qa_store, greetings_database)
+unique_words = qa_store.unique_words_set
+print(f"🔎 Unified QASearchEngine indexed {len(qa_search_engine.docs)} unique docs ({len(unique_words)} interned words).")
 def check_greeting(user_input):
-    if not greetings_database:
-        return None
-    
-    # Clean input
-    clean = user_input.lower().strip().replace('?', '').replace('!', '').replace('.', '').replace(',', '')
-    if not clean:
-        return None
-
-    # Never treat clinical symptom keywords as greetings
-    medical_exclusion = {"fever", "headache", "head", "pain", "seizure", "stroke", "bleed", "dizziness", "chest", "cough", "nausea", "vomit", "emergency"}
-    input_words = set(re.findall(r'[a-zA-Z0-9]+', clean))
-    if input_words & medical_exclusion:
-        return None
-    
-    # Only check greeting if input is SHORT (less than 6 words)
-    if len(input_words) > 5:
-        return None
-    
-    for g in greetings_database:
-        for p in g.get('patterns', []):
-            pattern_clean = p.lower().strip()
-            # Exact match
-            if clean == pattern_clean:
-                return g.get('response')
-            # Whole word match
-            if len(pattern_clean) >= 2 and re.search(r'\b' + re.escape(pattern_clean) + r'\b', clean):
-                if len(clean) <= len(pattern_clean) + 12:
-                    return g.get('response')
-    
-    return None
+    return qa_search_engine.check_greeting(user_input)
 
 hospitals_database = {
     "Delhi": {
@@ -2378,7 +2429,7 @@ def chat():
         "vitals": vitals,
         "language": target_lang,
         "active_symptom": active_symptom_phrase,
-        "rag_snippets": knowledge_index.get_rag_snippets(fts_query, limit=3, min_score=30.0),
+        "rag_snippets": qa_search_engine.get_rag_snippets(fts_query, limit=3, min_score=4.0),
     }
 
     # ── Step 0: Greeting passthrough ──
@@ -2425,17 +2476,21 @@ def chat():
             source="phonetic_lexicon"
         )
 
-    # ── Step 1.5: Context-Aware SQLite FTS5 BM25 + RapidFuzz Knowledge Base Lookup ──
+    # ── Step 1.5: Context-Aware Unified QAStore + BM25/SymSpell Knowledge Base Lookup ──
     if not is_report_prompt:
-        kb_hit = knowledge_index.find_best_answer(
-            fts_query,
-            min_confidence=78.0,
-            active_symptom=history_sym_phrase if vague_followup else None,
-        )
+        kb_hit = None
+        if not (vague_followup and not history_sym_phrase):
+            kb_hit = qa_search_engine.get_answer_match(
+                fts_query,
+                min_score=10.5 if vague_followup else 8.0,
+                active_symptom=history_sym_phrase if vague_followup else None,
+            )
+            if not kb_hit.get("matched"):
+                kb_hit = None
         has_personal_ctx = bool(enriched_ctx["neuroscore"] or enriched_ctx["vitals"] or len(history_turns) >= 2)
-        if kb_hit and (kb_hit.get("match_type") == "exact" or not (ai_fallback_adapter.is_active() and has_personal_ctx)):
+        if kb_hit and (kb_hit.get("exact") or not (ai_fallback_adapter.is_active() and has_personal_ctx)):
             followups = [
-                q for q in knowledge_index.suggest_questions(fts_query, limit=5, min_score=35.0)
+                q for q in qa_search_engine.get_suggestions(fts_query, limit=5).get("suggestions", [])
                 if q != kb_hit["question"]
             ]
             return _format_reply(
@@ -2525,29 +2580,57 @@ def chat():
 
 # ── End of NLP & Triage Engine ───────────────────────────────────────────
 
-@app.route('/api/get-suggestions', methods=['POST'])
-@limiter.limit("60 per minute")
+@app.route('/api/get-suggestions', methods=['GET', 'POST'])
+@limiter.limit("300 per minute")
 @optional_firebase_auth
 def get_suggestions():
     try:
-        payload = request.get_json(silent=True) or {}
-        user_input = (payload.get('text') or payload.get('query') or '').strip()
-        if not user_input or check_greeting(user_input.lower()):
-            return jsonify({'suggestions': []})
+        if request.method == 'GET':
+            raw_query = (request.args.get('q') or request.args.get('text') or request.args.get('query') or '').strip()
+            limit = request.args.get('limit', 6)
+        else:
+            payload = request.get_json(silent=True) or {}
+            raw_query = (payload.get('text') or payload.get('query') or payload.get('q') or '').strip()
+            limit = payload.get('limit', 10)
+        try:
+            limit_int = max(1, min(int(limit), 10))
+        except (TypeError, ValueError):
+            limit_int = 6
 
-        suggestions = knowledge_index.suggest_questions(user_input, limit=10, min_score=25.0)
-        return jsonify({'suggestions': suggestions})
+        if not raw_query:
+            return jsonify({'query': raw_query, 'suggestions': [], 'matches': [], 'latency_ms': 0.0})
+
+        return jsonify(qa_search_engine.get_suggestions(raw_query, limit=limit_int))
     except Exception:
-        return jsonify({'suggestions': []})
+        return jsonify({'query': '', 'suggestions': [], 'matches': [], 'latency_ms': 0.0})
 
-@app.route('/api/get-answer', methods=['POST'])
-@limiter.limit("60 per minute")
+
+@app.route('/api/get-answer', methods=['GET', 'POST'])
+@limiter.limit("300 per minute")
 @optional_firebase_auth
 def get_answer():
     try:
-        payload = request.get_json(silent=True) or {}
-        raw_question = (payload.get('question') or '').strip()
-        forced_lang = payload.get('src_lang')
+        if request.method == 'GET':
+            raw_question = (request.args.get('q') or request.args.get('question') or '').strip()
+            forced_lang = request.args.get('src_lang')
+        else:
+            payload = request.get_json(silent=True) or {}
+            raw_question = (payload.get('question') or payload.get('q') or '').strip()
+            forced_lang = payload.get('src_lang')
+
+        if not raw_question:
+            return jsonify({'error': True, 'message': 'Question cannot be empty', 'suggestions': []}), 400
+
+        # Direct exact match fast-path (avoids unnecessary translation overhead on clean English/Romanized exact Qs)
+        exact_ans = qa_store.get_exact_raw(raw_question) or qa_store.get_exact_clean(normalize_question_text(raw_question))
+        if exact_ans is not None:
+            return jsonify({
+                'answer': exact_ans,
+                'english_answer': exact_ans,
+                'matched_question': raw_question,
+                'source': 'knowledge_base',
+                'suggestions': [],
+            })
 
         # ── Language Bridge Translation (Universal Multi-Script -> Plain English) ──
         bridge_res = language_bridge.to_plain_english(raw_question, selected_lang=forced_lang)
@@ -2565,14 +2648,15 @@ def get_answer():
                 'answer': localized_advice,
                 'english_answer': sym_advice,
                 'translation_meta': bridge_res,
-                'symptom_key': sym_key
+                'symptom_key': sym_key,
+                'source': 'phonetic_lexicon',
             })
 
         # Check greeting first
-        greeting = check_greeting(question)
+        greeting = qa_search_engine.check_greeting(question) or check_greeting(question)
         if greeting:
             localized_greet = language_bridge.to_target_language(greeting, target_lang=target_lang, symptom_key="greeting")
-            return jsonify({'answer': localized_greet, 'english_answer': greeting, 'translation_meta': bridge_res})
+            return jsonify({'answer': localized_greet, 'english_answer': greeting, 'translation_meta': bridge_res, 'source': 'greeting'})
 
         clean_question = re.sub(r'[^\w\s]', '', question.lower().strip())
         if clean_question.strip() in ['unwell', 'not well', 'sick']:
@@ -2585,18 +2669,21 @@ def get_answer():
         if not clean_question:
             return jsonify({'error': True, 'message': 'Question cannot be empty', 'suggestions': []}), 400
 
-        best_hit = knowledge_index.find_best_answer(question, min_confidence=82.0)
-        if best_hit:
+        best_hit = qa_search_engine.get_answer_match(question, min_score=6.5)
+        if best_hit.get('matched'):
             eng_ans = best_hit['answer']
             loc_ans = language_bridge.to_target_language(eng_ans, target_lang=target_lang)
             return jsonify({
                 'answer': loc_ans,
                 'english_answer': eng_ans,
                 'matched_question': best_hit['question'],
+                'category': best_hit.get('category', 'general'),
                 'translation_meta': bridge_res,
+                'source': 'knowledge_base',
+                'suggestions': best_hit.get('suggestions', []),
             })
 
-        top_suggestions = knowledge_index.suggest_questions(question, limit=5, min_score=40.0)
+        top_suggestions = best_hit.get('suggestions') or qa_search_engine.get_suggestions(question, limit=5).get('suggestions', [])
         if top_suggestions:
             return jsonify({
                 'error': True,
@@ -2606,7 +2693,7 @@ def get_answer():
 
         ai_result = ai_fallback_adapter.route_query(
             clean_question,
-            context={"rag_snippets": knowledge_index.get_rag_snippets(clean_question, limit=3, min_score=25.0), "language": target_lang},
+            context={"rag_snippets": qa_search_engine.get_rag_snippets(clean_question, limit=3, min_score=3.5), "language": target_lang},
         )
         return jsonify({
             'answer': language_bridge.to_target_language(ai_result.get('response', ''), target_lang=target_lang),
@@ -2854,6 +2941,99 @@ def stream_vitals():
     )
 
 
+def send_family_vitals_email(family_email, level, reason, patient_name, vitals, gps):
+    if not GMAIL_SENDER or not GMAIL_APP_PASSWORD:
+        return {'status': 'skipped_smtp_unconfigured'}
+    try:
+        msg = MIMEMultipart('alternative')
+        msg['From'] = GMAIL_SENDER
+        msg['To'] = family_email
+        severity_label = 'CRITICAL EMERGENCY' if int(level) >= 2 else 'MODERATE VITALS WARNING'
+        msg['Subject'] = f'🚨 NEUROBUDDYY HealthWatch Level {level} ({severity_label})'
+
+        v = vitals or {}
+        g = gps or {}
+        lat = g.get('lat')
+        lng = g.get('lng')
+        maps_url = f"https://www.google.com/maps?q={lat},{lng}" if (lat is not None and lng is not None) else ""
+        maps_html = (
+            f'<p><strong>GPS Location:</strong> <a href="{_html.escape(maps_url)}">{_html.escape(str(lat))}, {_html.escape(str(lng))} (Open Google Maps)</a></p>'
+            if maps_url
+            else '<p><strong>GPS Location:</strong> Unavailable</p>'
+        )
+        spo2_part = f" | SpO2: {_html.escape(str(v.get('spo2')))}%" if v.get('spo2') is not None else ""
+
+        html_body = f"""
+        <html><body>
+            <h2>🚨 NEUROBUDDYY HealthWatch — Level {int(level)} Alert</h2>
+            <p><strong>Patient:</strong> {_html.escape(str(patient_name or 'Wearable Patient'))}</p>
+            <p><strong>Reason:</strong> {_html.escape(str(reason or 'Vital signs outside clinical range'))}</p>
+            <p><strong>Vitals:</strong> Temp {_html.escape(str(v.get('tempF', '--')))}°F ({_html.escape(str(v.get('tempC', '--')))}°C) | Pulse {_html.escape(str(v.get('bpm', '--')))} BPM{spo2_part}</p>
+            {maps_html}
+        </body></html>
+        """
+        msg.attach(MIMEText(html_body, 'html'))
+        with smtplib.SMTP('smtp.gmail.com', 587, timeout=10) as server:
+            server.starttls()
+            server.login(GMAIL_SENDER, GMAIL_APP_PASSWORD)
+            server.send_message(msg)
+        return {'status': 'sent'}
+    except Exception:
+        return {'status': 'failed'}
+
+
+@app.route('/api/vitals/family-alert', methods=['POST'])
+@limiter.limit("30 per minute")
+@optional_firebase_auth
+def vitals_family_alert():
+    data = request.get_json(silent=True) or {}
+    device_id = str(data.get('deviceId') or (data.get('vitals') or {}).get('deviceId') or 'default').strip()[:64]
+    try:
+        level = int(data.get('level') or 1)
+    except (TypeError, ValueError):
+        level = 1
+    demo_mode = bool(data.get('demoMode', False))
+    family_email = str(data.get('familyEmail') or '').strip()
+    reason = str(data.get('reason') or '').strip()
+    patient_name = str(data.get('patientName') or 'Patient').strip()
+    vitals_snapshot = data.get('vitals') if isinstance(data.get('vitals'), dict) else {}
+    gps_snapshot = data.get('gps') if isinstance(data.get('gps'), dict) else {}
+
+    if demo_mode:
+        return jsonify({
+            'success': True,
+            'demo_mode': True,
+            'level': level,
+            'email_status': 'demo_simulated',
+            'cooldown_remaining_s': 0,
+        })
+
+    if not family_email or '@' not in family_email:
+        return jsonify({
+            'success': True,
+            'level': level,
+            'email_status': 'skipped_no_email',
+            'cooldown_remaining_s': 0,
+        })
+
+    allowed, remaining_s = vitals_store.check_and_mark_alert_cooldown(device_id, level, cooldown_seconds=300)
+    if not allowed:
+        return jsonify({
+            'success': True,
+            'level': level,
+            'email_status': 'cooldown_active',
+            'cooldown_remaining_s': remaining_s,
+        })
+
+    res = send_family_vitals_email(family_email, level, reason, patient_name, vitals_snapshot, gps_snapshot)
+    return jsonify({
+        'success': True,
+        'level': level,
+        'email_status': res.get('status', 'failed'),
+        'cooldown_remaining_s': 0,
+    })
+
+
 @app.route('/api/emergency-alert', methods=['POST'])
 @app.route('/api/emergency', methods=['POST'])
 @limiter.limit("10 per minute;30 per hour")
@@ -2868,6 +3048,36 @@ def emergency_alert():
         area = str(location.get('area') or data.get('area') or '').strip()
         requested_hospital = data.get('hospital') or location.get('hospital')
         vitals_summary = str(data.get('vitals_summary') or '').strip() or None
+        demo_mode = bool(data.get('demoMode', False))
+        vitals_snapshot = data.get('vitals') if isinstance(data.get('vitals'), dict) else None
+        gps_snapshot = data.get('gps') if isinstance(data.get('gps'), dict) else None
+        anomaly_level = data.get('anomalyLevel')
+
+        if demo_mode:
+            hospital_name = requested_hospital or "Demo Emergency Dispatch Center (Simulated)"
+            if state and district:
+                curated_demo = _lookup_curated_hospitals(state, district)
+                if curated_demo:
+                    hospital_name = curated_demo[0].get('hospital', hospital_name)
+            return jsonify({
+                "success": True,
+                "demo_mode": True,
+                "reference_id": f"EMG-DEMO-{random.randint(10000, 99999)}",
+                "tel_number": "108",
+                "hospital_name": hospital_name,
+                "hospital_phone": "108 (Simulated)",
+                "hospital_email": None,
+                "regulatory_notice": (
+                    "Direct national 108 dispatch is a future milestone pending official authorization; "
+                    "demo simulation only — no real email or SMS was dispatched."
+                ),
+                "message": "Demo SOS escalation simulated (no real hospital email/SMS sent)",
+                "email_status": "demo_simulated",
+                "sms_status": "demo_simulated",
+                "anomaly_level": anomaly_level,
+                "vitals": vitals_snapshot,
+                "gps": gps_snapshot,
+            })
 
         emergency_contact = data.get('emergency_contact') if isinstance(data.get('emergency_contact'), dict) else {}
         if not emergency_contact.get('phone') and getattr(g, 'firebase_user', None) and firestore_rest.is_configured():

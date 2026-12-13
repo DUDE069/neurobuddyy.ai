@@ -9,6 +9,7 @@ relevance gating, and provides follow-up context helpers.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import re
 import sqlite3
 import threading
@@ -117,7 +118,7 @@ class MedicalKnowledgeIndex:
             doc_id = 1
 
             for item in questions or []:
-                if not isinstance(item, dict):
+                if not isinstance(item, Mapping):
                     continue
                 q_text = str(item.get("question") or "").strip()
                 a_text = str(item.get("answer") or "").strip()

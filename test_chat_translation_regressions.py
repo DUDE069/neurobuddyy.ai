@@ -153,14 +153,14 @@ class ChatTranslationRegressionTests(unittest.TestCase):
                 api_module.ai_fallback_adapter.reload_config()
 
     # ------------------------------------------------------------------
-    # 3. Gemini 3.5-flash-lite default, 404/403 fallback, diagnostics
+    # 3. Gemini 2.5-flash-lite default, 404/403 fallback, diagnostics
     # ------------------------------------------------------------------
     def test_gemini_default_model_fallback_and_safe_diagnostics(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "secret-test-key-123"}, clear=False):
             os.environ.pop("AI_MODEL_NAME", None)
             os.environ.pop("AI_PROVIDER", None)
             adapter = AIFallbackAdapter()
-            self.assertEqual(adapter.model_name, "gemini-3.5-flash-lite")
+            self.assertEqual(adapter.model_name, "gemini-2.5-flash-lite")
             self.assertTrue(adapter.is_active())
 
             resp_404 = MagicMock()
@@ -177,9 +177,9 @@ class ChatTranslationRegressionTests(unittest.TestCase):
                 out = adapter.route_query("Explain migraine triggers")
 
             self.assertTrue(out["ok"])
-            self.assertEqual(out["model"], "gemini-3.8-flash")
-            self.assertIn("gemini-3.5-flash-lite", mock_post.call_args_list[0].args[0])
-            self.assertIn("gemini-3.8-flash", mock_post.call_args_list[1].args[0])
+            self.assertEqual(out["model"], "gemini-2.5-flash")
+            self.assertIn("gemini-2.5-flash-lite", mock_post.call_args_list[0].args[0])
+            self.assertIn("gemini-2.5-flash", mock_post.call_args_list[1].args[0])
             self.assertEqual(mock_post.call_args_list[0].kwargs["headers"]["x-goog-api-key"], "secret-test-key-123")
             self.assertNotIn("secret-test-key-123", mock_post.call_args_list[0].args[0])
             self.assertIsNone(adapter.last_ai_error_code)

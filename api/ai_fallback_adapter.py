@@ -1,8 +1,8 @@
 """
 ai_fallback_adapter.py - Context-Aware AI & Synthesized Clinical Fallback Layer
 
-Supports Google Gemini Free Tier (`gemini-3.5-flash-lite` with automatic fallback
-to `gemini-3.8-flash` on HTTP 403/404 via `GEMINI_API_KEY` or `AI_API_KEY`),
+Supports Google Gemini Free Tier (`gemini-2.5-flash-lite` with automatic fallback
+to `gemini-2.5-flash` on HTTP 403/404 via `GEMINI_API_KEY` or `AI_API_KEY`),
 OpenAI / Custom HTTP endpoints, typo-tolerant red-flag escalation across
 English/Assamese/Axomish/Hindi/Hinglish, and helpful local synthesis from FTS5 RAG
 snippets, NeuroScore trends, and ESP8266 vitals when no external LLM key is set.
@@ -22,8 +22,8 @@ from rapidfuzz.distance import Levenshtein
 
 logger = logging.getLogger("neurobuddyy.ai_fallback")
 
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
-DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3.8-flash"
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite"
+DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-2.5-flash"
 
 _CONTRACTION_PATTERNS: List[Tuple[re.Pattern, str]] = [
     (re.compile(r"\bcan['’`]?t\b", re.IGNORECASE), "can not"),

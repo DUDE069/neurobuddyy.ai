@@ -60,6 +60,7 @@ class VitalsStreamStore:
         self._history_by_device: Dict[str, deque] = {}
         self._device_hashes: Dict[str, str] = {}
         self._owner_by_device: Dict[str, str] = {}
+        self._alert_cooldowns: Dict[Tuple[str, int], float] = {}
         # Optional explicit state_file is honored ONLY if explicitly passed by caller
         self._state_file = state_file
 
@@ -160,6 +161,18 @@ class VitalsStreamStore:
 
         try:
             temp_c = _parse_optional_float(payload.get("tempC"))
+            temp_f = _parse_optional_float(payload.get("tempF"))
+            raw_temp = _parse_optional_float(payload.get("temp"))
+            if temp_c is None and temp_f is None and raw_temp is not None:
+                if raw_temp > 45.0:
+                    temp_f = raw_temp
+                else:
+                    temp_c = raw_temp
+            if temp_c is None and temp_f is not None:
+                temp_c = (temp_f - 32.0) * 5.0 / 9.0
+            spo2 = _parse_optional_float(payload.get("spo2") if "spo2" in payload else payload.get("SpO2"))
+            if spo2 is not None and not (0.0 < spo2 <= 100.0):
+                spo2 = None
             humidity = _parse_optional_float(payload.get("humidity"))
             lat = _parse_optional_float(payload.get("lat"))
             lng = _parse_optional_float(payload.get("lng"))
@@ -200,8 +213,10 @@ class VitalsStreamStore:
                 "seq": self._seq,
                 "deviceId": device_id,
                 "tempC": round(temp_c, 2) if temp_c is not None else None,
+                "tempF": round((temp_c * 9.0 / 5.0) + 32.0, 1) if temp_c is not None else None,
                 "humidity": round(humidity, 2) if humidity is not None else None,
                 "bpm": max(0, bpm),
+                "spo2": round(spo2, 1) if spo2 is not None else None,
                 "finger": finger,
                 "gpsFix": gps_fix,
                 "lat": round(lat, 6) if lat is not None else None,
@@ -295,6 +310,26 @@ class VitalsStreamStore:
             if payload.get("reading"):
                 yield f"event: vitals\ndata: {json.dumps(payload['reading'])}\n\n"
         return snap_gen(), 200
+
+    def check_and_mark_alert_cooldown(
+        self,
+        device_id: Optional[str],
+        level: int,
+        cooldown_seconds: int = 300,
+        now_ts: Optional[float] = None,
+    ) -> Tuple[bool, int]:
+        """Enforce per-device + per-level cooldown to prevent SMTP email flooding."""
+        dev = (device_id or "default").strip().upper()[:64] or "DEFAULT"
+        lvl = int(level)
+        now = float(now_ts if now_ts is not None else time.time())
+        key = (dev, lvl)
+        with self._lock:
+            last_ts = self._alert_cooldowns.get(key)
+            if last_ts is not None and (now - last_ts) < cooldown_seconds:
+                remaining = max(1, int(math.ceil(cooldown_seconds - (now - last_ts))))
+                return False, remaining
+            self._alert_cooldowns[key] = now
+            return True, 0
 
 
 vitals_store = VitalsStreamStore()

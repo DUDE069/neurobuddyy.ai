@@ -70,6 +70,38 @@ bool fingerPresent = false;
 float lastTempC = NAN;
 float lastHumidity = NAN;
 
+// ===================== NEWS2 CLINICAL ANOMALY ENGINE =====================
+static const float   CLINICAL_TEMP_WARN_F     = 100.4f; // Level 1: 100.4°F - 102.9°F (38.0-39.4°C)
+static const float   CLINICAL_TEMP_CRIT_F     = 103.0f; // Level 2/3: >= 103.0°F (39.5°C)
+static const int     CLINICAL_BPM_NORMAL_MIN  = 55;     // Normal: 55 - 105 BPM
+static const int     CLINICAL_BPM_NORMAL_MAX  = 105;
+static const int     CLINICAL_BPM_WARN_MAX    = 125;    // Level 1: 106 - 125 or 46 - 54 BPM
+static const int     CLINICAL_BPM_CRIT_MIN    = 45;     // Level 2/3: <= 45 or > 125 BPM
+static const uint8_t ANOMALY_DEBOUNCE_COUNT   = 2;
+
+static uint8_t consecutiveAbnormalCount = 0;
+static uint8_t confirmedAnomalyLevel    = 0;
+
+static uint8_t evaluateVitalsAnomalyLevel(float tempC, int pulseBpm, bool hasFinger) {
+  uint8_t level = 0;
+  if (!isnan(tempC)) {
+    float tempF = (tempC * 9.0f / 5.0f) + 32.0f;
+    if (tempF >= CLINICAL_TEMP_CRIT_F) {
+      level = 2;
+    } else if (tempF >= CLINICAL_TEMP_WARN_F) {
+      if (level < 1) level = 1;
+    }
+  }
+  if (hasFinger && pulseBpm > 0) {
+    if (pulseBpm > CLINICAL_BPM_WARN_MAX || pulseBpm <= CLINICAL_BPM_CRIT_MIN) {
+      level = (level >= 2) ? 3 : 2;
+    } else if (pulseBpm > CLINICAL_BPM_NORMAL_MAX || pulseBpm < CLINICAL_BPM_NORMAL_MIN) {
+      if (level < 1) level = 1;
+    }
+  }
+  return level;
+}
+
 void syncClockForTLS() {
   configTime(0, 0, "pool.ntp.org", "time.nist.gov");
   time_t now = time(nullptr);
@@ -139,6 +171,7 @@ void sendVitalsPayload() {
 
   bool gpsFix = gps.location.isValid();
   String tempJson = isnan(lastTempC) ? "null" : String(lastTempC, 2);
+  String tempFJson = isnan(lastTempC) ? "null" : String((lastTempC * 9.0f / 5.0f) + 32.0f, 2);
   String humJson = isnan(lastHumidity) ? "null" : String(lastHumidity, 2);
   String latJson = gpsFix ? String(gps.location.lat(), 6) : "null";
   String lngJson = gpsFix ? String(gps.location.lng(), 6) : "null";
@@ -147,9 +180,11 @@ void sendVitalsPayload() {
   json += "\"deviceId\":\"" + String(DEVICE_ID) + "\",";
   json += "\"pairingCode\":\"" + String(PAIRING_CODE) + "\",";
   json += "\"tempC\":" + tempJson + ",";
+  json += "\"tempF\":" + tempFJson + ",";
   json += "\"humidity\":" + humJson + ",";
   json += "\"bpm\":" + String(currentBpm) + ",";
   json += "\"finger\":" + String(fingerPresent ? "true" : "false") + ",";
+  json += "\"anomalyLevel\":" + String((unsigned)confirmedAnomalyLevel) + ",";
   json += "\"gpsFix\":" + String(gpsFix ? "true" : "false") + ",";
   json += "\"lat\":" + latJson + ",";
   json += "\"lng\":" + lngJson;
@@ -188,6 +223,16 @@ void loop() {
   if (now - lastUploadAt >= UPLOAD_INTERVAL_MS) {
     lastUploadAt = now;
     ensureWiFiConnected();
+    uint8_t rawLevel = evaluateVitalsAnomalyLevel(lastTempC, currentBpm, fingerPresent);
+    if (rawLevel > 0) {
+      if (consecutiveAbnormalCount < 255) consecutiveAbnormalCount++;
+      if (consecutiveAbnormalCount >= ANOMALY_DEBOUNCE_COUNT) {
+        confirmedAnomalyLevel = rawLevel;
+      }
+    } else {
+      consecutiveAbnormalCount = 0;
+      confirmedAnomalyLevel = 0;
+    }
     sendVitalsPayload();
   }
 }
