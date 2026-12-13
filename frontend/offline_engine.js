@@ -42,7 +42,12 @@
     'why', 'how', 'who', 'where', 'which', 'do', 'does', 'did', 'will', 'may',
     'about', 'tell', 'explain', 'mean', 'means', 'something', 'anything',
     'hai', 'ho', 'raha', 'rahi', 'rahe', 'gaya', 'gayi', 'mujhe', 'mera', 'meri',
-    'ase', 'hoise', 'hise', 'korise', 'mor', 'mur', 'moi'
+    'mere', 'ase', 'ashey', 'hoise', 'hise', 'korise', 'mor', 'mur', 'moi',
+    'nahi', 'nhi', 'nai', 'nohoi', 'nuhua', 'lag', 'lak', 'laga', 'hain',
+    'hota', 'hoti', 'kya', 'karu', 'koru', 'karna', 'acha', 'accha', 'achha',
+    'theek', 'thik', 'bhal', 'ki', 'bahut', 'bohut', 'thoda', 'kuch', 'aur',
+    'aru', 'bhi', 'ka', 'ke', 'ko', 'me', 'mein', 'se', 'par', 'pe', 'ek',
+    'ye', 'woh', 'sab', 'rha'
   ]);
 
   const GREETING_MEDICAL_EXCLUSIONS = new Set([
@@ -97,7 +102,21 @@
     ['khasi ho rahi hai', 'cough'],
     ['kah hise', 'cough'],
     ['jhatkhe aana', 'seizure'],
-    ['mirgi ka daura', 'seizure']
+    ['mirgi ka daura', 'seizure'],
+    ['mujhe acha nahi lag raha', 'feeling unwell'],
+    ['mujhe acha nhi lak raha hain', 'feeling unwell'],
+    ['mujhe acha nhi lag raha', 'feeling unwell'],
+    ['acha nahi lag raha', 'feeling unwell'],
+    ['acha nhi lak raha', 'feeling unwell'],
+    ['tabiyat kharab lag rahi hai', 'feeling unwell'],
+    ['tabiyat kharab hai', 'feeling unwell'],
+    ['man theek nahi lag raha', 'feeling unwell'],
+    ['man thik nahi lag raha', 'feeling unwell'],
+    ['mor bhal laga nai', 'feeling unwell'],
+    ['gaa bhal laga nai', 'feeling unwell'],
+    ['gaa bhal loga nai', 'feeling unwell'],
+    ['bhal lagua nai', 'feeling unwell'],
+    ['shorir bhal nai', 'feeling unwell']
   ];
 
   // Token-level Hinglish & Axomish -> clinical English normalization
@@ -233,8 +252,22 @@
       key: 'fatigue',
       phrases: ['fatigue', 'tired', 'insomnia', 'sleep problem'],
       response: 'ℹ️ MILD: Prioritize 7–9 hours of sleep, hydration, and balanced nutrition. If fatigue or sleep disruption persists beyond 2 weeks, consult a doctor.'
+    },
+    {
+      key: 'unwell',
+      label: 'Symptom Clarification',
+      phrases: [
+        'not feeling well', 'feeling unwell', 'mujhe acha nahi lag raha',
+        'mujhe acha nhi lak raha', 'tabiyat kharab', 'man theek nahi',
+        'man thik nahi', 'mor bhal laga nai', 'gaa bhal laga nai',
+        'gaa bhal loga nai', 'bhal lagua nai', 'shorir bhal nai'
+      ],
+      response: "I'm sorry you're not feeling well. Could you tell me what specific symptoms you're having — like fever, headache, dizziness, body ache, or weakness? You can also tap Symptom Check (Loop Triage) for a quick guided check.",
+      suggestions: ['Fever', 'Headache', 'Dizziness', 'Weakness', 'Stomach / Nausea']
     }
   ];
+
+  const CRITICAL_LEX_TERMS = new Set(['lakwa', 'stroke', 'seizure', 'mirgi', 'behosh', 'paralysis', 'unconscious']);
 
   function nowMs() {
     return (typeof performance !== 'undefined' && typeof performance.now === 'function')
@@ -714,15 +747,18 @@
 
     function _expandQueryToken(word, allowPrefix) {
       if (!word) return [];
+      const isFiller = FILLER_WORDS.has(word);
       if (_vocabSet.has(word)) {
         const out = [{ token: word, weight: 1.0, exact: true }];
-        if (allowPrefix && word.length >= 3) {
+        if (!isFiller && allowPrefix && word.length >= 3) {
           for (let len = word.length + 1; len <= word.length + 6; len++) {
             const bucket = _vocabByLen.get(len);
             if (!bucket) continue;
             for (let k = 0; k < bucket.length; k++) {
-              if (bucket[k].startsWith(word)) {
-                out.push({ token: bucket[k], weight: 0.72, exact: false });
+              const cand = bucket[k];
+              if (word.length <= 3 && CRITICAL_LEX_TERMS.has(cand)) continue;
+              if (cand.startsWith(word)) {
+                out.push({ token: cand, weight: 0.72, exact: false });
                 if (out.length >= 6) break;
               }
             }
@@ -732,13 +768,16 @@
         return out;
       }
 
+      if (isFiller) return [];
+
       const matches = [];
-      if (allowPrefix && word.length >= 2) {
+      if (allowPrefix && word.length >= 3) {
         for (let len = word.length + 1; len <= word.length + 8; len++) {
           const bucket = _vocabByLen.get(len);
           if (!bucket) continue;
           for (let k = 0; k < bucket.length; k++) {
             const cand = bucket[k];
+            if (word.length <= 3 && CRITICAL_LEX_TERMS.has(cand)) continue;
             if (cand.startsWith(word)) {
               matches.push({ token: cand, weight: 0.84, exact: false });
               if (matches.length >= 6) break;
@@ -748,9 +787,10 @@
         }
       }
 
-      if (word.length >= 3) {
-        const maxDist = word.length <= 4 ? 1 : 2;
-        const minLen = Math.max(2, word.length - maxDist);
+      // Never allow edit-distance 2 on short tokens (< 5 chars), and never fuzzy-correct tokens < 4 chars
+      if (word.length >= 4) {
+        const maxDist = word.length < 5 ? 1 : 2;
+        const minLen = Math.max(3, word.length - maxDist);
         const maxLen = word.length + maxDist;
         let bestCand = null;
         let bestSim = 0;
@@ -760,8 +800,10 @@
           if (!bucket) continue;
           for (let k = 0; k < bucket.length; k++) {
             const cand = bucket[k];
+            if (FILLER_WORDS.has(cand)) continue;
+            if (word.length < 5 && CRITICAL_LEX_TERMS.has(cand) && word.slice(0, 2) !== cand.slice(0, 2)) continue;
             const dist = boundedLevenshtein(word, cand, maxDist);
-            if (dist <= maxDist) {
+            if (dist <= maxDist && !(dist >= 2 && (word.length < 5 || cand.length < 5))) {
               const sim = 1 - dist / Math.max(word.length, cand.length);
               if (sim >= 0.65 && (sim > bestSim || (sim === bestSim && (_docFreq.get(cand) || 0) > (_docFreq.get(bestCand) || 0)))) {
                 bestSim = sim;
@@ -872,10 +914,11 @@
             return {
               triage_level: 'mild',
               is_emergency: false,
-              label: 'Minor / Self-Care',
+              label: rule.label || 'Minor / Self-Care',
               symptom_key: rule.key,
               matched_phrase: phrase,
-              response: rule.response
+              response: rule.response,
+              suggestions: rule.suggestions || []
             };
           }
         }
@@ -895,12 +938,15 @@
       const allTokens = tokenize(queryNorm);
       if (allTokens.length === 0) return [];
 
+      const exactIdx = _exactMap.get(queryInfo.normalized) ?? _exactMap.get(queryNorm);
       const filteredTokens = allTokens.filter(t => !FILLER_WORDS.has(t));
+      if (filteredTokens.length === 0 && exactIdx === undefined && !queryInfo.mapped) {
+        return [];
+      }
       const searchTokens = filteredTokens.length > 0 ? filteredTokens : allTokens;
       const contentStr = searchTokens.join(' ');
       const totalDocs = Math.max(_pack.questions.length, 1);
 
-      const exactIdx = _exactMap.get(queryInfo.normalized) ?? _exactMap.get(queryNorm);
       const candidateAccum = new Map();
 
       let idfTotal = 0;
@@ -914,6 +960,7 @@
         if (expanded.length === 0) continue;
 
         const slotBest = new Map();
+        const slotExact = new Map();
         for (let e = 0; e < expanded.length; e++) {
           const exp = expanded[e];
           const postings = _tokenPostings.get(exp.token);
@@ -924,22 +971,26 @@
             if (exp.weight > prevW) {
               slotBest.set(qIdx, exp.weight);
             }
+            if (exp.exact && !FILLER_WORDS.has(exp.token)) {
+              slotExact.set(qIdx, true);
+            }
           }
         }
 
         slotBest.forEach((w, qIdx) => {
           let acc = candidateAccum.get(qIdx);
           if (!acc) {
-            acc = { weightedHits: 0, idfMatched: 0 };
+            acc = { weightedHits: 0, idfMatched: 0, exactHits: 0 };
             candidateAccum.set(qIdx, acc);
           }
           acc.weightedHits += w;
           acc.idfMatched += w * slotIdf;
+          if (slotExact.get(qIdx)) acc.exactHits += 1;
         });
       }
 
       if (exactIdx !== undefined && !candidateAccum.has(exactIdx)) {
-        candidateAccum.set(exactIdx, { weightedHits: searchTokens.length, idfMatched: idfTotal });
+        candidateAccum.set(exactIdx, { weightedHits: searchTokens.length, idfMatched: idfTotal, exactHits: searchTokens.length });
       }
 
       const scored = [];
@@ -965,13 +1016,19 @@
         const questionText = rawItem[0];
         const answerIdx = rawItem[1];
         const category = rawItem[2] || '';
+        const ansText = _pack.answers[answerIdx] || '';
+        const catLower = category.toLowerCase();
+        const ansLower = ansText.toLowerCase();
+        const isHighSeverity = catLower.includes('stroke') || catLower.includes('seizure') || ansLower.includes('108') || ansLower.includes('transient ischemic');
         scored.push({
           qIdx,
           question: questionText,
-          answer: _pack.answers[answerIdx] || '',
+          answer: ansText,
           category,
           score,
-          coverage: queryCoverage
+          coverage: queryCoverage,
+          exactHits: acc.exactHits || 0,
+          isHighSeverity
         });
       });
 
@@ -1208,7 +1265,32 @@
         return result;
       }
 
-      const matches = _searchQuestions(raw, 6, { allowPrefix: false });
+      if (triage && triage.symptom_key === 'unwell') {
+        const finalResp = loc ? `${loc.triageMildHeader || ''}${triage.response}` : triage.response;
+        const result = {
+          ok: true,
+          is_emergency: false,
+          triage_level: 'mild',
+          label: triage.label || 'Symptom Clarification',
+          symptom_key: 'unwell',
+          matched_phrase: triage.matched_phrase,
+          response: finalResp,
+          answer: finalResp,
+          english_response: triage.response,
+          selected_lang: targetLang,
+          translation_meta: translationMeta,
+          suggestions: triage.suggestions || ['Fever', 'Headache', 'Dizziness', 'Weakness'],
+          source: 'offline_triage',
+          offline: true,
+          elapsedMs: +(nowMs() - t0).toFixed(2)
+        };
+        logOfflineEvent({ type: 'offline_chat', query: raw, source: result.source, triage_level: result.triage_level });
+        return result;
+      }
+
+      const rawMatches = _searchQuestions(raw, 6, { allowPrefix: false });
+      // Minimum Confidence Gate: never return high-severity/emergency Q&A from weak fuzzy/prefix overlap alone
+      const matches = rawMatches.filter(m => !(m.isHighSeverity && (m.exactHits || 0) === 0));
       const top = matches[0];
 
       if (top && (top.score >= 1.0 || top.coverage >= 0.55)) {
@@ -1291,19 +1373,19 @@
         return result;
       }
 
-      const fallbackEn = "I'm currently in Offline Mode and couldn't find an exact match in the local medical pack. Try simpler terms (e.g., 'migraine', 'seizure', 'stroke', 'fever'), or tap Emergency SOS if urgent.";
+      const fallbackEn = "I'm not sure which specific symptom you're experiencing. Could you tell me if you have fever, headache, dizziness, weakness, or stomach discomfort — or tap Symptom Check (Loop Triage) for a quick guided check?";
       const fallbackMsg = loc ? loc.fallback : fallbackEn;
       const result = {
         ok: true,
         is_emergency: false,
         triage_level: 'unknown',
-        label: 'Offline Mode',
+        label: 'Symptom Clarification',
         response: fallbackMsg,
         answer: fallbackMsg,
         english_response: fallbackEn,
         selected_lang: targetLang,
         translation_meta: translationMeta,
-        suggestions: [],
+        suggestions: ['Fever', 'Headache', 'Dizziness', 'Weakness', 'Stomach / Nausea'],
         source: 'offline_fallback',
         offline: true,
         elapsedMs: +(nowMs() - t0).toFixed(2)

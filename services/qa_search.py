@@ -33,14 +33,17 @@ STOPWORDS = frozenset({
     "there", "these", "they", "this", "to", "us", "was", "we", "were",
     "what", "whats", "when", "where", "which", "who", "why", "will", "with",
     "would", "you", "your",
-    # Common Hinglish / Assamese-Roman function words
-    "aur", "aru", "ase", "baad", "bahut", "bhai", "bhi", "de", "du", "ek",
-    "gaya", "gayi", "gaye", "hai", "hain", "ho", "hota", "hoti", "hu",
-    "hume", "ja", "ka", "kab", "kaise", "kar", "kare", "karna", "karne",
-    "karu", "ke", "ki", "ko", "kuch", "kya", "kyu", "lag", "lagise", "liye",
-    "me", "mein", "mor", "mujhe", "nahi", "ne", "or", "pa", "pad", "papa",
+    # Common Hinglish / Assamese-Roman conversational function words (never fuzzy-corrected)
+    "acha", "accha", "achha", "ase", "ashey", "aur", "aru", "baad", "bahut",
+    "bhal", "bhai", "bhi", "bohut", "de", "du", "ek", "gaya", "gayi", "gaye",
+    "hai", "hain", "ho", "hota", "hoti", "hu", "hume", "ja", "ka", "kab",
+    "kaise", "kar", "kare", "karna", "karne", "karu", "ke", "ki", "ko",
+    "koru", "kuch", "kya", "kyu", "lag", "laga", "lagise", "lak", "liye",
+    "me", "mein", "mera", "meri", "mere", "moi", "mor", "mujhe", "mur",
+    "nahi", "nai", "ne", "nhi", "nohoi", "nuhua", "or", "pa", "pad", "papa",
     "par", "pe", "phir", "raha", "rahe", "rahi", "rehta", "rha", "sa", "se",
-    "to", "tumi", "uski", "uthi", "wala", "wale", "wali", "ya",
+    "theek", "thik", "thoda", "to", "tumi", "uski", "uthi", "wala", "wale",
+    "wali", "ya",
 })
 
 # Multi-word phrases mapped to canonical clinical English tokens
@@ -81,6 +84,21 @@ PHRASE_SYNONYMS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("jee machla", ("nausea", "vomiting")),
     ("pair sunn", ("numbness", "leg")),
     ("haath sunn", ("numbness", "hand")),
+    ("mujhe acha nahi lag raha", ("unwell",)),
+    ("mujhe acha nhi lak raha", ("unwell",)),
+    ("mujhe acha nhi lag raha", ("unwell",)),
+    ("acha nahi lag raha", ("unwell",)),
+    ("acha nhi lak raha", ("unwell",)),
+    ("tabiyat kharab", ("unwell",)),
+    ("man theek nahi", ("unwell",)),
+    ("man thik nahi", ("unwell",)),
+    ("not feeling well", ("unwell",)),
+    ("feeling unwell", ("unwell",)),
+    ("mor bhal laga nai", ("unwell",)),
+    ("gaa bhal laga nai", ("unwell",)),
+    ("gaa bhal loga nai", ("unwell",)),
+    ("bhal lagua nai", ("unwell",)),
+    ("shorir bhal nai", ("unwell",)),
 )
 
 # Bidirectional single-token clinical & Hinglish/Assamese-Roman equivalence
@@ -395,9 +413,9 @@ class QASearchEngine:
         self.sorted_vocab = sorted(vocab_set)
 
         for word in vocab_set:
-            if len(word) < 3:
+            if len(word) < 4 or word in STOPWORDS:
                 continue
-            max_d = 1 if len(word) <= 4 else 2
+            max_d = 1 if len(word) == 4 else 2
             self.symspell_deletes[word].add(word)
             for d_word in _generate_deletes(word, max_d):
                 self.symspell_deletes[d_word].add(word)
@@ -456,7 +474,7 @@ class QASearchEngine:
         return None
 
     def _prefix_matches(self, prefix: str, cap: int = 8) -> list[str]:
-        if len(prefix) < 3:
+        if len(prefix) < 3 or prefix in STOPWORDS:
             return []
         cache_key = (prefix, cap)
         cached = self._prefix_cache.get(cache_key)
@@ -464,11 +482,16 @@ class QASearchEngine:
             return cached
         idx = bisect_left(self.sorted_vocab, prefix)
         hits: list[str] = []
+        is_short_3 = len(prefix) == 3
         while idx < len(self.sorted_vocab):
             w = self.sorted_vocab[idx]
             if not w.startswith(prefix):
                 break
             if w != prefix:
+                # Never allow a 3-letter prefix like "lak" to expand into a critical term like "lakwa"
+                if is_short_3 and w in EMERGENCY_TERMS and prefix != "ted":
+                    idx += 1
+                    continue
                 hits.append(w)
             idx += 1
         hits.sort(key=lambda w: self.df.get(w, 0), reverse=True)
@@ -479,12 +502,13 @@ class QASearchEngine:
 
     def _symspell_correct(self, token: str) -> list[tuple[str, int]]:
         """Return up to 2 best SymSpell corrections as (word, edit_distance)."""
-        if len(token) < 3:
+        if len(token) < 4 or token in STOPWORDS:
             return []
         cached = self._symspell_cache.get(token)
         if cached is not None:
             return cached
-        max_d = 1 if len(token) <= 4 else 2
+        # Never allow edit-distance 2 on short tokens (< 5 characters)
+        max_d = 1 if len(token) < 5 else 2
         candidates: set[str] = set()
 
         if token in self.symspell_deletes:
@@ -495,10 +519,16 @@ class QASearchEngine:
 
         verified: list[tuple[int, int, str]] = []
         for cand in candidates:
-            if cand == token:
+            if cand == token or cand in STOPWORDS:
+                continue
+            if len(token) < 5 and len(cand) >= 6:
                 continue
             dist = damerau_levenshtein(token, cand, max_dist=max_d)
             if dist <= max_d:
+                if dist >= 2 and (len(token) < 5 or len(cand) < 5):
+                    continue
+                if cand in EMERGENCY_TERMS and len(token) < 5 and token[:2] != cand[:2]:
+                    continue
                 freq = self.df.get(cand, 1)
                 verified.append((dist, -freq, cand))
 
@@ -508,51 +538,57 @@ class QASearchEngine:
             self._symspell_cache[token] = res
         return res
 
-    def _expand_query(self, clean_q: str) -> tuple[list[set[tuple[str, float]]], list[str]]:
-        """Build concept groups: each concept is a set of (token, weight) pairs."""
+    def _expand_query(self, clean_q: str) -> tuple[list[set[tuple[str, float, bool]]], list[str]]:
+        """Build concept groups: each concept is a set of (token, weight, is_strong) tuples."""
         raw_tokens = clean_q.split()
-        content_tokens = [t for t in raw_tokens if t not in STOPWORDS] or raw_tokens
+        non_stop_tokens = [t for t in raw_tokens if t not in STOPWORDS]
 
-        concepts: list[set[tuple[str, float]]] = []
+        concepts: list[set[tuple[str, float, bool]]] = []
         matched_display_terms: list[str] = []
 
         for phrase, replacements in PHRASE_SYNONYMS:
             if phrase in clean_q:
                 for rep in replacements:
-                    group: set[tuple[str, float]] = {(rep, 1.0)}
+                    group: set[tuple[str, float, bool]] = {(rep, 1.0, True)}
                     for syn in TOKEN_SYNONYMS.get(rep, ()):
-                        group.add((syn, 0.9))
+                        group.add((syn, 0.9, True))
                     concepts.append(group)
                     matched_display_terms.append(rep)
 
-        for idx, tok in enumerate(content_tokens):
+        # If every token is a conversational stopword and no phrase matched, do NOT fuzzy-guess medical terms
+        if not non_stop_tokens:
+            return concepts, list(dict.fromkeys(matched_display_terms))
+
+        for idx, tok in enumerate(non_stop_tokens):
             t_norm = collapse_elongations(tok)
-            group: set[tuple[str, float]] = set()
-            is_last = idx == len(content_tokens) - 1
+            if t_norm in STOPWORDS:
+                continue
+            group: set[tuple[str, float, bool]] = set()
+            is_last = idx == len(non_stop_tokens) - 1
 
             doc_freq = self.df.get(t_norm, 0)
             if doc_freq > 0:
-                group.add((t_norm, 1.0))
+                group.add((t_norm, 1.0, True))
                 matched_display_terms.append(t_norm)
                 for syn in TOKEN_SYNONYMS.get(t_norm, ()):
-                    group.add((syn, 0.92))
+                    group.add((syn, 0.92, True))
                     matched_display_terms.append(syn)
 
-            if (is_last or len(content_tokens) <= 2) and len(t_norm) >= 3:
+            if (is_last or len(non_stop_tokens) <= 2) and len(t_norm) >= 3:
                 for p_word in self._prefix_matches(t_norm, cap=6):
-                    group.add((p_word, 0.85))
+                    group.add((p_word, 0.85, False))
                     for syn in TOKEN_SYNONYMS.get(p_word, ()):
-                        group.add((syn, 0.78))
+                        group.add((syn, 0.78, False))
 
-            if doc_freq < 5 and len(t_norm) >= 3:
+            if doc_freq < 5 and len(t_norm) >= 4:
                 for corr_word, dist in self._symspell_correct(t_norm):
                     weight = 0.84 if dist == 1 else 0.70
                     if doc_freq > 0 and dist > 1:
                         continue
-                    group.add((corr_word, weight))
+                    group.add((corr_word, weight, False))
                     matched_display_terms.append(corr_word)
                     for syn in TOKEN_SYNONYMS.get(corr_word, ()):
-                        group.add((syn, weight * 0.92))
+                        group.add((syn, weight * 0.92, False))
 
             if group:
                 concepts.append(group)
@@ -585,13 +621,14 @@ class QASearchEngine:
 
         candidate_scores: dict[int, float] = {}
         candidate_masks: dict[int, int] = {}
+        candidate_strong_masks: dict[int, int] = {}
         inv = self.inverted_index
         query_terms: set[str] = set()
 
         for c_idx, group in enumerate(concepts):
             c_bit = 1 << c_idx
             cap_postings = len(concepts) >= 2
-            for tok, weight in group:
+            for tok, weight, is_strong in group:
                 query_terms.add(tok)
                 postings = inv.get(tok)
                 if not postings:
@@ -602,10 +639,14 @@ class QASearchEngine:
                     for doc_id, bm25_val in postings:
                         candidate_scores[doc_id] = candidate_scores.get(doc_id, 0.0) + bm25_val
                         candidate_masks[doc_id] = candidate_masks.get(doc_id, 0) | c_bit
+                        if is_strong:
+                            candidate_strong_masks[doc_id] = candidate_strong_masks.get(doc_id, 0) | c_bit
                 else:
                     for doc_id, bm25_val in postings:
                         candidate_scores[doc_id] = candidate_scores.get(doc_id, 0.0) + (bm25_val * weight)
                         candidate_masks[doc_id] = candidate_masks.get(doc_id, 0) | c_bit
+                        if is_strong:
+                            candidate_strong_masks[doc_id] = candidate_strong_masks.get(doc_id, 0) | c_bit
 
         if not candidate_scores:
             return [], round((time.perf_counter() - t0) * 1000, 2)
@@ -671,6 +712,7 @@ class QASearchEngine:
                 selected_token_sets.append(doc.content_tokens)
 
             matched_terms = sorted(query_terms & doc_all_tokens_arr[doc_id])[:6]
+            strong_hits = candidate_strong_masks.get(doc_id, 0).bit_count()
             results.append(
                 {
                     "question": self._doc_question(doc),
@@ -678,6 +720,8 @@ class QASearchEngine:
                     "category": self._doc_category(doc),
                     "score": round(score, 3),
                     "matched_terms": matched_terms,
+                    "strong_hits": strong_hits,
+                    "is_emergency": doc.is_emergency,
                 }
             )
             if len(results) >= limit:
@@ -759,13 +803,20 @@ class QASearchEngine:
 
         matches, _ = self.search(raw, limit=6, deduplicate_near=True, active_symptom=active_symptom)
         if not matches:
-            res: dict[str, Any] = {"matched": False, "suggestions": []}
+            res: dict[str, Any] = {"matched": False, "suggestions": [], "weak_emergency_blocked": False}
             if len(self._answer_cache) < 512:
                 self._answer_cache[a_key] = res
             return res
 
-        top = matches[0]
-        if top["score"] >= min_score:
+        # Minimum Confidence Gate: never return a high-severity/emergency Q&A from weak fuzzy/prefix overlap alone
+        filtered_matches = [
+            m for m in matches
+            if not (m.get("is_emergency") and m.get("strong_hits", 0) == 0)
+        ]
+        weak_emergency_blocked = len(filtered_matches) < len(matches)
+        top = filtered_matches[0] if filtered_matches else None
+
+        if top and top["score"] >= min_score:
             res = {
                 "matched": True,
                 "exact": False,
@@ -773,7 +824,7 @@ class QASearchEngine:
                 "answer": top["answer"],
                 "category": top["category"],
                 "score": top["score"],
-                "suggestions": [m["question"] for m in matches[1:4]],
+                "suggestions": [m["question"] for m in filtered_matches[1:4]],
             }
             if len(self._answer_cache) < 512:
                 self._answer_cache[a_key] = res
@@ -781,7 +832,8 @@ class QASearchEngine:
 
         res = {
             "matched": False,
-            "suggestions": [m["question"] for m in matches[:5]],
+            "weak_emergency_blocked": weak_emergency_blocked,
+            "suggestions": [m["question"] for m in filtered_matches[:5]],
         }
         if len(self._answer_cache) < 512:
             self._answer_cache[a_key] = res
@@ -793,5 +845,5 @@ class QASearchEngine:
         return [
             {"question": m["question"], "answer": m["answer"]}
             for m in matches
-            if m["score"] >= min_score
+            if m["score"] >= min_score and not (m.get("is_emergency") and m.get("strong_hits", 0) == 0)
         ]

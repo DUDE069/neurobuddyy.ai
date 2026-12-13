@@ -69,6 +69,21 @@
     "kya haal hai": { "en": "How are you?", "as": "তুমি কেনে আছা?", "hi": "क्या हाल है?", "key": "greeting" },
     "kaise ho": { "en": "How are you?", "as": "আপুনি কেনে আছে?", "hi": "कैसे हो?", "key": "greeting" },
     "tabiyat kharab hai": { "en": "I am feeling unwell", "as": "গা ভাল লগা নাই", "hi": "तबीयत खराब है", "key": "unwell" },
+    "tabiyat kharab lag rahi hai": { "en": "I am not feeling well", "as": "মোৰ গা ভাল লগা নাই", "hi": "तबीयत खराब लग रही है", "key": "unwell" },
+    "tabiyat theek nahi lag rahi": { "en": "I am not feeling well", "as": "মোৰ গা ভাল লগা নাই", "hi": "तबीयत ठीक नहीं लग रही है", "key": "unwell" },
+    "mujhe acha nahi lag raha": { "en": "I am not feeling well", "as": "মোৰ গা ভাল লগা নাই", "hi": "मुझे अच्छा नहीं लग रहा है", "key": "unwell" },
+    "mujhe acha nhi lak raha hain": { "en": "I am not feeling well", "as": "মোৰ গা ভাল লগা নাই", "hi": "मुझे अच्छा नहीं लग रहा है", "key": "unwell" },
+    "mujhe acha nhi lag raha": { "en": "I am not feeling well", "as": "মোৰ গা ভাল লগা নাই", "hi": "मुझे अच्छा नहीं लग रहा है", "key": "unwell" },
+    "acha nahi lag raha": { "en": "I am not feeling well", "as": "গা ভাল লগা নাই", "hi": "अच्छा नहीं लग रहा है", "key": "unwell" },
+    "acha nhi lak raha": { "en": "I am not feeling well", "as": "গা ভাল লগা নাই", "hi": "अच्छा नहीं लग रहा है", "key": "unwell" },
+    "man theek nahi lag raha": { "en": "I am not feeling well", "as": "মন ভাল লগা নাই", "hi": "मन ठीक नहीं लग रहा है", "key": "unwell" },
+    "man thik nahi lag raha": { "en": "I am not feeling well", "as": "মন ভাল লগা নাই", "hi": "मन ठीक नहीं लग रहा है", "key": "unwell" },
+    "mor bhal laga nai": { "en": "I am not feeling well", "as": "মোৰ ভাল লগা নাই", "hi": "मुझे अच्छा नहीं लग रहा है", "key": "unwell" },
+    "gaa bhal laga nai": { "en": "I am not feeling well", "as": "গা ভাল লগা নাই", "hi": "मुझे अच्छा नहीं लग रहा है", "key": "unwell" },
+    "shorir bhal nai": { "en": "I am not feeling well", "as": "শৰীৰ ভাল নহয়", "hi": "तबीयत ठीक नहीं है", "key": "unwell" },
+    "shorir bhal laga nai": { "en": "I am not feeling well", "as": "শৰীৰ ভাল লগা নাই", "hi": "तबीयत ठीक नहीं लग रही है", "key": "unwell" },
+    "not feeling well": { "en": "I am not feeling well", "as": "মোৰ গা ভাল লগা নাই", "hi": "मुझे अच्छा नहीं लग रहा है", "key": "unwell" },
+    "feeling unwell": { "en": "I am feeling unwell", "as": "মোৰ গা ভাল লগা নাই", "hi": "मेरी तबीयत ठीक नहीं है", "key": "unwell" },
     "mukh beka hoise": { "en": "My face is drooping to one side", "as": "মুখ বেঁকা হৈছে", "hi": "चेहरा टेढ़ा हो गया है", "key": "stroke_sign" },
     "mukh beka": { "en": "Face drooping — possible stroke sign", "as": "মুখ বেঁকা হৈছে", "hi": "चेहरा लटक गया है", "key": "stroke_sign" },
     "chehra tedha ho gaya": { "en": "My face is drooping to one side", "as": "মুখ বেঁকা হৈছে", "hi": "चेहरा टेढ़ा हो गया है", "key": "stroke_sign" },
@@ -205,8 +220,8 @@
       "hi": "मध्यम (MODERATE): आपको खांसी है। गुनगुना पानी, अदरक-शहद पिएं और भाप लें। यदि खांसी 2 सप्ताह से अधिक रहे या सांस लेने में तकलीफ हो, तो डॉक्टर से सलाह लें।"
     },
     "unwell": {
-      "as": "আপোনাৰ গা ভাল লগা নাই যেন লাগিছে। অনুগ্ৰহ কৰি আপোনাৰ নিৰ্দিষ্ট লক্ষণসমূহ স্পষ্টকৈ কওক (যেনে: জ্বৰ, মূৰৰ বিষ, পেটৰ বিষ বা কাহ), যাতে মই সঠিকভাৱে সহায় কৰিব পাৰোঁ।",
-      "hi": "लगता है आपकी तबीयत ठीक नहीं है। कृपया अपने विशिष्ट लक्षण स्पष्ट बताएं (जैसे: बुखार, सिरदर्द, पेट दर्द या खांसी), ताकि मैं सटीक सहायता कर सकूं।"
+      "as": "আপোনাৰ গা ভাল নলগা শুনি দুখ লাগিছে। অনুগ্ৰহ কৰি আপোনাৰ নিৰ্দিষ্ট লক্ষণসমূহ কওক — যেনে জ্বৰ, মূৰৰ বিষ, মূৰ ঘূৰণি, গাৰ বিষ, বা দুৰ্বলতা? দ্ৰুত পৰীক্ষাৰ বাবে আপুনি Symptom Check (Loop Triage) বুটামটোতো টিপিব পাৰে।",
+      "hi": "मुझे खेद है कि आपकी तबीयत ठीक नहीं लग रही है। कृपया बताएं कि आपको कौन-से विशिष्ट लक्षण हो रहे हैं — जैसे बुखार, सिरदर्द, चक्कर आना, शरीर दर्द, या कमजोरी? आप त्वरित जांच के लिए Symptom Check (Loop Triage) भी शुरू कर सकते हैं।"
     },
     "greeting": {
       "as": "👋 নমস্কাৰ! মই NeuroBuddyy.AI। অনুগ্ৰহ কৰি আপোনাৰ স্বাস্থ্যৰ লক্ষণসমূহ বৰ্ণনা কৰক বা কোনো চিকিৎসা সম্বন্ধীয় প্ৰশ্ন সুধক!",

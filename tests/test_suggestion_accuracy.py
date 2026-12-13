@@ -138,6 +138,36 @@ class SuggestionAccuracyAndLatencyTests(unittest.TestCase):
         res = self.engine.get_suggestions("hello", limit=6)
         self.assertEqual(res["suggestions"], [])
 
+    def test_conversational_hinglish_never_false_matches_stroke_or_tia(self) -> None:
+        for query in (
+            "Mujhe acha nhi lak raha hain",
+            "mor bhal laga nai",
+            "tabiyat kharab hai",
+            "man theek nahi lag raha",
+            "mujhe kuch nhi lag rha",
+            "not feeling well",
+        ):
+            ans = self.engine.get_answer_match(query, min_score=8.0)
+            combined = (
+                str(ans.get("question", ""))
+                + " "
+                + str(ans.get("answer", ""))
+                + " "
+                + " ".join(ans.get("suggestions", []))
+            ).lower()
+            self.assertNotIn("transient ischemic", combined, f"False TIA match for {query!r}")
+            self.assertNotIn("mini-stroke", combined, f"False mini-stroke match for {query!r}")
+            self.assertNotIn("lakwa", combined, f"False lakwa match for {query!r}")
+
+        # True stroke queries must still match stroke guidance
+        for stroke_q in ("muh tedha ho gaya", "lakwa ke lakshan"):
+            s_res = self.engine.get_suggestions(stroke_q, limit=6)
+            joined = " | ".join(s_res["suggestions"][:3]).lower()
+            self.assertTrue(
+                any(k in joined for k in ("stroke", "lakwa", "tedha", "face", "transient ischemic")),
+                f"Expected stroke match for {stroke_q!r}, got {s_res['suggestions'][:3]}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

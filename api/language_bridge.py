@@ -60,7 +60,7 @@ class LanguageBridge:
         "ase", "ashey", "asoo", "asa", "asen", "asil",
         "korise", "korishe", "korisu", "kori", "kora", "korok", "korim",
         "nai", "nohoi", "nuhua", "nao", "kene", "kenekoi", "keneka", "kio", "kiyo", "ki",
-        "lagise", "lage", "logise", "bhal", "gathit", "deha", "mon",
+        "lagise", "lage", "logise", "laga", "bhal", "gathit", "deha", "mon", "shorir",
         "petor", "pet", "matha", "gaa", "bukur", "bukut", "choku", "kan",
         "bomi", "bhab", "kah", "dingi", "dingir", "ghurise", "ghuroni",
         "mukh", "beka", "kotha", "kobo", "pora", "rokto", "tej",
@@ -74,7 +74,16 @@ class LanguageBridge:
         "hai", "hain", "hoon", "tha", "thi",
         "sir", "sar", "sirdard", "dard", "pet", "gala", "bukhar", "khasi", "ulti",
         "chakkar", "thakan", "kamzori", "dawa", "dawai", "ilaj", "seene", "chhati",
-        "nahi", "nhi", "mat", "karo", "kare", "karna", "raha", "rahi", "rahe"
+        "nahi", "nhi", "mat", "karo", "kare", "karna", "karu", "raha", "rahi", "rahe",
+        "acha", "accha", "achha", "theek", "thik", "lag", "lak", "laga", "hota", "hoti",
+        "bahut", "thoda", "man", "tabiyat", "kharab"
+    }
+
+    _NON_FUZZY_WORDS = HINDI_STOPWORDS | ASSAMESE_STOPWORDS | {
+        "nai", "nohoi", "nuhua", "kya", "ki", "koru", "ase", "ho", "hai", "hain",
+        "mera", "meri", "mere", "mujhe", "mor", "mur", "moi", "bhal", "laga",
+        "acha", "accha", "achha", "theek", "thik", "nhi", "nahi", "lag", "lak",
+        "raha", "rahi", "rahe", "hota", "hoti", "bahut", "thoda",
     }
 
     # Protected English technical / clinical words in code-mixed sentences
@@ -407,13 +416,13 @@ class LanguageBridge:
                 resolved_parts.append(token)
             elif token in words_dict:
                 resolved_parts.append(words_dict[token].get("en", token))
-            elif word_keys and len(token) >= 2:
+            elif word_keys and len(token) >= 5 and token not in self._NON_FUZZY_WORDS:
                 best_word, w_score, _ = rapidfuzz.process.extractOne(
                     token,
                     word_keys,
                     scorer=rapidfuzz.distance.Levenshtein.normalized_similarity,
                 )
-                if (w_score * 100.0) >= 80.0:
+                if (w_score * 100.0) >= 85.0:
                     resolved_parts.append(words_dict[best_word].get("en", best_word))
                 else:
                     resolved_parts.append(token)

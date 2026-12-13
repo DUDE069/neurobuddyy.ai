@@ -2380,48 +2380,55 @@ body {
   box-shadow: 0 5px 16px rgba(37, 99, 235, 0.45) !important;
 }
 
-/* Translation Transparency Pill */
+/* Translation Transparency Caption (compact, muted 1-line) */
 .translation-transparency-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.74rem;
-  color: #475569;
-  background: rgba(241, 245, 249, 0.95);
-  border: 1px solid rgba(203, 213, 225, 0.8);
-  padding: 3px 10px;
-  border-radius: 9999px;
-  margin-top: 5px;
+  gap: 4px;
+  font-size: 0.72rem;
+  color: #64748b;
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  margin-top: 3px;
   margin-left: auto;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-  max-width: 90%;
-  word-break: break-word;
-  animation: nb-pill-pop 0.25s ease-out;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.85;
 }
 
 .translation-transparency-pill .pill-icon {
-  font-size: 0.85rem;
+  font-size: 0.75rem;
   flex-shrink: 0;
 }
 
 .translation-transparency-pill .pill-label {
-  font-weight: 700;
-  color: #2563eb;
+  font-weight: 600;
+  color: #475569;
+  flex-shrink: 0;
 }
 
 .translation-transparency-pill .pill-text {
-  color: #1e293b;
+  color: #64748b;
   font-style: italic;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 [data-theme="dark"] .translation-transparency-pill {
-  background: rgba(30, 41, 59, 0.85);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .translation-transparency-pill .pill-label {
   color: #cbd5e1;
 }
 
 [data-theme="dark"] .translation-transparency-pill .pill-text {
-  color: #f1f5f9;
+  color: #94a3b8;
 }
 
 @keyframes nb-mic-pulse {
@@ -10960,13 +10967,15 @@ function toggleMicrophone() {
       const loading = document.getElementById("chat-loading-msg");
       if (loading) loading.remove();
 
-      // ── Translation Transparency Pill Badge ────────────────────────────
-      if (data.translation_meta && !data.translation_meta.bypassed && data.translation_meta.english_text) {
+      // ── Translation Caption (only when real translation occurred) ──────
+      const _rawTypedNorm = String(userText || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      const _translatedNorm = String((data.translation_meta && data.translation_meta.english_text) || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (data.translation_meta && !data.translation_meta.bypassed && _translatedNorm && _translatedNorm !== _rawTypedNorm) {
         const transPill = document.createElement("div");
         transPill.className = "translation-transparency-pill";
         transPill.innerHTML = `
           <span class="pill-icon">🌐</span>
-          <span class="pill-label">English sent to system:</span>
+          <span class="pill-label">Translated:</span>
           <span class="pill-text">"${escapeHtml(data.translation_meta.english_text)}"</span>
         `;
         userMsg.appendChild(transPill);

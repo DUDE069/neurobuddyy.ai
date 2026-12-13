@@ -14189,6 +14189,60 @@
       "question": "mirgi",
       "answer": "A seizure (mirgi) causes sudden shaking, stiffening, or loss of awareness from abnormal brain electrical activity. Treatment & Solution: Clear hard objects, cushion the head, turn the person gently onto their side once shaking eases, and never restrain them or put a spoon/keys in their mouth. Call 108 immediately if a seizure lasts over 5 minutes, repeats, or is a first-ever episode.",
       "category": "seizures and dizziness"
+    },
+    {
+      "id": 2366,
+      "question": "not feeling well",
+      "answer": "I'm sorry you're not feeling well. Could you tell me what specific symptoms you're having — like fever, headache, dizziness, body ache, or weakness? You can also tap Symptom Check (Loop Triage) for a quick guided check.",
+      "category": "general wellness"
+    },
+    {
+      "id": 2367,
+      "question": "feeling unwell",
+      "answer": "I'm sorry you're not feeling well. Could you tell me what specific symptoms you're having — like fever, headache, dizziness, body ache, or weakness? You can also tap Symptom Check (Loop Triage) for a quick guided check.",
+      "category": "general wellness"
+    },
+    {
+      "id": 2368,
+      "question": "mujhe acha nahi lag raha",
+      "answer": "I'm sorry you're not feeling well. Could you tell me what specific symptoms you're having — like fever, headache, dizziness, body ache, or weakness? You can also tap Symptom Check (Loop Triage) for a quick guided check.",
+      "category": "general wellness"
+    },
+    {
+      "id": 2369,
+      "question": "mujhe acha nhi lak raha hain",
+      "answer": "I'm sorry you're not feeling well. Could you tell me what specific symptoms you're having — like fever, headache, dizziness, body ache, or weakness? You can also tap Symptom Check (Loop Triage) for a quick guided check.",
+      "category": "general wellness"
+    },
+    {
+      "id": 2370,
+      "question": "tabiyat kharab lag rahi hai",
+      "answer": "I'm sorry you're not feeling well. Could you tell me what specific symptoms you're having — like fever, headache, dizziness, body ache, or weakness? You can also tap Symptom Check (Loop Triage) for a quick guided check.",
+      "category": "general wellness"
+    },
+    {
+      "id": 2371,
+      "question": "man theek nahi lag raha",
+      "answer": "I'm sorry you're not feeling well. Could you tell me what specific symptoms you're having — like fever, headache, dizziness, body ache, or weakness? You can also tap Symptom Check (Loop Triage) for a quick guided check.",
+      "category": "general wellness"
+    },
+    {
+      "id": 2372,
+      "question": "mor bhal laga nai",
+      "answer": "I'm sorry you're not feeling well. Could you tell me what specific symptoms you're having — like fever, headache, dizziness, body ache, or weakness? You can also tap Symptom Check (Loop Triage) for a quick guided check.",
+      "category": "general wellness"
+    },
+    {
+      "id": 2373,
+      "question": "gaa bhal laga nai",
+      "answer": "I'm sorry you're not feeling well. Could you tell me what specific symptoms you're having — like fever, headache, dizziness, body ache, or weakness? You can also tap Symptom Check (Loop Triage) for a quick guided check.",
+      "category": "general wellness"
+    },
+    {
+      "id": 2374,
+      "question": "shorir bhal nai",
+      "answer": "I'm sorry you're not feeling well. Could you tell me what specific symptoms you're having — like fever, headache, dizziness, body ache, or weakness? You can also tap Symptom Check (Loop Triage) for a quick guided check.",
+      "category": "general wellness"
     }
   ]
 }

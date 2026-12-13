@@ -1945,6 +1945,21 @@ _SYNONYM_MAP = {
     "diarrhea":             "diarrhea",
     "loose motions":        "diarrhea",
     "constipation":         "constipation",
+    "not feeling well":     "unwell",
+    "feeling unwell":       "unwell",
+    "feeling sick":         "unwell",
+    "unwell":               "unwell",
+    "malaise":              "unwell",
+    "mujhe acha nahi lag raha": "unwell",
+    "mujhe acha nhi lak raha": "unwell",
+    "mujhe acha nhi lag raha": "unwell",
+    "tabiyat kharab":       "unwell",
+    "man theek nahi":       "unwell",
+    "man thik nahi":        "unwell",
+    "mor bhal laga nai":    "unwell",
+    "gaa bhal laga nai":    "unwell",
+    "gaa bhal loga nai":    "unwell",
+    "shorir bhal nai":      "unwell",
 }
 
 # ── Canonical key → (severity, response text) ────────────────────────────
@@ -2119,6 +2134,11 @@ _SYMPTOM_INFO = {
         "MILD: Increase water intake (8-10 glasses/day), eat more fibre-rich foods "
         "(fruits, vegetables, whole grains), and exercise regularly. Prune juice may help. "
         "See a doctor if constipation lasts more than 2 weeks or comes with severe pain or bleeding."
+    ),
+    "unwell": (
+        "mild",
+        "I'm sorry you're not feeling well. Could you tell me what specific symptoms you're having — "
+        "like fever, headache, dizziness, body ache, or weakness? You can also tap Symptom Check (Loop Triage) for a quick guided check."
     ),
 }
 
@@ -2384,6 +2404,9 @@ def chat():
 
         resolved_sev = severity or ("EMERGENCY" if is_emergency else severity_code_map.get(triage_level, "INFO"))
         resolved_label = label or label_map.get(triage_level, "Information")
+        trans_meta_out = dict(bridge_res)
+        if str(trans_meta_out.get("english_text") or "").strip().lower() == raw_text.strip().lower():
+            trans_meta_out["bypassed"] = True
         payload = {
             "ok":               True,
             "is_emergency":     is_emergency,
@@ -2396,7 +2419,7 @@ def chat():
             "symptom_key":      symptom_key,
             "matched_phrase":   matched_phrase,
             "source":           source,
-            "translation_meta": bridge_res,
+            "translation_meta": trans_meta_out,
             "suggestions":      merged_suggestions[:5]
         }
         if neuroscore or vitals:
@@ -2477,6 +2500,18 @@ def chat():
     # ── Step 0C: Lexicon direct symptom match (single or multi-symptom) ──
     valid_lex_keys = [k for k in lex_keys if k in _SYMPTOM_INFO]
     if valid_lex_keys:
+        if valid_lex_keys == ["unwell"]:
+            return _format_reply(
+                _SYMPTOM_INFO["unwell"][1],
+                triage_level="mild",
+                is_emergency=False,
+                label="Symptom Clarification",
+                symptom_key="unwell",
+                symptom_keys=["unwell"],
+                matched_phrase=bridge_res.get("original_text"),
+                source="phonetic_lexicon",
+                extra_suggestions=["Fever", "Headache", "Dizziness", "Weakness", "Stomach / Nausea"],
+            )
         sev_rank = {"critical": 3, "moderate": 2, "mild": 1}
         best_sev = max((_SYMPTOM_INFO[k][0] for k in valid_lex_keys), key=lambda s: sev_rank.get(s, 0))
         combined_resp = "\n\n".join(_SYMPTOM_INFO[k][1] for k in dict.fromkeys(valid_lex_keys))
@@ -2495,28 +2530,44 @@ def chat():
     # ── Step 1.5: Context-Aware Unified QAStore + BM25/SymSpell Knowledge Base Lookup ──
     if not is_report_prompt:
         kb_hit = None
+        kb_weak_blocked = False
         if not (vague_followup and not history_sym_phrase):
-            kb_hit = qa_search_engine.get_answer_match(
+            kb_res = qa_search_engine.get_answer_match(
                 fts_query,
                 min_score=10.5 if vague_followup else 8.0,
                 active_symptom=history_sym_phrase if vague_followup else None,
             )
-            if not kb_hit.get("matched"):
-                kb_hit = None
+            kb_weak_blocked = bool(kb_res.get("weak_emergency_blocked"))
+            kb_hit = kb_res if kb_res.get("matched") else None
         has_personal_ctx = bool(enriched_ctx["neuroscore"] or enriched_ctx["vitals"] or len(history_turns) >= 2)
         if kb_hit and (kb_hit.get("exact") or not (ai_fallback_adapter.is_active() and has_personal_ctx)):
-            followups = [
-                q for q in qa_search_engine.get_suggestions(fts_query, limit=5).get("suggestions", [])
-                if q != kb_hit["question"]
-            ]
+            is_unwell_kb = kb_hit.get("category") == "general wellness"
+            followups = (
+                ["Fever", "Headache", "Dizziness", "Weakness", "Stomach / Nausea"]
+                if is_unwell_kb
+                else [
+                    q for q in qa_search_engine.get_suggestions(fts_query, limit=5).get("suggestions", [])
+                    if q != kb_hit["question"]
+                ][:3]
+            )
             return _format_reply(
                 kb_hit["answer"],
-                triage_level="none",
+                triage_level="mild" if is_unwell_kb else "none",
                 is_emergency=False,
-                label="Information",
-                symptom_key=history_sym_key,
+                label="Symptom Clarification" if is_unwell_kb else "Information",
+                symptom_key="unwell" if is_unwell_kb else history_sym_key,
                 source="fts5_knowledge_base",
-                extra_suggestions=followups[:3],
+                extra_suggestions=followups,
+            )
+        if kb_weak_blocked and not direct_symptom_key:
+            return _format_reply(
+                _SYMPTOM_INFO["unwell"][1],
+                triage_level="mild",
+                is_emergency=False,
+                label="Symptom Clarification",
+                symptom_key="unwell",
+                source="confidence_clarifier",
+                extra_suggestions=["Fever", "Headache", "Dizziness", "Weakness", "Stomach / Nausea"],
             )
 
         if vague_followup or (personalized and (neuroscore or vitals)):
@@ -2541,10 +2592,11 @@ def chat():
                 response_text,
                 triage_level=severity,
                 is_emergency=is_emergency,
-                label=label_map.get(severity, severity.title()),
+                label="Symptom Clarification" if direct_symptom_key == "unwell" else label_map.get(severity, severity.title()),
                 symptom_key=direct_symptom_key,
                 matched_phrase=direct_matched_phrase,
-                source="knowledge_base"
+                source="knowledge_base",
+                extra_suggestions=["Fever", "Headache", "Dizziness", "Weakness", "Stomach / Nausea"] if direct_symptom_key == "unwell" else None,
             )
 
         extracted_kws = extract_medical_keywords(text)

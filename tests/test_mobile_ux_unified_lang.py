@@ -1,11 +1,15 @@
 """Verification tests for SpecKit Feature 08:
 Mobile UX declutter, 3-state Live ESP Vitals, Unified Topbar Language Store,
-and EN / HI / AS / Auto-detect Loop Triage + OfflineEngine localization.
+EN / HI / AS / Auto-detect Loop Triage + OfflineEngine localization,
+plus regression tests for casual Hinglish/Axomish unwellness handling,
+false-fuzzy stroke prevention, and clean translation caption UI.
 """
 
 import os
+from pathlib import Path
 import re
 import subprocess
+import sys
 import unittest
 
 
@@ -303,5 +307,98 @@ assert(hiT3.homeMonitoringSteps.some(s => /[\u0900-\u097F]/.test(s)), 'Hindi Tur
         self.assertIn("MOBILE_UX_UNIFIED_LANG_NODE_OK", proc.stdout)
 
 
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+import api.index as api_module
+
+
+class MobileUxUnifiedLangRegressionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.client = api_module.app.test_client()
+
+    def test_vague_unwellness_queries_never_trigger_stroke_or_108_online(self) -> None:
+        cases = [
+            ("Mujhe acha nhi lak raha hain", "hi"),
+            ("mor bhal laga nai", "as"),
+            ("tabiyat kharab hai", "hi"),
+            ("man theek nahi lag raha", "hi"),
+            ("gaa bhal laga nai", "as"),
+            ("shorir bhal nai", "as"),
+            ("not feeling well", "en"),
+        ]
+        for text, expected_lang in cases:
+            resp = self.client.post("/api/chat", json={"text": text})
+            self.assertEqual(resp.status_code, 200)
+            data = resp.get_json()
+            self.assertTrue(data["ok"])
+            self.assertFalse(data["is_emergency"], f"False emergency for {text!r}: {data}")
+            self.assertEqual(data["selected_lang"], expected_lang, f"Wrong lang for {text!r}")
+            combined = f"{data.get('response', '')} {data.get('english_response', '')}".lower()
+            self.assertNotIn("transient ischemic", combined, f"False TIA for {text!r}")
+            self.assertNotIn("mini-stroke", combined, f"False mini-stroke for {text!r}")
+            self.assertNotIn("108", combined, f"False 108 escalation for {text!r}")
+            self.assertTrue(
+                "not feeling well" in data.get("english_response", "").lower()
+                or "unwell" in data.get("english_response", "").lower()
+                or "specific symptoms" in data.get("english_response", "").lower(),
+                f"Expected calm unwellness prompt for {text!r}, got {data.get('english_response')!r}",
+            )
+
+    def test_true_stroke_queries_still_resolve_accurately(self) -> None:
+        for text in ("muh tedha ho gaya", "lakwa ke lakshan", "sudden arm weakness"):
+            resp = self.client.post("/api/chat", json={"text": text})
+            self.assertEqual(resp.status_code, 200)
+            data = resp.get_json()
+            self.assertTrue(data["ok"])
+            combined = f"{data.get('response', '')} {data.get('english_response', '')}".lower()
+            self.assertTrue(
+                any(k in combined for k in ("stroke", "108", "transient ischemic", "lakwa", "tedha")),
+                f"True stroke query {text!r} missed stroke guidance: {data}",
+            )
+
+    def test_offline_engine_unwellness_and_no_false_stroke(self) -> None:
+        js = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const OfflineEngine = require('./frontend/offline_engine.js');
+
+const pack = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'frontend', 'offline_qa_pack.json'), 'utf8'));
+OfflineEngine.loadPack(pack);
+
+for (const q of [
+  'Mujhe acha nhi lak raha hain',
+  'mor bhal laga nai',
+  'tabiyat kharab hai',
+  'not feeling well',
+  'mujhe kuch nhi lag rha'
+]) {
+  const ans = OfflineEngine.answer(q);
+  assert.strictEqual(ans.ok, true);
+  assert.strictEqual(ans.is_emergency, false, `Offline false emergency for ${q}`);
+  const txt = `${ans.response} ${ans.answer}`.toLowerCase();
+  assert(!txt.includes('transient ischemic'), `Offline false TIA for ${q}`);
+  assert(!txt.includes('mini-stroke'), `Offline false mini-stroke for ${q}`);
+  assert(!txt.includes('108'), `Offline false 108 for ${q}`);
+}
+
+const strokeAns = OfflineEngine.answer('muh tedha ho gaya');
+assert.strictEqual(strokeAns.is_emergency, true);
+assert.strictEqual(strokeAns.symptom_key, 'stroke_sign');
+
+const lakwaAns = OfflineEngine.answer('lakwa ke lakshan');
+assert.ok(lakwaAns.response.toLowerCase().includes('108') || lakwaAns.response.toLowerCase().includes('stroke'));
+
+const html = fs.readFileSync('frontend/index.html', 'utf8');
+assert(!html.includes('English sent to system:'), 'Bulky debug label must be removed from frontend/index.html');
+assert(html.includes('_translatedNorm !== _rawTypedNorm'), 'Must suppress caption when text equals user input');
+console.log('MOBILE_UX_UNIFIED_LANG_OK');
+"""
+        proc = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=False)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("MOBILE_UX_UNIFIED_LANG_OK", proc.stdout)
+
+
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(verbosity=2)
