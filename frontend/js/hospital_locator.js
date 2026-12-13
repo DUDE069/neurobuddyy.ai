@@ -618,13 +618,17 @@
       const mapsLink = safeHttpUrl(hospital.maps_url || buildGoogleMapsUrl(hospital));
       const directionsLink = safeHttpUrl(hospital.directions_url || buildDirectionsUrl(hospital));
       const hasMapTarget = mapsLink && mapsLink !== '#';
+      const hospLabel = String(hospital.hospital || hospital.name || 'Hospital');
       const rawPhone = String(hospital.phone || '').trim();
       const telDigits = rawPhone.replace(/[^+\d]/g, '');
       const phoneHtml = rawPhone
         ? (telDigits.length >= 3
-            ? `<a href="tel:${encodeURIComponent(telDigits)}" style="color:#2563eb;text-decoration:none;font-weight:600;">${esc(rawPhone)}</a>`
+            ? `<a href="tel:${encodeURIComponent(telDigits)}" data-nb-dispatch-kind="hospital_call" data-nb-hospital-name="${esc(hospLabel)}" data-nb-dispatch-label="${esc(hospLabel)}" style="color:#2563eb;text-decoration:none;font-weight:600;">${esc(rawPhone)}</a>`
             : esc(rawPhone))
         : 'Not listed — tap Google Maps for latest contact';
+      const callButtonHtml = telDigits.length >= 3
+        ? `<a href="tel:${encodeURIComponent(telDigits)}" data-nb-dispatch-kind="hospital_call" data-nb-hospital-name="${esc(hospLabel)}" data-nb-dispatch-label="${esc(hospLabel)}" style="display:inline-block;padding:6px 10px;background:#dc2626;color:white;text-decoration:none;border-radius:5px;font-size:0.8rem;font-weight:bold;">📞 Call</a>`
+        : '';
 
       html += `
         <div style="background: ${bgColor}; padding: 12px; border-radius: 8px; border: 2px solid ${borderColor}; margin-bottom: 10px;">
@@ -636,10 +640,11 @@
               <p style="font-size: 0.85rem; color: #666; margin: 3px 0;">☎️ ${phoneHtml}</p>
               ${hospital.distance ? `<p style="font-size: 0.85rem; color: #10b981; margin: 3px 0;">🚑 ${esc(hospital.distance)}</p>` : ''}
               ${hospital.address ? `<p style="font-size: 0.78rem; color: #64748b; margin: 3px 0;">📫 ${esc(hospital.address)}</p>` : ''}
-              ${hasMapTarget ? `
+              ${(hasMapTarget || callButtonHtml) ? `
                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-                  <a href="${mapsLink}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:6px 12px;background:#2563eb;color:white;text-decoration:none;border-radius:5px;font-size:0.8rem;font-weight:bold;">📍 Locate in Actual Map</a>
-                  <a href="${directionsLink}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:6px 10px;background:#0f766e;color:white;text-decoration:none;border-radius:5px;font-size:0.8rem;font-weight:bold;">🧭 Directions</a>
+                  ${callButtonHtml}
+                  ${hasMapTarget ? `<a href="${mapsLink}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:6px 12px;background:#2563eb;color:white;text-decoration:none;border-radius:5px;font-size:0.8rem;font-weight:bold;">📍 Locate in Actual Map</a>
+                  <a href="${directionsLink}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:6px 10px;background:#0f766e;color:white;text-decoration:none;border-radius:5px;font-size:0.8rem;font-weight:bold;">🧭 Directions</a>` : ''}
                 </div>
               ` : ''}
             </div>

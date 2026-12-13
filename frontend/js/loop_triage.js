@@ -855,7 +855,7 @@
           return { success: false, email_status: 'queued_offline', queued: true };
         }
         const json = await resp.json().catch(() => ({}));
-        if (!payload.demoMode && (json.email_status === 'sent' || json.email_status === 'skipped_smtp_unconfigured')) {
+        if (!payload.demoMode && (json.email_status === 'sent' || json.email_status === 'skipped_smtp_unconfigured' || json.email_status === 'simulated_demo_safe')) {
           sentSessionKeys.add(dedupeKey);
           lastSentByBucket[bucket] = nowMs;
         } else if (!payload.demoMode && json.email_status === 'cooldown_active') {

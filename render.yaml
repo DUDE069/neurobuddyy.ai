@@ -11,3 +11,5 @@ services:
         value: "true"
       - key: DISABLE_LOCAL_ONNX
         value: "true"
+      - key: EMERGENCY_LIVE_DISPATCH
+        value: "false"

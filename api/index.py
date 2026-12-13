@@ -266,6 +266,7 @@ def health_check():
         'ai_provider_configured': ai_status['ai_provider_configured'],
         'ai_model': ai_status['ai_model'],
         'last_ai_error_code': ai_status['last_ai_error_code'],
+        'emergency_live_dispatch': is_live_emergency_dispatch_enabled(),
     }), 200
 
 
@@ -573,6 +574,16 @@ GMAIL_SENDER       = os.getenv("GMAIL_SENDER", "")
 GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD", "")
 FAST2SMS_API_KEY   = os.getenv("FAST2SMS_API_KEY", "")
 ENABLE_SMS         = os.getenv("ENABLE_SMS", "False").lower() == "true"
+
+DEMO_SAFE_NOTICE = "Demonstration mode: official emergency email/SMS dispatch simulated safely."
+
+
+def is_live_emergency_dispatch_enabled() -> bool:
+    """
+    Centralized dry-run safety latch for all outbound emergency channels.
+    Strictly defaults to False unless EMERGENCY_LIVE_DISPATCH is 1/true/yes.
+    """
+    return os.getenv("EMERGENCY_LIVE_DISPATCH", "false").strip().lower() in ("1", "true", "yes")
 
 def _find_frontend_asset(filename):
     candidates = [
@@ -1504,6 +1515,8 @@ hospitals_database = {
 }
 
 def send_emergency_email(recipient_email, hospital_name, patient_location, contact_name=None, vitals_summary=None):
+    if not is_live_emergency_dispatch_enabled():
+        return {'status': 'simulated_demo_safe'}
     if not recipient_email or not GMAIL_SENDER or not GMAIL_APP_PASSWORD:
         return {'status': 'skipped'}
     try:
@@ -1549,6 +1562,8 @@ def build_emergency_sms_text(hospital_name, patient_location, vitals_summary=Non
 
 
 def send_emergency_sms(phone_number, hospital_name, patient_location, vitals_summary=None):
+    if not is_live_emergency_dispatch_enabled():
+        return {'status': 'simulated_demo_safe'}
     if not ENABLE_SMS or not phone_number or not FAST2SMS_API_KEY or FAST2SMS_API_KEY == "YOUR_API_KEY_HERE":
         return {'status': 'skipped'}
     digits = "".join(ch for ch in str(phone_number) if ch.isdigit())
@@ -2945,6 +2960,8 @@ def stream_vitals():
 
 
 def send_family_vitals_email(family_email, level, reason, patient_name, vitals, gps):
+    if not is_live_emergency_dispatch_enabled():
+        return {'status': 'simulated_demo_safe'}
     if not GMAIL_SENDER or not GMAIL_APP_PASSWORD:
         return {'status': 'skipped_smtp_unconfigured'}
     try:
@@ -3006,9 +3023,15 @@ def vitals_family_alert():
         return jsonify({
             'success': True,
             'demo_mode': True,
+            'simulated': True,
+            'dispatch_mode': 'demo_safe',
+            'real_dispatch_blocked': not is_live_emergency_dispatch_enabled(),
             'level': level,
             'email_status': 'demo_simulated',
+            'sms_status': 'simulated_demo_safe',
+            'gps': gps_snapshot,
             'cooldown_remaining_s': 0,
+            'notice': DEMO_SAFE_NOTICE,
         })
 
     if not family_email or '@' not in family_email:
@@ -3017,6 +3040,9 @@ def vitals_family_alert():
             'level': level,
             'email_status': 'skipped_no_email',
             'cooldown_remaining_s': 0,
+            'simulated': not is_live_emergency_dispatch_enabled(),
+            'dispatch_mode': 'live' if is_live_emergency_dispatch_enabled() else 'demo_safe',
+            'real_dispatch_blocked': not is_live_emergency_dispatch_enabled(),
         })
 
     allowed, remaining_s = vitals_store.check_and_mark_alert_cooldown(device_id, level, cooldown_seconds=300)
@@ -3026,15 +3052,27 @@ def vitals_family_alert():
             'level': level,
             'email_status': 'cooldown_active',
             'cooldown_remaining_s': remaining_s,
+            'simulated': not is_live_emergency_dispatch_enabled(),
+            'dispatch_mode': 'live' if is_live_emergency_dispatch_enabled() else 'demo_safe',
+            'real_dispatch_blocked': not is_live_emergency_dispatch_enabled(),
         })
 
     res = send_family_vitals_email(family_email, level, reason, patient_name, vitals_snapshot, gps_snapshot)
-    return jsonify({
+    live_enabled = is_live_emergency_dispatch_enabled()
+    payload_out = {
         'success': True,
         'level': level,
         'email_status': res.get('status', 'failed'),
         'cooldown_remaining_s': 0,
-    })
+        'simulated': not live_enabled,
+        'dispatch_mode': 'live' if live_enabled else 'demo_safe',
+        'real_dispatch_blocked': not live_enabled,
+        'gps': gps_snapshot,
+    }
+    if not live_enabled:
+        payload_out['sms_status'] = 'simulated_demo_safe'
+        payload_out['notice'] = DEMO_SAFE_NOTICE
+    return jsonify(payload_out)
 
 
 _triage_summary_lock = threading.Lock()
@@ -3057,6 +3095,8 @@ def send_triage_family_summary_email(
     urgency: str = 'routine',
 ) -> Dict[str, str]:
     """Send a structured clinical consultation summary to the patient's family email."""
+    if not is_live_emergency_dispatch_enabled():
+        return {'status': 'simulated_demo_safe'}
     if not GMAIL_SENDER or not GMAIL_APP_PASSWORD:
         return {'status': 'skipped_smtp_unconfigured'}
     try:
@@ -3131,11 +3171,16 @@ def triage_family_summary():
         return jsonify({
             'success': True,
             'demo_mode': True,
+            'simulated': True,
+            'dispatch_mode': 'demo_safe',
+            'real_dispatch_blocked': not is_live_emergency_dispatch_enabled(),
             'sessionId': session_id,
             'disposition': disposition,
             'urgency': urgency,
             'email_status': 'demo_simulated',
+            'sms_status': 'simulated_demo_safe',
             'cooldown_remaining_s': 0,
+            'notice': DEMO_SAFE_NOTICE,
         })
 
     if disposition == 'mild' and urgency != 'urgent':
@@ -3204,14 +3249,22 @@ def triage_family_summary():
         associated_flags=[str(f) for f in associated_flags[:10]],
         urgency=urgency_bucket,
     )
-    return jsonify({
+    live_enabled = is_live_emergency_dispatch_enabled()
+    payload_out = {
         'success': True,
         'sessionId': session_id,
         'disposition': disposition,
         'urgency': urgency_bucket,
         'email_status': res.get('status', 'failed'),
         'cooldown_remaining_s': 0,
-    })
+        'simulated': not live_enabled,
+        'dispatch_mode': 'live' if live_enabled else 'demo_safe',
+        'real_dispatch_blocked': not live_enabled,
+    }
+    if not live_enabled:
+        payload_out['sms_status'] = 'simulated_demo_safe'
+        payload_out['notice'] = DEMO_SAFE_NOTICE
+    return jsonify(payload_out)
 
 
 @app.route('/api/emergency-alert', methods=['POST'])
@@ -3242,16 +3295,25 @@ def emergency_alert():
             return jsonify({
                 "success": True,
                 "demo_mode": True,
+                "simulated": True,
+                "dispatch_mode": "demo_safe",
+                "real_dispatch_blocked": not is_live_emergency_dispatch_enabled(),
                 "reference_id": f"EMG-DEMO-{random.randint(10000, 99999)}",
                 "tel_number": "108",
                 "hospital_name": hospital_name,
                 "hospital_phone": "108 (Simulated)",
                 "hospital_email": None,
+                "target_hospital": {
+                    "name": hospital_name,
+                    "phone": "108 (Simulated)",
+                    "email": None,
+                },
                 "regulatory_notice": (
                     "Direct national 108 dispatch is a future milestone pending official authorization; "
                     "demo simulation only — no real email or SMS was dispatched."
                 ),
                 "message": "Demo SOS escalation simulated (no real hospital email/SMS sent)",
+                "notice": DEMO_SAFE_NOTICE,
                 "email_status": "demo_simulated",
                 "sms_status": "demo_simulated",
                 "anomaly_level": anomaly_level,
@@ -3315,22 +3377,41 @@ def emergency_alert():
         sms_body = build_emergency_sms_text(hospital_name, loc_info, vitals_summary=vitals_summary)
         clean_sms_num = "".join(ch for ch in (contact_phone or str(primary.get('phone') or '')) if ch.isdigit() or ch == '+')
         sms_uri = f"sms:{clean_sms_num}?body={quote_plus(sms_body)}" if clean_sms_num else f"sms:?body={quote_plus(sms_body)}"
+        live_enabled = is_live_emergency_dispatch_enabled()
+        target_hospital = {
+            "name": hospital_name,
+            "phone": primary.get("phone"),
+            "email": primary.get("email"),
+            "latitude": primary.get("latitude"),
+            "longitude": primary.get("longitude"),
+            "maps_url": primary.get("maps_url"),
+        }
 
         return jsonify({
             "success": True,
+            "simulated": not live_enabled,
+            "dispatch_mode": "live" if live_enabled else "demo_safe",
+            "real_dispatch_blocked": not live_enabled,
             "reference_id": ref_id,
             "tel_number": "108",
             "sms_uri": sms_uri,
             "hospital_name": hospital_name,
             "hospital_phone": primary.get('phone'),
             "hospital_email": primary.get('email'),
+            "target_hospital": target_hospital,
+            "gps": gps_snapshot,
             "emergency_contact_name": contact_name if contact_phone else None,
             "emergency_contact_phone": contact_phone or None,
             "regulatory_notice": (
                 "Direct national 108 dispatch is a future milestone pending official authorization; "
                 "alerting your registered emergency contact and providing direct 108 dial."
             ),
-            "message": "Emergency alert prepared. Tap 108 to dial emergency services immediately.",
+            "message": (
+                "Demonstration mode: emergency alert simulated safely without sending real email/SMS."
+                if not live_enabled
+                else "Emergency alert prepared. Tap 108 to dial emergency services immediately."
+            ),
+            "notice": DEMO_SAFE_NOTICE if not live_enabled else "Live emergency dispatch active.",
             "email_status": email_result['status'],
             "sms_status": sms_result['status'],
         })

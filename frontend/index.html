@@ -23,6 +23,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="NeuroBuddyy">
   <script src="/offline_engine.js"></script>
+  <script src="/js/emergency_demo_guard.js"></script>
 
   <!-- ✅ Google Fonts — Noto Sans supports Assamese Unicode -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14505,8 +14506,8 @@ window.convertToConsultationMode = function(doctorName) {
       </div>
     </div>
 
-    <p style="color:#fecaca; font-size:0.88rem; margin-bottom:24px;">
-      Ambulance dialler will open automatically when timer reaches 0.<br>
+    <p id="sosTimerNotice" style="color:#fecaca; font-size:0.88rem; margin-bottom:24px;">
+      Simulated emergency dispatch popup will open when timer reaches 0.<br>
       <strong>Press CANCEL immediately if this is a false alarm.</strong>
     </p>
 
@@ -14603,6 +14604,14 @@ function triggerSOSModal(symptomAdvice) {
   // Populate the advice text
   label.textContent = symptomAdvice || 'A critical emergency symptom was detected. Please confirm.';
 
+  const timerNotice = document.getElementById('sosTimerNotice');
+  if (timerNotice) {
+    const isSafeDemo = Boolean(window.NBEmergencyDemoGuard && window.NBEmergencyDemoGuard.isSafeDemoActive());
+    timerNotice.innerHTML = isSafeDemo
+      ? 'Safe demonstration mode: simulated dispatch preview will open when timer reaches 0 (no real call placed).<br><strong>Press CANCEL immediately if this is a false alarm.</strong>'
+      : 'Ambulance dialler will open automatically when timer reaches 0.<br><strong>Press CANCEL immediately if this is a false alarm.</strong>';
+  }
+
   // Reset countdown
   _sosSecondsLeft = SOS_DURATION;
   counter.textContent = SOS_DURATION;
@@ -14646,6 +14655,16 @@ function callAmbulanceNow() {
   if (modal) {
     modal.style.display = 'none';
     document.body.style.overflow = '';
+  }
+  if (window.NBEmergencyDemoGuard && typeof window.NBEmergencyDemoGuard.isSafeDemoActive === 'function' && window.NBEmergencyDemoGuard.isSafeDemoActive()) {
+    window.NBEmergencyDemoGuard.simulateAction({
+      kind: 'call',
+      uri: 'tel:108',
+      target: '108',
+      label: '108 National Emergency Ambulance',
+      source: 'sos_emergency_modal'
+    });
+    return;
   }
   console.log('[SOS] Opening phone dialler for 108...');
   window.location.href = 'tel:108';
@@ -15662,12 +15681,13 @@ function callAmbulanceNow() {
       ? `https://www.google.com/maps?q=${gps.lat.toFixed(6)},${gps.lng.toFixed(6)}`
       : '#';
 
-    const title = result?.demo_mode
-      ? `✅ Demo Level ${detail.level} Alert Dispatched!`
+    const isSimResult = Boolean(result?.demo_mode || result?.simulated);
+    const title = isSimResult
+      ? `✅ Simulated Level ${detail.level} Alert Preview!`
       : (isOk ? `✅ Level ${detail.level} Emergency Alert Sent!` : `🚨 Level ${detail.level} Critical Alert — Act Now`);
 
-    const subHtml = result?.demo_mode
-      ? `Simulated dispatch (Ref: <strong>${safeEsc(result.reference_id || 'EMG-DEMO')}</strong>) — no real hospital email/SMS sent.`
+    const subHtml = isSimResult
+      ? `Simulated dispatch (Ref: <strong>${safeEsc(result.reference_id || 'EMG-DEMO')}</strong>) — demonstration mode (no real hospital email/SMS sent).`
       : (isOk
         ? `Dispatched to <strong>${safeEsc(result.hospital_name || 'Family & Nearest Hospital')}</strong> (Ref: ${safeEsc(result.reference_id || 'SOS-ACTIVE')}).`
         : `${safeEsc(result?.message || 'Automatic hospital endpoint requires location in sidebar — use 1-tap actions below immediately.')}`);
@@ -15686,7 +15706,7 @@ function callAmbulanceNow() {
     ].join(';');
     overlay.innerHTML = `
       <div style="background:#ffffff; color:#0f172a; border-radius:18px; max-width:480px; width:92%; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.45);">
-        <div style="background:${isOk || result?.demo_mode ? 'linear-gradient(135deg,#059669 0%,#047857 100%)' : 'linear-gradient(135deg,#dc2626 0%,#991b1b 100%)'}; color:#ffffff; padding:24px 22px; text-align:center;">
+        <div style="background:${isOk || isSimResult ? 'linear-gradient(135deg,#059669 0%,#047857 100%)' : 'linear-gradient(135deg,#dc2626 0%,#991b1b 100%)'}; color:#ffffff; padding:24px 22px; text-align:center;">
           <h2 style="margin:0; font-size:1.3rem;">${title}</h2>
         </div>
         <div style="padding:20px 22px; text-align:center; font-size:0.94rem; line-height:1.55;">
