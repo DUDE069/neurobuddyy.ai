@@ -257,14 +257,79 @@
     return matches || [];
   }
 
+  function detectOfflineLanguage(text) {
+    const raw = String(text || '');
+    for (let i = 0; i < raw.length; i++) {
+      const cp = raw.charCodeAt(i);
+      if (cp >= 0x0980 && cp <= 0x09FF) return 'as';
+      if (cp >= 0x0900 && cp <= 0x097F) return 'hi';
+    }
+    const lower = raw.toLowerCase();
+    if (/\b(jor|jwor|jur|lagise|lagiche|mur|mor|bikhai|bikh|bomi|bukut|bukur|sah\s+lobo|tumi|moi|kene|asa|ase|nomoskar)\b/.test(lower)) {
+      return 'as';
+    }
+    if (/\b(mujhe|mujhko|mera|meri|mere|bukhar|bukhaar|dard|sar\s*dard|sir\s*dard|khansi|khasi|chakkar|ulti|saans|saas|hai|hain|ho\s+gaya|tedha|behosh|namaste|madad)\b/.test(lower)) {
+      return 'hi';
+    }
+    return 'en';
+  }
+
+  function resolveOfflineLang(forcedLang, rawText) {
+    const c = String(forcedLang || '').trim().toLowerCase();
+    if (c === 'as' || c === 'as-in' || c === 'asm' || c === 'assamese') return 'as';
+    if (c === 'hi' || c === 'hi-in' || c === 'hin' || c === 'hindi') return 'hi';
+    if (c === 'en' || c === 'en-in' || c === 'en-us' || c === 'english') return 'en';
+    if (rawText) return detectOfflineLanguage(rawText);
+    return 'en';
+  }
+
+  const OFFLINE_I18N = {
+    as: {
+      empty: 'অনুগ্ৰহ কৰি আপোনাৰ লক্ষণ বা স্বাস্থ্য সম্পৰ্কীয় প্ৰশ্ন লিখক।',
+      greeting: '👋 নমস্কাৰ! মই NeuroBuddyy.AI (অফলাইন মোড)। অনুগ্ৰহ কৰি আপোনাৰ স্বাস্থ্যৰ লক্ষণ বৰ্ণনা কৰক বা প্ৰশ্ন সোধক!',
+      partial: 'মই এতিয়া অফলাইন মোডত আছোঁ আৰু তলত উল্লেখিত বিষয়সমূহ সম্পৰ্কীয় বুলি পাইছোঁ। অনুগ্ৰহ কৰি এটা প্ৰশ্ন বাছনি কৰক বা নিৰ্দিষ্ট লক্ষণ লিখক।',
+      fallback: 'মই এতিয়া অফলাইন মোডত আছোঁ আৰু স্থানীয় ডাটাবেছত সঠিক উত্তৰ বিচাৰি নাপালোঁ। অনুগ্ৰহ কৰি সহজ শব্দেৰে লিখক (যেনে: fever, headache, seizure) বা জৰুৰী হ’লে Emergency SOS টিপক।',
+      kbPrefix: '📶 অফলাইন ক্লিনিকেল তথ্য (মূল ইংৰাজী উত্তৰ):\n\n',
+      triageCriticalHeader: '🚨 জৰুৰীকালীন (অফলাইন মোড): তলত দিয়া লক্ষণসমূহ অতি জৰুৰী হ’ব পাৰে। অনুগ্ৰহ কৰি তৎক্ষণাত 108 / 112-ত ফোন কৰক।\n\n',
+      triageModerateHeader: '⚠️ সতৰ্কতা (অফলাইন মোড): বিশ্ৰাম লওক, পৰ্যাপ্ত পানী খাওক আৰু লক্ষণ বাঢ়িলে চিকিৎসকক দেখুৱাওক।\n\n',
+      triageMildHeader: 'ℹ️ সাধাৰণ পৰামৰ্শ (অফলাইন মোড): বিশ্ৰাম লওক আৰু পৰ্যাপ্ত তৰল পদাৰ্থ খাওক।\n\n'
+    },
+    hi: {
+      empty: 'कृपया अपने लक्षण या स्वास्थ्य से जुड़ा प्रश्न लिखें।',
+      greeting: '👋 नमस्ते! मैं NeuroBuddyy.AI हूँ (ऑफ़लाइन मोड)। कृपया अपने स्वास्थ्य लक्षण बताएँ या कोई चिकित्सा प्रश्न पूछें!',
+      partial: 'मैं अभी ऑफ़लाइन मोड में हूँ और नीचे दिए गए संबंधित विषय मिले हैं। कृपया किसी सुझाव पर टैप करें या अपने लक्षण लिखें।',
+      fallback: 'मैं अभी ऑफ़लाइन मोड में हूँ और स्थानीय पैक में सटीक मिलान नहीं मिला। कृपया सरल शब्दों में लिखें (जैसे: migraine, fever, seizure) या आपात स्थिति में Emergency SOS दबाएँ।',
+      kbPrefix: '📶 ऑफ़लाइन स्वास्थ्य जानकारी (मूल अंग्रेज़ी उत्तर):\n\n',
+      triageCriticalHeader: '🚨 आपातकालीन चेतावनी (ऑफ़लाइन मोड): बताए गए लक्षण गंभीर हो सकते हैं। कृपया तुरंत 108 / 112 पर कॉल करें।\n\n',
+      triageModerateHeader: '⚠️ मध्यम सतर्कता (ऑफ़लाइन मोड): आराम करें, पर्याप्त पानी/ORS पिएं और लक्षण बढ़ने पर डॉक्टर से मिलें।\n\n',
+      triageMildHeader: 'ℹ️ सामान्य सलाह (ऑफ़लाइन मोड): आराम करें, तरल पदार्थ लें और स्वास्थ्य पर ध्यान दें।\n\n'
+    }
+  };
+
   function translateHinglishQuery(rawText) {
-    const rawNorm = normalizeText(rawText);
+    const rawStr = String(rawText || '');
+    const rawNorm = normalizeText(rawStr);
     if (!rawNorm) {
       return { normalized: '', translated: '', mapped: false };
     }
 
+    const unicodeReplacements = [
+      ['জ্বৰ', 'fever'], ['মূৰৰ বিষ', 'headache'], ['মূৰ বিষ', 'headache'], ['মূৰ ঘূৰোৱা', 'dizziness'],
+      ['বমি', 'vomiting'], ['বুকুৰ বিষ', 'chest pain'], ['উশাহ', 'breathing'], ['খিঁচুনি', 'seizure'],
+      ['অজ্ঞান', 'unconscious'], ['দুৰ্বলতা', 'weakness'],
+      ['बुखार', 'fever'], ['सिर दर्द', 'headache'], ['सिरदर्द', 'headache'], ['चक्कर', 'dizziness'],
+      ['उल्टी', 'vomiting'], ['सीने में दर्द', 'chest pain'], ['सांस', 'breathing'], ['दौरा', 'seizure'],
+      ['बेहोश', 'unconscious'], ['कमजोरी', 'weakness']
+    ];
     let working = rawNorm;
     let mapped = false;
+    for (let u = 0; u < unicodeReplacements.length; u++) {
+      if (rawStr.includes(unicodeReplacements[u][0])) {
+        working += ' ' + unicodeReplacements[u][1];
+        mapped = true;
+      }
+    }
+
     for (let i = 0; i < HINGLISH_PHRASE_MAP.length; i++) {
       const phrase = HINGLISH_PHRASE_MAP[i][0];
       const replacement = HINGLISH_PHRASE_MAP[i][1];
@@ -1070,20 +1135,23 @@
       }
     }
 
-    function answer(query) {
+    function answer(query, forcedLang) {
       const t0 = nowMs();
       const raw = String(query || '').trim();
+      const targetLang = resolveOfflineLang(forcedLang, raw);
+      const loc = OFFLINE_I18N[targetLang] || null;
 
       if (!raw) {
+        const emptyText = loc ? loc.empty : 'Please enter a symptom or health question.';
         return {
           ok: false,
           is_emergency: false,
           triage_level: 'none',
           label: 'Information',
-          response: 'Please enter a symptom or health question.',
-          answer: 'Please enter a symptom or health question.',
+          response: emptyText,
+          answer: emptyText,
           english_response: 'Please enter a symptom or health question.',
-          selected_lang: 'en',
+          selected_lang: targetLang,
           suggestions: [],
           source: 'offline_engine',
           offline: true,
@@ -1093,15 +1161,16 @@
 
       const greeting = checkGreeting(raw);
       if (greeting) {
+        const localizedGreeting = loc ? loc.greeting : greeting;
         return {
           ok: true,
           is_emergency: false,
           triage_level: 'none',
           label: 'Greeting',
-          response: greeting,
-          answer: greeting,
+          response: localizedGreeting,
+          answer: localizedGreeting,
           english_response: greeting,
-          selected_lang: 'en',
+          selected_lang: targetLang,
           suggestions: [],
           source: 'offline_greeting',
           offline: true,
@@ -1117,6 +1186,7 @@
       const triage = detectTriage(raw);
       if (triage && triage.is_emergency) {
         const related = _searchQuestions(raw, 4, { allowPrefix: false });
+        const finalResp = loc ? `${loc.triageCriticalHeader}${triage.response}` : triage.response;
         const result = {
           ok: true,
           is_emergency: true,
@@ -1124,10 +1194,10 @@
           label: triage.label,
           symptom_key: triage.symptom_key,
           matched_phrase: triage.matched_phrase,
-          response: triage.response,
-          answer: triage.response,
+          response: finalResp,
+          answer: finalResp,
           english_response: triage.response,
-          selected_lang: 'en',
+          selected_lang: targetLang,
           translation_meta: translationMeta,
           suggestions: related.map(r => r.question),
           source: 'offline_triage',
@@ -1145,6 +1215,7 @@
         const followUps = matches.slice(1, 4).map(m => m.question);
         const triageLevel = triage ? triage.triage_level : 'mild';
         const triageLabel = triage ? triage.label : 'Offline Knowledge Base';
+        const finalResp = loc ? `${loc.kbPrefix}${top.answer}` : top.answer;
         const result = {
           ok: true,
           is_emergency: false,
@@ -1152,10 +1223,10 @@
           label: triageLabel,
           category: top.category,
           matched_question: top.question,
-          response: top.answer,
-          answer: top.answer,
+          response: finalResp,
+          answer: finalResp,
           english_response: top.answer,
-          selected_lang: 'en',
+          selected_lang: targetLang,
           translation_meta: translationMeta,
           confidence: +Math.min(1, top.score).toFixed(3),
           suggestions: followUps,
@@ -1168,6 +1239,10 @@
       }
 
       if (triage) {
+        const header = loc
+          ? (triage.triage_level === 'moderate' ? loc.triageModerateHeader : loc.triageMildHeader)
+          : '';
+        const finalResp = loc ? `${header}${triage.response}` : triage.response;
         const result = {
           ok: true,
           is_emergency: false,
@@ -1175,10 +1250,10 @@
           label: triage.label,
           symptom_key: triage.symptom_key,
           matched_phrase: triage.matched_phrase,
-          response: triage.response,
-          answer: triage.response,
+          response: finalResp,
+          answer: finalResp,
           english_response: triage.response,
-          selected_lang: 'en',
+          selected_lang: targetLang,
           translation_meta: translationMeta,
           suggestions: matches.slice(0, 4).map(m => m.question),
           source: 'offline_triage',
@@ -1190,18 +1265,21 @@
       }
 
       if (matches.length > 0) {
-        const msg = top.coverage >= 0.35
+        const msgEn = top.coverage >= 0.35
           ? top.answer
           : "I'm currently in Offline Mode and found related topics below. Tap one of the suggested questions or describe specific symptoms (e.g. headache, fever, seizure).";
+        const msgLoc = loc
+          ? (top.coverage >= 0.35 ? `${loc.kbPrefix}${top.answer}` : loc.partial)
+          : msgEn;
         const result = {
           ok: true,
           is_emergency: false,
           triage_level: 'unknown',
           label: 'Offline Suggestions',
-          response: msg,
-          answer: msg,
-          english_response: msg,
-          selected_lang: 'en',
+          response: msgLoc,
+          answer: msgLoc,
+          english_response: msgEn,
+          selected_lang: targetLang,
           translation_meta: translationMeta,
           matched_question: top.coverage >= 0.35 ? top.question : null,
           suggestions: matches.slice(0, 5).map(m => m.question),
@@ -1213,7 +1291,8 @@
         return result;
       }
 
-      const fallbackMsg = "I'm currently in Offline Mode and couldn't find an exact match in the local medical pack. Try simpler terms (e.g., 'migraine', 'seizure', 'stroke', 'fever'), or tap Emergency SOS if urgent.";
+      const fallbackEn = "I'm currently in Offline Mode and couldn't find an exact match in the local medical pack. Try simpler terms (e.g., 'migraine', 'seizure', 'stroke', 'fever'), or tap Emergency SOS if urgent.";
+      const fallbackMsg = loc ? loc.fallback : fallbackEn;
       const result = {
         ok: true,
         is_emergency: false,
@@ -1221,8 +1300,8 @@
         label: 'Offline Mode',
         response: fallbackMsg,
         answer: fallbackMsg,
-        english_response: fallbackMsg,
-        selected_lang: 'en',
+        english_response: fallbackEn,
+        selected_lang: targetLang,
         translation_meta: translationMeta,
         suggestions: [],
         source: 'offline_fallback',

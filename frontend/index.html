@@ -1226,25 +1226,99 @@ body {
   font-family: 'Noto Sans', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
-/* ── Language Selector in Topbar ── */
-#langSelect {
-  position: static;
+/* ── Unified Language Menu in Topbar ── */
+.lang-menu-wrap {
+  position: relative;
   flex-shrink: 0;
-  background: rgba(255,255,255,0.15);
-  border: 1.5px solid rgba(255,255,255,0.4);
+  margin-left: auto;
+  z-index: 1200;
+}
+.lang-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255,255,255,0.16);
+  border: 1.5px solid rgba(255,255,255,0.42);
   color: white;
-  border-radius: 8px;
-  padding: 6px 10px;
-  font-size: 0.85rem;
-  font-weight: 600;
+  border-radius: 999px;
+  padding: 5px 11px;
+  min-height: 34px;
+  font-size: 0.82rem;
+  font-weight: 700;
   cursor: pointer;
   outline: none;
   backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   transition: background 0.18s ease, transform 0.15s ease;
   font-family: 'Noto Sans', 'Segoe UI', Tahoma, sans-serif;
+  white-space: nowrap;
 }
-#langSelect option { background: #060000; color: white; }
-#langSelect:hover  { background: rgba(255,255,255,0.28); }
+.lang-menu-btn:hover { background: rgba(255,255,255,0.28); }
+.lang-menu-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 230px;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
+  padding: 6px;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+[data-theme="dark"] .lang-menu-dropdown {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #334155;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+.lang-menu-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  border-radius: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.lang-menu-item:hover { background: #f1f5f9; }
+[data-theme="dark"] .lang-menu-item:hover { background: #334155; }
+.lang-menu-item.active {
+  background: #eff6ff;
+  border-color: #3b82f6;
+  color: #1d4ed8;
+}
+[data-theme="dark"] .lang-menu-item.active {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: #60a5fa;
+  color: #93c5fd;
+}
+.lang-item-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lang-menu-item.active .lang-item-label::after {
+  content: '✓';
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.lang-item-sub {
+  font-size: 0.72rem;
+  opacity: 0.78;
+}
+#langSelect { display: none; }
 
 /* ── Emergency SOS Pulsing Glow ── */
 @keyframes sosGlow {
@@ -1561,11 +1635,7 @@ body.sidebar-open #sidebarOverlay {
     display: none !important;
   }
   .vitals-dashboard {
-    max-height: 42dvh;
-    overflow-y: auto;
-  }
-  .lang-pills-bar {
-    flex-shrink: 0 !important;
+    flex-shrink: 0;
   }
 }
 @media (max-width: 768px) and (max-height: 560px) {
@@ -1573,9 +1643,9 @@ body.sidebar-open #sidebarOverlay {
     max-height: 96px !important;
     padding: 6px 10px !important;
   }
-  .vitals-dashboard {
+  .vitals-dashboard[data-vitals-mode="pinned_slider"] {
     padding: 6px 10px !important;
-    max-height: 30dvh !important;
+    max-height: 36dvh !important;
   }
 }
 @media (max-width: 768px) {
@@ -1593,7 +1663,7 @@ body.sidebar-open #sidebarOverlay {
     gap: 4px !important;
     flex-shrink: 0 !important;
   }
-  #langSelect { font-size: 0.78rem; padding: 4px 7px; }
+  .lang-menu-btn { font-size: 0.76rem; padding: 4px 9px; min-height: 32px; }
   
   #galleryPanel.open {
     position: fixed !important;
@@ -1603,7 +1673,9 @@ body.sidebar-open #sidebarOverlay {
     z-index: 9000;
   }
   .gallery-grid { grid-template-columns: 1fr !important; }
-  .topbar { font-size: 1.1rem !important; padding: 8px 12px !important; }
+  .topbar { font-size: 1.05rem !important; padding: 6px 10px !important; min-height: 46px !important; }
+  .main-content { padding-top: 48px !important; }
+  .chat-section { height: calc(var(--vvh, 100dvh) - 48px) !important; }
 }
 
 /* Phase 3: Modern Auth Modals */
@@ -2116,84 +2188,81 @@ body {
 }
 
 /* =========================================================================
-   ASSAMESE TRANSLATION BRIDGE & UNIFIED CHAT INPUT CAPSULE STYLES
+   MOBILE CHAT TOOLBAR & UNIFIED INPUT CAPSULE STYLES
    ========================================================================= */
-.lang-pills-bar {
+.chat-toolbar-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 8px;
   padding: 4px 10px;
-  margin: 0 12px 6px 12px;
-  flex-wrap: wrap;
+  margin: 0 8px 4px 8px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
   user-select: none;
+  min-width: 0;
+  box-sizing: border-box;
 }
-
-.lang-pill-title {
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: var(--nb-text-muted, #64748b);
-  letter-spacing: 0.3px;
+.chat-toolbar-bar::-webkit-scrollbar { display: none; }
+.chat-toolbar-actions {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
 }
-
-.lang-pill {
+.nb-toolbar-btn {
   font-family: inherit;
   font-size: 0.78rem;
-  font-weight: 600;
-  padding: 3px 12px;
-  border-radius: 9999px;
-  border: 1px solid var(--nb-border, #e2e8f0);
-  background: rgba(241, 245, 249, 0.75);
-  color: var(--nb-text-secondary, #475569);
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  outline: none;
-  line-height: 1.4;
-}
-
-.lang-pill:hover {
-  background: #e2e8f0;
-  color: #1e293b;
-  transform: translateY(-1px);
-}
-
-.lang-pill.active {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-  color: #ffffff;
-  border-color: #2563eb;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
-}
-
-.detected-lang-badge {
-  font-size: 0.72rem;
   font-weight: 700;
-  padding: 2px 9px;
+  padding: 5px 12px;
+  min-height: 34px;
   border-radius: 9999px;
-  background: rgba(16, 185, 129, 0.12);
-  color: #059669;
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  margin-left: auto;
+  border: 1px solid #3b82f6;
+  background: rgba(239, 246, 255, 0.9);
+  color: #1d4ed8;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  animation: nb-pill-pop 0.25s ease-out;
+  white-space: nowrap;
+  transition: background 0.16s ease, transform 0.14s ease;
 }
-
-[data-theme="dark"] .lang-pill {
-  background: rgba(30, 41, 59, 0.7);
-  color: #cbd5e1;
-  border-color: rgba(255, 255, 255, 0.1);
+.nb-toolbar-btn:hover { background: #dbeafe; }
+.nb-toolbar-btn-end {
+  border-color: #059669;
+  background: #ecfdf5;
+  color: #065f46;
 }
-
-[data-theme="dark"] .lang-pill:hover {
-  background: rgba(51, 65, 85, 0.9);
-  color: #ffffff;
+.nb-toolbar-btn-end:hover { background: #d1fae5; }
+.nb-toolbar-btn-demo {
+  border-color: #7c3aed;
+  background: #f5f3ff;
+  color: #5b21b6;
 }
-
-[data-theme="dark"] .lang-pill.active {
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+[data-theme="dark"] .nb-toolbar-btn {
+  background: rgba(30, 58, 138, 0.35);
+  color: #93c5fd;
+  border-color: #60a5fa;
+}
+[data-theme="dark"] .nb-toolbar-btn-end {
+  background: rgba(6, 95, 70, 0.45);
+  color: #6ee7b7;
+  border-color: #10b981;
+}
+@media (max-width: 768px) {
+  .chat-toolbar-bar {
+    margin: 0 6px 3px 6px;
+    padding: 3px 4px;
+  }
+  .nb-toolbar-btn {
+    min-height: 36px;
+    padding: 5px 11px;
+    font-size: 0.76rem;
+  }
+}
   color: #ffffff;
   border-color: #3b82f6;
   box-shadow: 0 2px 10px rgba(59, 130, 246, 0.4);
@@ -3345,6 +3414,17 @@ body {
 /* ================================================================
    LIVE ESP VITALS MONITOR DASHBOARD
    ================================================================ */
+.vitals-popup-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 99980;
+}
+.vitals-popup-backdrop.active { display: block; }
+
 .vitals-dashboard {
   background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
   border-bottom: 1px solid #cbd5e1;
@@ -3356,6 +3436,115 @@ body {
   max-width: 100%;
   box-sizing: border-box;
   overflow-x: hidden;
+}
+/* Compact Default Mode (~36-42px single line pill strip) */
+.vitals-dashboard[data-vitals-mode="compact"] {
+  padding: 4px 10px !important;
+  min-height: 36px;
+}
+.vitals-dashboard[data-vitals-mode="compact"] .vitals-header {
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+  min-height: 28px;
+}
+.vitals-dashboard[data-vitals-mode="compact"] .vitals-title-group {
+  flex-wrap: nowrap !important;
+  min-width: 0 !important;
+  overflow: hidden;
+  gap: 6px !important;
+  font-size: 0.84rem;
+}
+.vitals-dashboard[data-vitals-mode="compact"] #vitalsDemoSecretTrigger {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.vitals-dashboard[data-vitals-mode="compact"] .vitals-badges {
+  flex-wrap: nowrap !important;
+  flex-shrink: 0;
+}
+.vitals-dashboard[data-vitals-mode="compact"] .vitals-full-only,
+.vitals-dashboard[data-vitals-mode="compact"] .vitals-popup-only,
+.vitals-dashboard[data-vitals-mode="compact"] .vitals-slider-only,
+.vitals-dashboard[data-vitals-mode="compact"] #vitalsCollapsibleBody {
+  display: none !important;
+}
+.vitals-dashboard[data-vitals-mode="popup"] .vitals-compact-only,
+.vitals-dashboard[data-vitals-mode="popup"] .vitals-slider-only,
+.vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-compact-only,
+.vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-popup-only {
+  display: none !important;
+}
+.vitals-dashboard[data-vitals-mode="compact"] .vitals-compact-only,
+.vitals-dashboard[data-vitals-mode="popup"] .vitals-popup-only,
+.vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-slider-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+/* Popup / Sheet Mode */
+.vitals-dashboard[data-vitals-mode="popup"] {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(94vw, 680px);
+  max-height: 86dvh;
+  overflow-y: auto;
+  border-radius: 18px;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+  z-index: 99985;
+  padding: 14px 16px;
+}
+.vitals-dashboard[data-vitals-mode="popup"] #vitalsCollapsibleBody,
+.vitals-dashboard[data-vitals-mode="pinned_slider"] #vitalsCollapsibleBody {
+  display: block !important;
+}
+/* Pinned Slider Mode (horizontal scrollable strip with visible Close button) */
+.vitals-dashboard[data-vitals-mode="pinned_slider"] {
+  max-height: 44dvh;
+  overflow-y: auto;
+}
+.vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 8px;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+}
+.vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-card {
+  flex: 0 0 auto;
+  min-width: 128px;
+  scroll-snap-align: start;
+}
+.vitals-menu-btn {
+  background: rgba(241, 245, 249, 0.9);
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  border-radius: 999px;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+[data-theme="dark"] .vitals-menu-btn {
+  background: #1e293b;
+  border-color: #475569;
+  color: #f8fafc;
+}
+.vitals-compact-glance {
+  font-size: 0.72rem !important;
+  padding: 2px 8px !important;
+  max-width: 155px;
 }
 [data-theme="dark"] .vitals-dashboard {
   background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
@@ -3699,11 +3888,16 @@ body {
   color: #fecaca;
 }
 @media (max-width: 768px) {
-  .vitals-dashboard { padding: 8px 10px; }
+  .vitals-dashboard[data-vitals-mode="pinned_slider"] { padding: 8px 10px; }
   .vitals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .vitals-rules-grid { grid-template-columns: 1fr; }
   .vitals-card-value { font-size: 0.96rem; }
   #vitalsPairingControls { width: 100%; }
+  .vitals-dashboard[data-vitals-mode="popup"] {
+    width: 95vw;
+    max-height: 88dvh;
+    padding: 12px;
+  }
 }
 
 /* Standardized Toast Feedback */
@@ -3740,12 +3934,37 @@ body {
     <button type="button" id="brandHomeBtn" class="topbar-brand-btn" onclick="returnToMainView()" aria-label="NEURO BUDDYY — Return to main view">
       <span data-i18n="brand">🧠 NEURO BUDDYY</span>
     </button>
-    <!-- Language Selector Dropdown -->
-    <select id="langSelect" aria-label="Select language / ভাষা বাছক / भाषा चुनें" title="Change language">
-      <option value="en">🌐 EN</option>
-      <option value="as">অ AS</option>
-      <option value="hi">अ HI</option>
-    </select>
+    <!-- Unified Language Selector Menu (Auto | EN | AS | HI) -->
+    <div id="langMenuWrap" class="lang-menu-wrap">
+      <button type="button" id="langMenuBtn" class="lang-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenuDropdown" aria-label="Change language / ভাষা বাছক / भाषा चुनें" title="Change language">
+        <span id="langMenuBtnLabel">🌐 Auto</span>
+        <span aria-hidden="true" style="font-size:0.68rem;opacity:0.85;">▾</span>
+      </button>
+      <div id="langMenuDropdown" class="lang-menu-dropdown" role="menu" aria-label="Language options" style="display:none;">
+        <button type="button" class="lang-menu-item active" role="menuitemradio" aria-checked="true" data-lang-option="auto">
+          <span class="lang-item-label">Auto</span>
+          <span class="lang-item-sub">English UI · Auto chat (EN/HI/AS)</span>
+        </button>
+        <button type="button" class="lang-menu-item" role="menuitemradio" aria-checked="false" data-lang-option="en">
+          <span class="lang-item-label">English (EN)</span>
+          <span class="lang-item-sub">Full interface &amp; chat in English</span>
+        </button>
+        <button type="button" class="lang-menu-item" role="menuitemradio" aria-checked="false" data-lang-option="as">
+          <span class="lang-item-label">অসমীয়া (Assamese)</span>
+          <span class="lang-item-sub">সম্পূৰ্ণ ইণ্টাৰফেচ আৰু চেট অসমীয়াত</span>
+        </button>
+        <button type="button" class="lang-menu-item" role="menuitemradio" aria-checked="false" data-lang-option="hi">
+          <span class="lang-item-label">हिन्दी (Hindi)</span>
+          <span class="lang-item-sub">पूरा इंटरफ़ेस और चैट हिन्दी में</span>
+        </button>
+      </div>
+      <select id="langSelect" aria-hidden="true" tabindex="-1">
+        <option value="auto">Auto</option>
+        <option value="en">🌐 EN</option>
+        <option value="as">অ AS</option>
+        <option value="hi">अ HI</option>
+      </select>
+    </div>
   </header>
 
   <div id="pwaInstallBanner" class="pwa-install-banner" style="display: none;" role="region" aria-label="Install NeuroBuddyy App">
@@ -8956,22 +9175,29 @@ async function requestResetCode() {
 
     <main class="chat-section">
       <!-- LIVE ESP SENSOR VITALS DASHBOARD -->
-      <section class="vitals-dashboard" id="vitalsDashboard" aria-label="Live ESP Sensor Monitor">
-        <div class="vitals-header">
+      <div id="vitalsPopupBackdrop" class="vitals-popup-backdrop" onclick="closeVitalsPanel()" aria-hidden="true"></div>
+      <section class="vitals-dashboard" id="vitalsDashboard" data-vitals-mode="compact" aria-label="Live ESP Sensor Monitor">
+        <div class="vitals-header" id="vitalsHeader">
           <div class="vitals-title-group">
             <span id="vitalsDemoSecretTrigger" onclick="registerDemoSecretTap()" style="cursor:default; user-select:none;" title="NEUROBUDDYY Live ESP Vitals">🩺 Live ESP Vitals</span>
-            <span class="vitals-pill vitals-pill-wait" id="vitalsStreamBadge">○ Waiting for ESP...</span>
-            <span class="vitals-pill vitals-pill-warn" id="vitalsGpsBadge">📍 GPS Offline (Fallback Mode)</span>
-            <span class="vitals-pill vitals-pill-wait" id="vitalUserBadge">👤 Guest</span>
+            <span class="vitals-pill vitals-pill-wait vitals-compact-only vitals-compact-glance" id="vitalsCompactGlance">● Standby</span>
+            <span class="vitals-pill vitals-pill-wait vitals-full-only" id="vitalsStreamBadge">○ Waiting for ESP...</span>
+            <span class="vitals-pill vitals-pill-warn vitals-full-only" id="vitalsGpsBadge">📍 GPS Offline (Fallback Mode)</span>
+            <span class="vitals-pill vitals-pill-wait vitals-full-only" id="vitalUserBadge">👤 Guest</span>
             <span class="vitals-pill vitals-pill-warn" id="vitalsDemoBadge" style="display:none;">🎬 DEMO MODE</span>
           </div>
           <div class="vitals-badges">
-            <span class="vitals-pill vitals-pill-live" id="vitalsAnalyzerBadge">✅ Normal</span>
-            <button type="button" class="vitals-toggle-btn" id="vitalsAskAiBtn" onclick="askAiAboutLiveVitals()" style="display:none;">🩺 Ask AI</button>
-            <button type="button" class="vitals-toggle-btn" id="vitalsFamilyToggleBtn" onclick="toggleFamilyContactPanel()">👪 Family</button>
-            <button type="button" class="vitals-toggle-btn" id="vitalsGuideToggleBtn" onclick="toggleVitalsGuide()">📖 Guide</button>
-            <button type="button" class="vitals-toggle-btn" id="vitalsRulesToggleBtn" onclick="toggleVitalsRulesLog()">📊 Rules &amp; Log</button>
-            <button type="button" class="vitals-toggle-btn" id="vitalsToggleBtn" onclick="toggleVitalsDashboard()">Hide</button>
+            <span class="vitals-pill vitals-pill-live vitals-full-only" id="vitalsAnalyzerBadge">✅ Normal</span>
+            <button type="button" class="vitals-toggle-btn vitals-full-only" id="vitalsAskAiBtn" onclick="askAiAboutLiveVitals()" style="display:none;">🩺 Ask AI</button>
+            <button type="button" class="vitals-toggle-btn vitals-full-only" id="vitalsFamilyToggleBtn" onclick="toggleFamilyContactPanel()">👪 Family</button>
+            <button type="button" class="vitals-toggle-btn vitals-full-only" id="vitalsGuideToggleBtn" onclick="toggleVitalsGuide()">📖 Guide</button>
+            <button type="button" class="vitals-toggle-btn vitals-full-only" id="vitalsRulesToggleBtn" onclick="toggleVitalsRulesLog()">📊 Rules &amp; Log</button>
+            <button type="button" class="vitals-toggle-btn vitals-popup-only" id="vitalsPinSliderBtn" onclick="pinVitalsSlider()" title="Pin live metrics strip at top">📌 Pin / Slider Mode</button>
+            <button type="button" class="vitals-toggle-btn vitals-popup-only" id="vitalsPopupCloseBtn" onclick="closeVitalsPanel()" aria-label="Close Live Vitals popup">✕ Close</button>
+            <button type="button" class="vitals-toggle-btn vitals-slider-only" id="vitalsSliderPopupBtn" onclick="openVitalsPopup()" title="Open detailed vitals popup">⋮ Sheet</button>
+            <button type="button" class="vitals-toggle-btn vitals-slider-only" id="vitalsSliderCloseBtn" onclick="closeVitalsPanel()" aria-label="Collapse Live Vitals slider">✕ Close</button>
+            <button type="button" class="vitals-toggle-btn" id="vitalsToggleBtn" onclick="toggleVitalsDashboard()" style="display:none;">Show</button>
+            <button type="button" class="vitals-menu-btn vitals-compact-only" id="vitalsMenuBtn" onclick="openVitalsPopup()" aria-label="Open Live ESP Vitals options" title="View Live Vitals, Pin Slider &amp; Pairing">⋮</button>
           </div>
         </div>
         <div id="vitalsCollapsibleBody">
@@ -9016,7 +9242,7 @@ async function requestResetCode() {
             <button type="button" id="vitalsRefreshBtn" class="vitals-toggle-btn" onclick="refreshVitalsNow()" style="display:none;">🔄 Refresh</button>
             <button type="button" id="vitalsUnlinkBtn" class="vitals-toggle-btn" onclick="unlinkPhysicalModel()" style="display:none;">Unlink</button>
           </div>
-          <div class="vitals-grid" id="vitalsMetricsGrid" style="display:none;">
+          <div class="vitals-grid" id="vitalsMetricsGrid" style="display:grid;">
             <div class="vitals-card">
               <span class="vitals-card-label">Heart Rate</span>
               <span class="vitals-card-value" id="vitalBpmValue">-- BPM</span>
@@ -9047,25 +9273,6 @@ async function requestResetCode() {
             </div>
           </div>
 
-          <div id="vitalsCountdownBanner" class="vitals-countdown-banner" style="display:none;" role="alert">
-            <span id="vitalsCountdownText">🚨 Critical vitals detected — Alerting family in <strong>10s</strong>...</span>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="vitals-reset-btn" id="vitalsCancelCountdownBtn" onclick="cancelVitalsSosCountdown()">Cancel False Alarm</button>
-            </div>
-          </div>
-
-          <div id="vitalsDoctorAlertBanner" class="vitals-doctor-alert" style="display:none;">
-            <span id="vitalsDoctorAlertText">🚨 Urgent UI Alert</span>
-            <div id="vitalsBannerActions" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-              <a id="vitalsCallFamilyLink" href="tel:" class="vitals-reset-btn" style="display:none; text-decoration:none; background:#2563eb;">📞 Call Family Now</a>
-              <a id="vitalsCall108Link" href="tel:108" class="vitals-reset-btn" style="display:none; text-decoration:none;">🚑 Call 108 Ambulance</a>
-              <a id="vitalsOfflineSmsLink" href="sms:" class="vitals-reset-btn" style="display:none; text-decoration:none; background:#059669;">💬 Offline GPS SMS</a>
-              <button type="button" class="vitals-reset-btn" id="vitalsBannerSosBtn" onclick="showEmergencyConfirmation()">🚨 Emergency SOS</button>
-              <button type="button" class="vitals-toggle-btn" onclick="if(typeof togglePatientList==='function')togglePatientList()">👤 Doctor</button>
-              <button type="button" class="vitals-toggle-btn" onclick="resetVitalsEmergencyState()">Dismiss</button>
-            </div>
-          </div>
-
           <div id="vitalsRulesLogPanel" class="vitals-rules-panel" style="display:none;">
             <div class="vitals-rules-grid">
               <div><strong>NEWS2 Normal:</strong> HR <span id="ruleBpmNormal">55–105 BPM</span> | Temp <span id="ruleTempNormal">&lt; 100.4°F (38.0°C)</span> | SpO2 ≥95%</div>
@@ -9084,6 +9291,25 @@ async function requestResetCode() {
             </div>
           </div>
         </div>
+
+        <div id="vitalsCountdownBanner" class="vitals-countdown-banner" style="display:none;" role="alert">
+          <span id="vitalsCountdownText">🚨 Critical vitals detected — Alerting family in <strong>10s</strong>...</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="vitals-reset-btn" id="vitalsCancelCountdownBtn" onclick="cancelVitalsSosCountdown()">Cancel False Alarm</button>
+          </div>
+        </div>
+
+        <div id="vitalsDoctorAlertBanner" class="vitals-doctor-alert" style="display:none;">
+          <span id="vitalsDoctorAlertText">🚨 Urgent UI Alert</span>
+          <div id="vitalsBannerActions" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <a id="vitalsCallFamilyLink" href="tel:" class="vitals-reset-btn" style="display:none; text-decoration:none; background:#2563eb;">📞 Call Family Now</a>
+            <a id="vitalsCall108Link" href="tel:108" class="vitals-reset-btn" style="display:none; text-decoration:none;">🚑 Call 108 Ambulance</a>
+            <a id="vitalsOfflineSmsLink" href="sms:" class="vitals-reset-btn" style="display:none; text-decoration:none; background:#059669;">💬 Offline GPS SMS</a>
+            <button type="button" class="vitals-reset-btn" id="vitalsBannerSosBtn" onclick="showEmergencyConfirmation()">🚨 Emergency SOS</button>
+            <button type="button" class="vitals-toggle-btn" onclick="if(typeof togglePatientList==='function')togglePatientList()">👤 Doctor</button>
+            <button type="button" class="vitals-toggle-btn" onclick="resetVitalsEmergencyState()">Dismiss</button>
+          </div>
+        </div>
       </section>
 
       <div class="top-typing-box" id="topTypingBox">
@@ -9100,21 +9326,17 @@ async function requestResetCode() {
         <div id="suggestionsList" role="listbox" aria-label="Question suggestions"></div>
       </div>
 
-      <!-- Language Bridge Manual Selector & Auto-Detection Indicator -->
-      <div class="lang-pills-bar" id="langPillsBar" role="radiogroup" aria-label="Translation Bridge Language">
-        <span class="lang-pill-title" title="Assamese Translation Bridge">🌐 Bridge:</span>
-        <button type="button" class="lang-pill active" id="pillLangAuto" data-lang="auto" onclick="setLanguageBridgePill('auto')">Auto</button>
-        <button type="button" class="lang-pill" id="pillLangAs" data-lang="as-IN" onclick="setLanguageBridgePill('as-IN')">অসমীয়া</button>
-        <button type="button" class="lang-pill" id="pillLangHi" data-lang="hi-IN" onclick="setLanguageBridgePill('hi-IN')">हिन्दी</button>
-        <button type="button" class="lang-pill" id="pillLangEn" data-lang="en-IN" onclick="setLanguageBridgePill('en-IN')">English</button>
-        <span id="detectedLangIndicator" class="detected-lang-badge" style="display: none;">অসমীয়া Auto</span>
-        <span id="aiModeStatusPill" class="ai-status-pill ai-status-online" role="status" aria-live="polite" title="AI Engine Connection Mode">
+      <!-- Decluttered Chat Control Toolbar (Unified Top-Right Language Switcher replaces bottom Bridge bar) -->
+      <div class="chat-toolbar-bar" id="chatToolbarBar" role="toolbar" aria-label="Chat Controls">
+        <span id="aiModeStatusPill" class="ai-status-pill ai-status-online" role="status" aria-live="polite" title="Connected to cloud AI backend (Offline Brain Ready fallback)">
           <span class="ai-status-dot" aria-hidden="true"></span>
-          <span id="aiModeStatusText">Online AI</span>
+          <span id="aiModeStatusText">Online</span>
         </span>
-        <button type="button" class="lang-pill" id="loopTriageStartBtn" title="Start structured Loop Triage symptom check" style="margin-left:auto; border-color:#3b82f6; color:#1d4ed8; font-weight:700;">🩺 Loop Triage</button>
-        <button type="button" class="lang-pill" id="endConsultationBtn" title="Finalize consultation & send family summary if moderate" style="display:none; border-color:#059669; background:#ecfdf5; color:#065f46; font-weight:700;">✅ End Consultation</button>
-        <button type="button" class="lang-pill" id="demoSimulateRecheckBtn" title="Judge Demo: Simulate 6h follow-up re-check" style="display:none; border-color:#7c3aed; background:#f5f3ff; color:#5b21b6; font-weight:700;">⏱️ Simulate 6h Follow-Up</button>
+        <div class="chat-toolbar-actions">
+          <button type="button" class="nb-toolbar-btn" id="loopTriageStartBtn" title="Start structured clinical symptom check">🩺 Symptom Check</button>
+          <button type="button" class="nb-toolbar-btn nb-toolbar-btn-end" id="endConsultationBtn" title="Finalize consultation &amp; send family summary if moderate" style="display:none;">✅ End Consultation</button>
+          <button type="button" class="nb-toolbar-btn nb-toolbar-btn-demo" id="demoSimulateRecheckBtn" title="Judge Demo: Simulate 6h follow-up re-check" style="display:none;">⏱️ Simulate 6h Follow-Up</button>
+        </div>
       </div>
 
       <div class="search-bar" id="chatSearchBar">
@@ -10092,14 +10314,16 @@ window.returnToMainView = returnToMainView;
         : null;
       const count = st && st.ready && st.totalQuestions ? st.totalQuestions : 0;
       textEl.textContent = count > 0
-        ? `Offline Brain Ready (${count.toLocaleString()} Q&As)`
-        : 'Offline Mode Active';
-      pill.title = 'Local OfflineEngine active (IndexedDB + inverted index)';
+        ? `Offline · ${count.toLocaleString()}`
+        : 'Offline';
+      pill.title = count > 0
+        ? `Offline Brain Ready (${count.toLocaleString()} Q&As) — Local OfflineEngine active (IndexedDB + inverted index)`
+        : 'Offline Brain Ready — Local OfflineEngine active (IndexedDB + inverted index)';
     } else {
       pill.classList.remove('ai-status-offline');
       pill.classList.add('ai-status-online');
-      textEl.textContent = 'Online AI';
-      pill.title = 'Connected to cloud AI backend';
+      textEl.textContent = 'Online';
+      pill.title = 'Connected to cloud AI backend (Offline Brain Ready fallback)';
     }
   }
   window.updateAiStatusPill = updateAiStatusPill;
@@ -10252,77 +10476,196 @@ window.returnToMainView = returnToMainView;
   }
 
 // ================================================================
-// ASSAMESE TRANSLATION BRIDGE - VOICE, PILL & SCRIPT CONTROLLER
+// UNIFIED LANGUAGE STORE (Single Source of Truth: auto | en | as | hi)
 // ================================================================
-window.activeBridgeLang = 'auto'; // 'auto' | 'as-IN' | 'hi-IN' | 'en-IN'
+(function initUnifiedLanguageStore() {
+  const STORAGE_KEY = 'nb_unified_lang';
+  const VALID_MODES = ['auto', 'en', 'as', 'hi'];
+  const BUTTON_LABELS = {
+    auto: '🌐 Auto',
+    en: '🌐 EN',
+    as: '🌐 অসমীয়া',
+    hi: '🌐 हिन्दी'
+  };
+  const PLACEHOLDERS = {
+    auto: 'Type in English, অসমীয়া or हिन्दी, or tap 🎙️...',
+    en: 'Type your health question in English...',
+    as: 'অসমীয়াত প্ৰশ্ন লিখক বা 🎙️ ক্লিক কৰি কওক...',
+    hi: 'हिन्दी में प्रश्न लिखें या 🎙️ बोलें...'
+  };
+
+  function normalizeMode(code) {
+    const raw = String(code || '').trim().toLowerCase();
+    if (raw === 'as' || raw === 'as-in' || raw === 'asm' || raw === 'assamese') return 'as';
+    if (raw === 'hi' || raw === 'hi-in' || raw === 'hin' || raw === 'hindi') return 'hi';
+    if (raw === 'en' || raw === 'en-in' || raw === 'en-us' || raw === 'english') return 'en';
+    return 'auto';
+  }
+
+  function detectInputLang(text) {
+    const str = String(text || '');
+    for (let i = 0; i < str.length; i++) {
+      const cp = str.charCodeAt(i);
+      if (cp >= 0x0980 && cp <= 0x09FF) return 'as';
+      if (cp >= 0x0900 && cp <= 0x097F) return 'hi';
+    }
+    const lower = str.toLowerCase();
+    if (/\b(jor|jwor|jur|lagise|lagiche|mur|mor|bikhai|bikh|bomi|bukut|bukur|sah\s+lobo|tumi|moi|kene|asa|ase|nomoskar)\b/.test(lower)) {
+      return 'as';
+    }
+    if (/\b(mujhe|mujhko|mera|meri|mere|bukhar|bukhaar|dard|sar\s*dard|sir\s*dard|khansi|khasi|chakkar|ulti|saans|saas|hai|hain|ho\s+gaya|tedha|behosh|namaste|madad)\b/.test(lower)) {
+      return 'hi';
+    }
+    return 'en';
+  }
+
+  function loadInitialMode() {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored && VALID_MODES.includes(stored)) return stored;
+      const legacy = localStorage.getItem('nb_lang');
+      if (legacy === 'as' || legacy === 'hi') return legacy;
+    } catch (_) {}
+    return 'auto';
+  }
+
+  let _mode = loadInitialMode();
+
+  function getMode() {
+    return _mode;
+  }
+
+  function getUiLang() {
+    return _mode === 'auto' ? 'en' : _mode;
+  }
+
+  function getApiSrcLang() {
+    return _mode === 'auto' ? undefined : _mode;
+  }
+
+  function resolveEffectiveLang(sampleText) {
+    if (_mode === 'as' || _mode === 'hi' || _mode === 'en') return _mode;
+    return detectInputLang(sampleText);
+  }
+
+  function syncDom() {
+    const uiLang = getUiLang();
+    window.activeBridgeLang = _mode === 'auto' ? 'auto' : (_mode === 'as' ? 'as-IN' : (_mode === 'hi' ? 'hi-IN' : 'en-IN'));
+    window.currentLang = uiLang;
+
+    const btnLabel = document.getElementById('langMenuBtnLabel');
+    if (btnLabel) btnLabel.textContent = BUTTON_LABELS[_mode] || BUTTON_LABELS.auto;
+
+    const sel = document.getElementById('langSelect');
+    if (sel) sel.value = _mode;
+
+    const speechSel = document.getElementById('speechLangSelect');
+    if (speechSel) {
+      speechSel.value = _mode === 'as' ? 'as-IN' : (_mode === 'hi' ? 'hi-IN' : (_mode === 'en' ? 'en-IN' : 'as-IN'));
+    }
+
+    document.querySelectorAll('#langMenuDropdown .lang-menu-item').forEach((item) => {
+      const isMatch = item.getAttribute('data-lang-option') === _mode;
+      item.classList.toggle('active', isMatch);
+      item.setAttribute('aria-checked', isMatch ? 'true' : 'false');
+    });
+
+    const input = document.getElementById('userInput');
+    if (input) {
+      input.placeholder = PLACEHOLDERS[_mode] || PLACEHOLDERS.auto;
+    }
+  }
+
+  function setMode(nextCode, options) {
+    const opts = options || {};
+    const normalized = normalizeMode(nextCode);
+    _mode = VALID_MODES.includes(normalized) ? normalized : 'auto';
+    const uiLang = getUiLang();
+    if (opts.persist !== false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, _mode);
+        localStorage.setItem('nb_lang', uiLang);
+      } catch (_) {}
+    }
+    syncDom();
+    if (typeof window.LC === 'object' && window.LC && typeof window.LC.setLanguage === 'function') {
+      window.LC.setLanguage(uiLang);
+    } else if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.lang = uiLang;
+    }
+    if (opts.broadcast !== false && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('nb:language-change', { detail: { mode: _mode, uiLang } }));
+    }
+    return _mode;
+  }
+
+  function closeLangMenu() {
+    const btn = document.getElementById('langMenuBtn');
+    const dd = document.getElementById('langMenuDropdown');
+    if (dd) dd.style.display = 'none';
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function bindLanguageMenuUI() {
+    syncDom();
+    const wrap = document.getElementById('langMenuWrap');
+    const btn = document.getElementById('langMenuBtn');
+    const dd = document.getElementById('langMenuDropdown');
+    if (btn && dd && !btn._nbBound) {
+      btn._nbBound = true;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = dd.style.display !== 'none';
+        dd.style.display = isOpen ? 'none' : 'flex';
+        btn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+      });
+      dd.querySelectorAll('.lang-menu-item').forEach((item) => {
+        item.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setMode(item.getAttribute('data-lang-option') || 'auto');
+          closeLangMenu();
+        });
+      });
+    }
+    if (typeof document !== 'undefined' && !document._nbLangDocBound) {
+      document._nbLangDocBound = true;
+      document.addEventListener('click', (e) => {
+        if (wrap && !wrap.contains(e.target)) closeLangMenu();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeLangMenu();
+      });
+    }
+  }
+
+  window.NBLanguage = {
+    STORAGE_KEY,
+    VALID_MODES,
+    getMode,
+    setMode,
+    getUiLang,
+    getApiSrcLang,
+    detectInputLang,
+    resolveEffectiveLang,
+    syncDom,
+    closeMenu: closeLangMenu
+  };
+
+  window.activeBridgeLang = _mode === 'auto' ? 'auto' : (_mode === 'as' ? 'as-IN' : (_mode === 'hi' ? 'hi-IN' : 'en-IN'));
+  window.setLanguageBridgePill = function setLanguageBridgePill(langCode) {
+    return setMode(langCode);
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindLanguageMenuUI);
+  } else {
+    bindLanguageMenuUI();
+  }
+})();
+
 let recognition = null;
 let isRecording = false;
 let _speechSilenceTimer = null;
-
-function setLanguageBridgePill(langCode) {
-  window.activeBridgeLang = langCode;
-  
-  // Update active pill UI
-  document.querySelectorAll('.lang-pill').forEach(btn => {
-    if (btn.getAttribute('data-lang') === langCode) {
-      btn.classList.add('active');
-    } else {
-      btn.classList.remove('active');
-    }
-  });
-
-  // Sync hidden select for backward compatibility
-  const langSel = document.getElementById('speechLangSelect');
-  if (langSel) {
-    langSel.value = langCode === 'auto' ? 'as-IN' : langCode;
-  }
-
-  // Update input placeholder & badge
-  const input = document.getElementById('userInput');
-  const badge = document.getElementById('detectedLangIndicator');
-  if (input) {
-    if (langCode === 'as-IN') {
-      input.placeholder = "অসমীয়াত প্ৰশ্ন লিখক বা 🎙️ ক্লিক কৰি কওক...";
-      if (badge) { badge.style.display = 'inline-flex'; badge.textContent = 'অসমীয়া'; }
-    } else if (langCode === 'hi-IN') {
-      input.placeholder = "हिन्दी में प्रश्न लिखें या 🎙️ बोलें...";
-      if (badge) { badge.style.display = 'inline-flex'; badge.textContent = 'हिन्दी'; }
-    } else if (langCode === 'en-IN') {
-      input.placeholder = "Type your health question in English...";
-      if (badge) { badge.style.display = 'none'; }
-    } else {
-      input.placeholder = "Type in অসমীয়া, Hindi or English, or click 🎙️ to speak...";
-      if (badge) { badge.style.display = 'none'; }
-    }
-  }
-}
-
-// Live script auto-detection as user types in #userInput (0 ms latency)
-document.addEventListener('DOMContentLoaded', function() {
-  const input = document.getElementById('userInput');
-  const badge = document.getElementById('detectedLangIndicator');
-  if (input) {
-    input.addEventListener('input', function() {
-      if (window.activeBridgeLang !== 'auto' || !badge) return;
-      const text = input.value;
-      let hasAsm = false, hasHi = false;
-      for (let i = 0; i < text.length; i++) {
-        const cp = text.charCodeAt(i);
-        if (cp >= 0x0980 && cp <= 0x09FF) hasAsm = true;
-        else if (cp >= 0x0900 && cp <= 0x097F) hasHi = true;
-      }
-      if (hasAsm) {
-        badge.style.display = 'inline-flex';
-        badge.textContent = 'অসমীয়া Detected';
-      } else if (hasHi) {
-        badge.style.display = 'inline-flex';
-        badge.textContent = 'हिन्दी Detected';
-      } else {
-        badge.style.display = 'none';
-      }
-    });
-  }
-});
 
 function toggleMicrophone() {
   const micBtn = document.getElementById('micBtn');
@@ -10494,7 +10837,7 @@ function toggleMicrophone() {
     if (isGreeting) {
       const greetingMsg = document.createElement("div");
       greetingMsg.className = "bot-msg";
-      const lang = window.activeBridgeLang || window.currentLang || 'en';
+      const lang = (window.NBLanguage && window.NBLanguage.resolveEffectiveLang(userText)) || 'en';
       const greetText = (typeof TRANSLATIONS !== 'undefined' && TRANSLATIONS['greeting_response'] && (TRANSLATIONS['greeting_response'][lang] || TRANSLATIONS['greeting_response']['en'])) ||
         "👋 Hello! I am NeuroBuddyy.AI. Please describe your health symptoms or ask a medical question!";
       greetingMsg.textContent = greetText;
@@ -10506,7 +10849,8 @@ function toggleMicrophone() {
 
     if (window.LoopTriage && typeof window.LoopTriage.onChatSubmit === 'function') {
       try {
-        const triageOutcome = await window.LoopTriage.onChatSubmit(userText);
+        const activeMode = window.NBLanguage ? window.NBLanguage.getMode() : 'auto';
+        const triageOutcome = await window.LoopTriage.onChatSubmit(userText, activeMode);
         if (triageOutcome && triageOutcome.handled) {
           chatWindow.scrollTop = chatWindow.scrollHeight;
           window._isSendingMessage = false;
@@ -10565,13 +10909,14 @@ function toggleMicrophone() {
       history: history.slice(-6),
       neuroscore: neuroscore,
       vitals: vitals,
-      language: window.activeBridgeLang || window.currentLang || 'auto'
+      language: (window.NBLanguage ? window.NBLanguage.getMode() : (window.activeBridgeLang || window.currentLang || 'auto'))
     };
   }
 
     try {
       let data = null;
-      const selectedLang = window.activeBridgeLang || 'auto';
+      const unifiedMode = window.NBLanguage ? window.NBLanguage.getMode() : 'auto';
+      const apiSrcLang = window.NBLanguage ? window.NBLanguage.getApiSrcLang() : undefined;
 
       if (!navigator.onLine) {
         clearTimeout(slowTimer);
@@ -10579,7 +10924,7 @@ function toggleMicrophone() {
         updateAiStatusPill('offline');
         const engine = await ensureOfflineEngineReady();
         if (!engine) throw new Error('Offline engine unavailable');
-        data = engine.answer(userText);
+        data = engine.answer(userText, unifiedMode);
       } else {
         try {
           const response = await fetchWithTimeout(`${BACKEND_URL}/api/chat`, {
@@ -10588,7 +10933,7 @@ function toggleMicrophone() {
             signal: fetchCtrl ? fetchCtrl.signal : undefined,
             body: JSON.stringify({
               text: userText,
-              src_lang: selectedLang === 'auto' ? undefined : selectedLang,
+              src_lang: apiSrcLang,
               context: priorChatContext
             })
           }, BACKEND_TIMEOUT_MS);
@@ -10608,7 +10953,7 @@ function toggleMicrophone() {
           updateAiStatusPill('offline');
           const engine = await ensureOfflineEngineReady();
           if (!engine) throw backendErr;
-          data = engine.answer(userText);
+          data = engine.answer(userText, unifiedMode);
         }
       }
 
@@ -13154,10 +13499,13 @@ class LanguageController {
   }
 
   init() {
-    const saved = localStorage.getItem(this.storageKey) || 'en';
-    const sel   = document.getElementById('langSelect');
-    if (sel) sel.value = saved;
-    this.setLanguage(saved);
+    const unifiedUiLang = (window.NBLanguage && typeof window.NBLanguage.getUiLang === 'function')
+      ? window.NBLanguage.getUiLang()
+      : (localStorage.getItem(this.storageKey) || 'en');
+    this.setLanguage(unifiedUiLang);
+    if (window.NBLanguage && typeof window.NBLanguage.syncDom === 'function') {
+      window.NBLanguage.syncDom();
+    }
   }
 
   setLanguage(lang) {
@@ -13165,6 +13513,9 @@ class LanguageController {
     this.currentLang = lang;
     localStorage.setItem(this.storageKey, lang);
     this.applyTranslations();
+    if (window.NBLanguage && typeof window.NBLanguage.syncDom === 'function') {
+      window.NBLanguage.syncDom();
+    }
     document.documentElement.lang = lang;
     console.log(`🌐 Language switched to: ${lang}`);
   }
@@ -13198,16 +13549,29 @@ class LanguageController {
 
 // ── Boot Language Controller after DOM is ready ──
 const LC = new LanguageController();
+window.LC = LC;
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
     LC.init();
     const sel = document.getElementById('langSelect');
-    if (sel) sel.addEventListener('change', e => LC.setLanguage(e.target.value));
+    if (sel) sel.addEventListener('change', e => {
+      if (window.NBLanguage && typeof window.NBLanguage.setMode === 'function') {
+        window.NBLanguage.setMode(e.target.value);
+      } else {
+        LC.setLanguage(e.target.value);
+      }
+    });
   });
 } else {
   LC.init();
   const sel = document.getElementById('langSelect');
-  if (sel) sel.addEventListener('change', e => LC.setLanguage(e.target.value));
+  if (sel) sel.addEventListener('change', e => {
+    if (window.NBLanguage && typeof window.NBLanguage.setMode === 'function') {
+      window.NBLanguage.setMode(e.target.value);
+    } else {
+      LC.setLanguage(e.target.value);
+    }
+  });
 }
 
 
@@ -16040,6 +16404,25 @@ function callAmbulanceNow() {
       }
     }
 
+    const glanceEl = document.getElementById('vitalsCompactGlance');
+    if (glanceEl) {
+      const bpmGlance = (!isDisconnected && displayReading.finger && displayReading.bpm > 0) ? `${displayReading.bpm} BPM` : '-- BPM';
+      const tempGlance = (tempF !== null && !isDisconnected) ? `${tempF.toFixed(1)}°F` : '--°F';
+      if (isDisconnected) {
+        glanceEl.className = 'vitals-pill vitals-pill-wait vitals-compact-only vitals-compact-glance';
+        glanceEl.textContent = '○ Disconnected';
+      } else if (analysis.confirmedLevel >= 2) {
+        glanceEl.className = 'vitals-pill vitals-pill-danger vitals-compact-only vitals-compact-glance';
+        glanceEl.textContent = `🚨 L${analysis.confirmedLevel} · ${bpmGlance}`;
+      } else if (analysis.confirmedLevel === 1) {
+        glanceEl.className = 'vitals-pill vitals-pill-warn vitals-compact-only vitals-compact-glance';
+        glanceEl.textContent = `⚠️ L1 · ${tempGlance}`;
+      } else {
+        glanceEl.className = 'vitals-pill vitals-pill-live vitals-compact-only vitals-compact-glance';
+        glanceEl.textContent = `● ${bpmGlance} · ${tempGlance}`;
+      }
+    }
+
     const tempStatusEl = document.getElementById('vitalTempStatus');
     if (tempStatusEl) {
       if (isDisconnected) {
@@ -16251,6 +16634,55 @@ function callAmbulanceNow() {
     }
   }
 
+  const VITALS_VIEW_MODES = ['compact', 'popup', 'pinned_slider'];
+  const VITALS_VIEW_MODE_KEY = 'nb_vitals_view_mode';
+
+  function getVitalsViewMode() {
+    try {
+      const saved = localStorage.getItem(VITALS_VIEW_MODE_KEY);
+      if (saved && VITALS_VIEW_MODES.includes(saved)) return saved;
+    } catch (_) {}
+    return 'compact';
+  }
+
+  function applyVitalsViewMode(mode, persist = true) {
+    const cleanMode = VITALS_VIEW_MODES.includes(mode) ? mode : 'compact';
+    if (persist) {
+      try { localStorage.setItem(VITALS_VIEW_MODE_KEY, cleanMode); } catch (_) {}
+    }
+    const dash = document.getElementById('vitalsDashboard');
+    const backdrop = document.getElementById('vitalsPopupBackdrop');
+    const body = document.getElementById('vitalsCollapsibleBody');
+    const btn = document.getElementById('vitalsToggleBtn');
+    if (dash && typeof dash.setAttribute === 'function') {
+      dash.setAttribute('data-vitals-mode', cleanMode);
+    }
+    if (backdrop && backdrop.classList) {
+      backdrop.classList.toggle('active', cleanMode === 'popup');
+    }
+    if (body && body.style) {
+      body.style.display = cleanMode === 'compact' ? 'none' : 'block';
+    }
+    if (btn) {
+      btn.textContent = cleanMode === 'compact' ? 'Show' : 'Hide';
+    }
+    return cleanMode;
+  }
+
+  globalScope.getVitalsViewMode = getVitalsViewMode;
+  globalScope.setVitalsViewMode = function setVitalsViewMode(mode) {
+    return applyVitalsViewMode(mode, true);
+  };
+  globalScope.openVitalsPopup = function openVitalsPopup() {
+    return applyVitalsViewMode('popup', true);
+  };
+  globalScope.pinVitalsSlider = function pinVitalsSlider() {
+    return applyVitalsViewMode('pinned_slider', true);
+  };
+  globalScope.closeVitalsPanel = function closeVitalsPanel() {
+    return applyVitalsViewMode('compact', true);
+  };
+
   function initDemoModeFromUrl() {
     if (typeof window === 'undefined' || !window.location) return;
     try {
@@ -16259,6 +16691,7 @@ function callAmbulanceNow() {
       if (demoParam === '1' || demoParam === 'true') {
         const panel = document.getElementById('vitalsDemoPanel');
         if (panel) panel.style.display = 'flex';
+        applyVitalsViewMode('pinned_slider', false);
       }
     } catch (_) {}
   }
@@ -16308,12 +16741,16 @@ function callAmbulanceNow() {
     const panel = document.getElementById('vitalsDemoPanel');
     const body = document.getElementById('vitalsCollapsibleBody');
     const togBtn = document.getElementById('vitalsToggleBtn');
+    const nextOpen = panel ? panel.style.display === 'none' : true;
+    if (nextOpen && getVitalsViewMode() === 'compact') {
+      applyVitalsViewMode('popup', false);
+    }
     if (body && body.style.display === 'none') {
       body.style.display = 'block';
       if (togBtn) togBtn.textContent = 'Hide';
     }
     if (!panel) return;
-    panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+    panel.style.display = nextOpen ? 'flex' : 'none';
   };
 
   globalScope.toggleFamilyContactPanel = function toggleFamilyContactPanel() {
@@ -16476,12 +16913,8 @@ function callAmbulanceNow() {
   };
 
   globalScope.toggleVitalsDashboard = function toggleVitalsDashboard() {
-    const body = document.getElementById('vitalsCollapsibleBody');
-    const btn = document.getElementById('vitalsToggleBtn');
-    if (!body || !btn) return;
-    const isHidden = body.style.display === 'none';
-    body.style.display = isHidden ? 'block' : 'none';
-    btn.textContent = isHidden ? 'Hide' : 'Show';
+    const curMode = getVitalsViewMode();
+    applyVitalsViewMode(curMode === 'compact' ? 'pinned_slider' : 'compact', true);
   };
 
   globalScope.toggleVitalsRulesLog = function toggleVitalsRulesLog() {
@@ -16583,23 +17016,13 @@ function callAmbulanceNow() {
 
   function initMobileVitalsViewportGuard() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    const collapseVitalsBody = () => {
-      if (window.innerWidth > 768) return;
-      const body = document.getElementById('vitalsCollapsibleBody');
-      const btn = document.getElementById('vitalsToggleBtn');
-      const alertBanner = document.getElementById('vitalsDoctorAlertBanner');
-      if (!body || !btn) return;
-      if (alertBanner && alertBanner.style.display !== 'none') return;
-      body.style.display = 'none';
-      btn.textContent = 'Show';
-    };
-    if (window.innerWidth <= 768 && !getLinkedDevice()) {
-      collapseVitalsBody();
-    }
+    applyVitalsViewMode(getVitalsViewMode(), false);
     const chatInp = document.getElementById('userInput');
-    if (chatInp) {
+    if (chatInp && typeof chatInp.addEventListener === 'function') {
       chatInp.addEventListener('focus', () => {
-        collapseVitalsBody();
+        if (getVitalsViewMode() === 'popup') {
+          applyVitalsViewMode('compact', true);
+        }
       });
     }
   }
