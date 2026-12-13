@@ -2884,13 +2884,15 @@ def claim_vitals_device():
     return jsonify(result), status
 
 
+@app.route('/api/webrtc-config', methods=['GET'])
 @app.route('/api/rtc-config', methods=['GET'])
 @optional_firebase_auth
 def get_rtc_config():
-    """Return WebRTC ICE server config (Google STUN defaults + optional env TURN relay)."""
+    """Return WebRTC ICE server config (Google multi-STUN defaults + optional env TURN relay)."""
     ice_servers = [
         {"urls": "stun:stun.l.google.com:19302"},
         {"urls": "stun:stun1.l.google.com:19302"},
+        {"urls": "stun:stun2.l.google.com:19302"},
     ]
     turn_url = os.getenv("TURN_URL", "").strip()
     if turn_url:

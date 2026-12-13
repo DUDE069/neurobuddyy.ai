@@ -4113,15 +4113,30 @@ body {
   <div class="modal-content" style="max-width: 800px; background: #1f2937;">
     
     <!-- Call Header -->
-    <div style="background: #374151; padding: 15px; border-radius: 10px 10px 0 0; display: flex; justify-content: space-between; align-items: center;">
+    <div style="background: #374151; padding: 15px; border-radius: 10px 10px 0 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
       <div>
         <h3 style="color: white; margin: 0;" id="activeCallTitle">Active Call</h3>
         <p style="color: #9ca3af; margin: 5px 0 0 0; font-size: 0.9rem;" id="callDuration">00:00</p>
       </div>
-      <div style="background: #ef4444; padding: 8px 15px; border-radius: 20px;">
-        <span style="color: white; font-weight: bold;">🟢 LIVE</span>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="nbCallQualityBadge" style="background:#10b981;color:#ffffff;padding:6px 12px;border-radius:999px;font-size:0.78rem;font-weight:700;">HD Video</span>
+        <div style="background: #ef4444; padding: 8px 15px; border-radius: 20px;">
+          <span style="color: white; font-weight: bold;">🟢 LIVE</span>
+        </div>
       </div>
     </div>
+
+    <!-- Adaptive Weak-Network Banner -->
+    <div id="nbAdaptiveNetworkBanner" style="display:none;background:#fef3c7;color:#92400e;padding:10px 14px;font-size:0.82rem;font-weight:600;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #fde68a;">
+      <span>⚠️ Weak mobile network detected — switched to Audio-Only Mode to keep voice crystal clear</span>
+      <button id="nbRestoreVideoBtn" type="button" onclick="if(typeof nbRestoreCallVideo==='function') nbRestoreCallVideo();" style="padding:5px 10px;background:#2563eb;color:#ffffff;border:none;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;flex-shrink:0;">Restore Video</button>
+    </div>
+
+    <!-- Collapsible Doctor Clinical Brief Drawer -->
+    <details id="nbCallPatientBriefDrawer" style="display:none;background:#f8fafc;color:#0f172a;padding:10px 14px;border-bottom:1px solid #cbd5e1;" open>
+      <summary style="cursor:pointer;font-weight:700;font-size:0.84rem;color:#1e3a8a;">📋 Patient Clinical Brief (Pre-Call Summary)</summary>
+      <div id="nbCallPatientBriefBody" style="margin-top:8px;"></div>
+    </details>
     
     <!-- Video Container -->
     <div style="position: relative; background: #111827; padding: 20px; min-height: 400px;">
@@ -4156,6 +4171,12 @@ body {
       <button id="videoBtn" class="video-call-toggle-btn" onclick="toggleVideo()" title="Turn Camera Off" aria-label="Turn Camera Off"
         style="display: none; padding: 15px 20px; background: #6b7280; color: white; border: none; border-radius: 50%; width: 60px; height: 60px; cursor: pointer; font-size: 1.5rem;">
        📹
+      </button>
+
+      <!-- 1-Tap Audio-Only Low Data Mode -->
+      <button id="nbActiveCallAudioOnlyBtn" type="button" onclick="if(typeof nbToggleAudioOnlyMode==='function') nbToggleAudioOnlyMode();" title="Toggle Audio-Only Mode (Low Data)" aria-label="Toggle Audio-Only Mode (Low Data)" aria-pressed="false"
+        style="padding: 10px 14px; background: #4b5563; color: white; border: none; border-radius: 999px; cursor: pointer; font-size: 0.82rem; font-weight: 700;">
+        📶 Audio-Only (Low Data)
       </button>
       
       <!-- End Call Button -->
@@ -14199,6 +14220,16 @@ window.toggleHospitalModalMobileSafe = function() {
 </script>
 <script src="/js/ocr_report.js"></script>
 <script src="/js/loop_triage.js"></script>
+<script>
+window._nbGetWebRTCContext = function () {
+  return {
+    peer: typeof peer !== 'undefined' ? peer : null,
+    currentCall: typeof currentCall !== 'undefined' ? currentCall : null,
+    localStream: typeof localStream !== 'undefined' ? localStream : null
+  };
+};
+</script>
+<script src="/js/teleconsult_upgrade.js"></script>
 <script>
 /* FEATURE 3 provided cleanly by /js/ocr_report.js */
 
