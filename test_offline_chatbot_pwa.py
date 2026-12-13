@@ -270,7 +270,7 @@ assert.ok(typoSug.suggestions.some(s => s.toLowerCase().includes('alzheimer')));
         sw_text = (REPO_ROOT / "frontend" / "sw.js").read_text(encoding="utf-8")
         legacy_sw_text = (REPO_ROOT / "frontend" / "service-worker.js").read_text(encoding="utf-8")
         self.assertEqual(sw_text, legacy_sw_text)
-        self.assertIn("const CACHE_VERSION = '3.1.2';", sw_text)
+        self.assertRegex(sw_text, r"const CACHE_VERSION = '3\.1\.\d+';")
         self.assertIn("META_NETWORK_TIMEOUT_MS", sw_text)
         for token in ["/index.html", "/offline_engine.js", "/offline_qa_pack.json", "/offline_pack_meta.json", "/manifest.json", "2500"]:
             self.assertIn(token, sw_text)

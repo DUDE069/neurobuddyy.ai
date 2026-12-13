@@ -7,7 +7,7 @@ import hmac
 import html as _html
 import json
 import random
-from datetime import datetime
+from datetime import datetime, timezone
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -15,6 +15,7 @@ import requests
 import os
 import re
 import sys
+import threading
 import time
 import hashlib
 import uuid
@@ -3029,6 +3030,183 @@ def vitals_family_alert():
     return jsonify({
         'success': True,
         'level': level,
+        'email_status': res.get('status', 'failed'),
+        'cooldown_remaining_s': 0,
+    })
+
+
+_triage_summary_lock = threading.Lock()
+_triage_sent_sessions: Dict[str, float] = {}
+_triage_email_cooldowns: Dict[tuple, float] = {}
+TRIAGE_FAMILY_COOLDOWN_SECONDS = 300
+
+
+def send_triage_family_summary_email(
+    family_email: str,
+    patient_name: str,
+    chief_symptom: str,
+    severity: str,
+    duration: str,
+    disposition: str,
+    monitoring_steps: List[str],
+    timestamp_str: str,
+    temperature: Optional[str] = None,
+    associated_flags: Optional[List[str]] = None,
+    urgency: str = 'routine',
+) -> Dict[str, str]:
+    """Send a structured clinical consultation summary to the patient's family email."""
+    if not GMAIL_SENDER or not GMAIL_APP_PASSWORD:
+        return {'status': 'skipped_smtp_unconfigured'}
+    try:
+        is_urgent = (urgency == 'urgent') or (disposition == 'severe')
+        msg = MIMEMultipart('alternative')
+        msg['From'] = GMAIL_SENDER
+        msg['To'] = family_email
+        if is_urgent:
+            msg['Subject'] = f'🚨 URGENT NEUROBUDDYY Triage Escalation — {patient_name}'
+            heading = '🚨 NEUROBUDDYY.AI — Urgent Symptom Escalation'
+            banner_color = '#b91c1c'
+        else:
+            msg['Subject'] = f'🩺 NEUROBUDDYY Care Summary — {patient_name} ({chief_symptom})'
+            heading = '🩺 NEUROBUDDYY.AI — Consultation & Home Monitoring Summary'
+            banner_color = '#1d4ed8'
+
+        steps_html = ''.join(
+            f'<li>{_html.escape(str(step))}</li>' for step in (monitoring_steps or [])
+        ) or '<li>Continue rest, hydration, and regular symptom checks.</li>'
+        flags_text = ', '.join(str(f) for f in (associated_flags or [])) or 'None reported'
+        temp_line = (
+            f'<p><strong>Temperature:</strong> {_html.escape(str(temperature))}</p>'
+            if temperature
+            else ''
+        )
+
+        html_body = f"""
+        <html><body style="font-family:Segoe UI,Arial,sans-serif;color:#1e293b;">
+            <h2 style="color:{banner_color};">{heading}</h2>
+            <p><strong>Patient:</strong> {_html.escape(str(patient_name or 'Patient'))}</p>
+            <p><strong>Chief Symptom:</strong> {_html.escape(str(chief_symptom or 'Symptom check'))}</p>
+            <p><strong>Severity / Disposition:</strong> {_html.escape(str(severity or disposition))} ({_html.escape(str(disposition))})</p>
+            <p><strong>Duration:</strong> {_html.escape(str(duration or 'Not specified'))}</p>
+            {temp_line}
+            <p><strong>Associated Flags:</strong> {_html.escape(flags_text)}</p>
+            <p><strong>Home Monitoring Steps:</strong></p>
+            <ul>{steps_html}</ul>
+            <p><strong>Recorded At:</strong> {_html.escape(str(timestamp_str))}</p>
+            <p style="font-size:12px;color:#64748b;"><em>Sent by NEUROBUDDYY.AI Loop Triage. Seek urgent medical care or dial 108 if symptoms worsen.</em></p>
+        </body></html>
+        """
+        msg.attach(MIMEText(html_body, 'html'))
+        with smtplib.SMTP('smtp.gmail.com', 587, timeout=10) as server:
+            server.starttls()
+            server.login(GMAIL_SENDER, GMAIL_APP_PASSWORD)
+            server.send_message(msg)
+        return {'status': 'sent'}
+    except Exception:
+        return {'status': 'failed'}
+
+
+@app.route('/api/triage/family-summary', methods=['POST'])
+@limiter.limit("20 per minute")
+@optional_firebase_auth
+def triage_family_summary():
+    data = request.get_json(silent=True) or {}
+    session_id = str(data.get('sessionId') or '').strip()[:128]
+    patient_name = str(data.get('patientName') or 'Patient').strip()[:120]
+    family_email = str(data.get('familyEmail') or '').strip()[:160]
+    chief_symptom = str(data.get('chiefSymptom') or 'Health check').strip()[:120]
+    severity = str(data.get('severity') or 'moderate').strip()[:40]
+    duration = str(data.get('duration') or 'Not specified').strip()[:80]
+    temperature = data.get('temperature')
+    associated_flags = data.get('associatedFlags') if isinstance(data.get('associatedFlags'), list) else []
+    disposition = str(data.get('disposition') or 'moderate').strip().lower()
+    monitoring_steps = data.get('homeMonitoringSteps') if isinstance(data.get('homeMonitoringSteps'), list) else []
+    timestamp_str = str(data.get('timestamp') or datetime.now(timezone.utc).isoformat()).strip()[:64]
+    urgency = str(data.get('urgency') or ('urgent' if disposition == 'severe' else 'routine')).strip().lower()
+    demo_mode = bool(data.get('demoMode', False))
+
+    if demo_mode:
+        return jsonify({
+            'success': True,
+            'demo_mode': True,
+            'sessionId': session_id,
+            'disposition': disposition,
+            'urgency': urgency,
+            'email_status': 'demo_simulated',
+            'cooldown_remaining_s': 0,
+        })
+
+    if disposition == 'mild' and urgency != 'urgent':
+        return jsonify({
+            'success': True,
+            'sessionId': session_id,
+            'disposition': disposition,
+            'urgency': urgency,
+            'email_status': 'skipped_mild',
+            'cooldown_remaining_s': 0,
+        })
+
+    if not family_email or '@' not in family_email:
+        return jsonify({
+            'success': True,
+            'sessionId': session_id,
+            'disposition': disposition,
+            'urgency': urgency,
+            'email_status': 'skipped_no_email',
+            'cooldown_remaining_s': 0,
+        })
+
+    now_ts = time.time()
+    urgency_bucket = 'urgent' if (urgency == 'urgent' or disposition == 'severe') else 'routine'
+    dedupe_key = f"{session_id}:{urgency_bucket}" if session_id else ''
+    cooldown_key = (family_email.lower(), urgency_bucket)
+
+    with _triage_summary_lock:
+        if dedupe_key and dedupe_key in _triage_sent_sessions:
+            return jsonify({
+                'success': True,
+                'sessionId': session_id,
+                'disposition': disposition,
+                'urgency': urgency_bucket,
+                'email_status': 'deduped_session',
+                'cooldown_remaining_s': 0,
+            })
+
+        last_sent = _triage_email_cooldowns.get(cooldown_key)
+        if last_sent is not None:
+            elapsed = now_ts - last_sent
+            if elapsed < TRIAGE_FAMILY_COOLDOWN_SECONDS:
+                return jsonify({
+                    'success': True,
+                    'sessionId': session_id,
+                    'disposition': disposition,
+                    'urgency': urgency_bucket,
+                    'email_status': 'cooldown_active',
+                    'cooldown_remaining_s': max(1, int(TRIAGE_FAMILY_COOLDOWN_SECONDS - elapsed)),
+                })
+
+        if dedupe_key:
+            _triage_sent_sessions[dedupe_key] = now_ts
+        _triage_email_cooldowns[cooldown_key] = now_ts
+
+    res = send_triage_family_summary_email(
+        family_email=family_email,
+        patient_name=patient_name,
+        chief_symptom=chief_symptom,
+        severity=severity,
+        duration=duration,
+        disposition=disposition,
+        monitoring_steps=[str(s) for s in monitoring_steps[:8]],
+        timestamp_str=timestamp_str,
+        temperature=str(temperature) if temperature is not None else None,
+        associated_flags=[str(f) for f in associated_flags[:10]],
+        urgency=urgency_bucket,
+    )
+    return jsonify({
+        'success': True,
+        'sessionId': session_id,
+        'disposition': disposition,
+        'urgency': urgency_bucket,
         'email_status': res.get('status', 'failed'),
         'cooldown_remaining_s': 0,
     })

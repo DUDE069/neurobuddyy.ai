@@ -8,10 +8,10 @@
 //  - Pass-through: POST / cross-origin APIs (Firebase, Render, PeerJS, Fast2SMS)
 // ============================================================
 
-const CACHE_VERSION = '3.1.2'; // Supersedes legacy shell cache v2.6.2
-const SHELL_CACHE = `neurobuddyy-shell-v3-1-2`;
-const PACK_CACHE  = `neurobuddyy-pack-v3-1-2`;
-const API_CACHE   = `neurobuddyy-api-v3-1-2`;
+const CACHE_VERSION = '3.1.3'; // Supersedes legacy shell cache v2.6.2 & v3.1.2
+const SHELL_CACHE = `neurobuddyy-shell-v3-1-3`;
+const PACK_CACHE  = `neurobuddyy-pack-v3-1-3`;
+const API_CACHE   = `neurobuddyy-api-v3-1-3`;
 const ACTIVE_CACHES = new Set([SHELL_CACHE, PACK_CACHE, API_CACHE]);
 
 const SHELL_ASSETS = [
@@ -22,6 +22,7 @@ const SHELL_ASSETS = [
   '/js/hospital_locator.js',
   '/js/emergency_sos.js',
   '/js/ocr_report.js',
+  '/js/loop_triage.js',
   '/offline_engine.js',
   '/manifest.json',
   '/images/neurobuddyy-logo.png'
