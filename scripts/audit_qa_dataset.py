@@ -42,9 +42,17 @@ TOP_20_INTENTS = {
 }
 
 
+def _natural_sort_key(path: Path) -> tuple[Any, ...]:
+    parts = re.split(r"(\d+)", path.name.lower())
+    return tuple(int(p) if p.isdigit() else p for p in parts)
+
+
 def audit_datasets(repo_root: Path) -> dict[str, Any]:
     backend_dir = repo_root / "backend" / "data"
     api_dir = repo_root / "api" / "data"
+
+    qa_paths = sorted(backend_dir.glob("category*_questions.json"), key=_natural_sort_key)
+    qa_files = [p.name for p in qa_paths]
 
     total_entries = 0
     empty_fields: list[tuple[str, Any, str]] = []
@@ -56,7 +64,7 @@ def audit_datasets(repo_root: Path) -> dict[str, Any]:
     seen_norm_q: dict[str, str] = {}
     all_questions_lower: list[str] = []
 
-    for fn in QA_FILES:
+    for fn in qa_files:
         b_path = backend_dir / fn
         a_path = api_dir / fn
         b_raw = b_path.read_text(encoding="utf-8")

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 import json
 from pathlib import Path
+import re
 import shutil
 from typing import Any
 
@@ -16,9 +17,15 @@ QA_CATEGORY_FILES = [
     "category2_questions.json",
     "category3_questions.json",
     "category4_questions.json",
+    "category5_questions.json",
 ]
-OUTPUT_CATEGORY_FILE = "category5_questions.json"
+OUTPUT_CATEGORY_FILE = "category6_questions.json"
 REQUIRED_KEYS = ("id", "question", "answer", "category")
+
+
+def _natural_sort_key(path: Path) -> tuple[Any, ...]:
+    parts = re.split(r"(\d+)", path.name.lower())
+    return tuple(int(p) if p.isdigit() else p for p in parts)
 
 
 @dataclass
@@ -134,6 +141,22 @@ def normalize_block(obj: dict[str, Any]) -> tuple[list[dict[str, str]], int]:
             )
         return normalized, invalid_count
 
+    if isinstance(obj.get("question"), str) and isinstance(obj.get("answer"), str):
+        question = obj["question"].strip()
+        answer = obj["answer"].strip()
+        category = str(obj.get("category", "")).strip().lower() or "general"
+        if not question or not answer:
+            invalid_count += 1
+        else:
+            normalized.append(
+                {
+                    "question": question,
+                    "answer": answer,
+                    "category": category,
+                }
+            )
+        return normalized, invalid_count
+
     return normalized, invalid_count
 
 
@@ -165,20 +188,29 @@ def sync_category4(backend_data_dir: Path, api_data_dir: Path) -> int:
     return len(data.get("questions", []))
 
 
-def load_existing_categories(data_dir: Path) -> list[dict[str, Any]]:
-    """Load all existing entries from category1..category4 without modifying them."""
+def load_existing_categories(data_dir: Path, exclude_filename: str = OUTPUT_CATEGORY_FILE) -> tuple[list[str], list[dict[str, Any]]]:
+    """Load all existing entries from category*_questions.json excluding target output_file."""
     existing: list[dict[str, Any]] = []
-    for filename in QA_CATEGORY_FILES:
-        path = data_dir / filename
+    loaded_files: list[str] = []
+    for path in sorted(data_dir.glob("category*_questions.json"), key=_natural_sort_key):
+        if path.name == exclude_filename:
+            continue
         with path.open("r", encoding="utf-8") as fh:
             payload = json.load(fh)
+        loaded_files.append(path.name)
         existing.extend(payload.get("questions", []))
-    return existing
+    return loaded_files, existing
 
 
-def validate_all_json_files(backend_data_dir: Path, api_data_dir: Path) -> dict[str, Any]:
+def validate_all_json_files(
+    backend_data_dir: Path,
+    api_data_dir: Path,
+    output_filename: str = OUTPUT_CATEGORY_FILE,
+) -> dict[str, Any]:
     """Re-parse every JSON file in backend/data and api/data with json.load() and verify sizes."""
-    qa_files = QA_CATEGORY_FILES + [OUTPUT_CATEGORY_FILE]
+    qa_files = {p.name for p in backend_data_dir.glob("category*_questions.json")} | {
+        p.name for p in api_data_dir.glob("category*_questions.json")
+    } | {output_filename}
     counts_by_dir: dict[str, dict[str, int]] = {"backend/data": {}, "api/data": {}}
     bytes_by_dir: dict[str, int] = {"backend/data": 0, "api/data": 0}
 
@@ -193,7 +225,7 @@ def validate_all_json_files(backend_data_dir: Path, api_data_dir: Path) -> dict[
                 counts_by_dir[label][json_file.name] = len(questions)
                 bytes_by_dir[label] += json_file.stat().st_size
 
-                if json_file.name == OUTPUT_CATEGORY_FILE:
+                if json_file.name == output_filename:
                     seen_ids: set[int] = set()
                     for item in questions:
                         if tuple(sorted(item.keys())) != tuple(sorted(REQUIRED_KEYS)):
@@ -218,7 +250,11 @@ def validate_all_json_files(backend_data_dir: Path, api_data_dir: Path) -> dict[
     }
 
 
-def merge_datasets(repo_root: Path, input_dir: Path) -> int:
+def merge_datasets(
+    repo_root: Path,
+    input_dir: Path,
+    output_filename: str = OUTPUT_CATEGORY_FILE,
+) -> int:
     """Execute backup, sync, parse/normalize/deduplicate, save, and validate."""
     backend_data_dir = repo_root / "backend" / "data"
     api_data_dir = repo_root / "api" / "data"
@@ -233,8 +269,8 @@ def merge_datasets(repo_root: Path, input_dir: Path) -> int:
     # 2. Sync category4_questions.json from backend/data -> api/data
     cat4_count = sync_category4(backend_data_dir, api_data_dir)
 
-    # 3. Load existing categories 1..4
-    existing_entries = load_existing_categories(backend_data_dir)
+    # 3. Load all existing categories (excluding target output_filename)
+    loaded_files, existing_entries = load_existing_categories(backend_data_dir, exclude_filename=output_filename)
     seen_questions: set[str] = {
         q["question"].lower().strip()
         for q in existing_entries
@@ -246,7 +282,7 @@ def merge_datasets(repo_root: Path, input_dir: Path) -> int:
     )
     next_id = max_existing_id + 1
 
-    # 4. Parse and normalize all .json and .txt files in new_datasets/
+    # 4. Parse and normalize all .json and .txt files in input_dir
     input_files = sorted(
         p for p in input_dir.iterdir()
         if p.is_file() and p.suffix.lower() in {".json", ".txt"}
@@ -287,18 +323,24 @@ def merge_datasets(repo_root: Path, input_dir: Path) -> int:
 
         per_file_stats.append(stats)
 
-    # 5. Save and mirror category5_questions.json
+    # 5. Save and mirror output category file
     output_payload = {"questions": new_entries}
     for target_dir in (backend_data_dir, api_data_dir):
-        out_path = target_dir / OUTPUT_CATEGORY_FILE
+        out_path = target_dir / output_filename
         with out_path.open("w", encoding="utf-8", newline="\n") as fh:
             json.dump(output_payload, fh, ensure_ascii=False, indent=2)
             fh.write("\n")
 
     # 6. Re-parse and validate every JSON file in backend/data and api/data
-    validation = validate_all_json_files(backend_data_dir, api_data_dir)
+    validation = validate_all_json_files(backend_data_dir, api_data_dir, output_filename=output_filename)
     backend_counts = validation["counts"]["backend/data"]
     grand_total_per_copy = sum(backend_counts.values())
+    unique_answers_count = len({
+        str(r.get("answer", "")).strip()
+        for fn in sorted(backend_counts.keys())
+        for r in json.loads((backend_data_dir / fn).read_text(encoding="utf-8")).get("questions", [])
+        if str(r.get("answer", "")).strip()
+    })
     total_qa_bytes_single = validation["bytes"]["backend/data"]
     total_qa_bytes_both = sum(validation["bytes"].values())
 
@@ -306,7 +348,7 @@ def merge_datasets(repo_root: Path, input_dir: Path) -> int:
     print("=== NEUROBUDDYY.AI Q&A MERGE REPORT ===")
     print(f"Backup created at : {backup_dir}")
     print(f"Synced category4  : {cat4_count} entries mirrored to api/data/category4_questions.json")
-    print(f"Existing cat 1-4  : {len(existing_entries)} entries (highest existing ID: {max_existing_id})")
+    print(f"Existing cats ({len(loaded_files)}) : {', '.join(loaded_files)} -> {len(existing_entries)} entries (highest ID: {max_existing_id})")
     print()
     print("Per-file extraction summary:")
     total_extracted = 0
@@ -315,15 +357,16 @@ def merge_datasets(repo_root: Path, input_dir: Path) -> int:
         total_extracted += s.extracted
         total_dups += s.duplicates_skipped
         print(
-            f"  - {s.filename:<30} | blocks={s.blocks_found:<2} | "
+            f"  - {s.filename:<34} | blocks={s.blocks_found:<3} | "
             f"extracted={s.extracted:<4} | duplicates_skipped={s.duplicates_skipped:<4} | "
             f"added={s.added:<4}"
         )
     print()
     print(f"Total extracted across input files : {total_extracted}")
     print(f"Total duplicates skipped           : {total_dups}")
-    print(f"Total new entries in category5     : {len(new_entries)} (IDs {max_existing_id + 1}..{next_id - 1})")
-    print(f"Grand total Q&A per data folder    : {grand_total_per_copy}")
+    print(f"Total new entries in {output_filename:<12}: {len(new_entries)} (IDs {max_existing_id + 1}..{next_id - 1})")
+    print(f"Grand total unique Q&As (1 folder) : {grand_total_per_copy}")
+    print(f"Unique deduplicated answers        : {unique_answers_count}")
     for fn, cnt in sorted(backend_counts.items()):
         print(f"  * {fn}: {cnt}")
     print(
@@ -348,8 +391,14 @@ def main() -> int:
         default=repo_root / "new_datasets",
         help="Directory containing new .txt/.json dataset files (default: new_datasets/)",
     )
+    parser.add_argument(
+        "--output-file",
+        type=str,
+        default=OUTPUT_CATEGORY_FILE,
+        help=f"Target category JSON filename (default: {OUTPUT_CATEGORY_FILE})",
+    )
     args = parser.parse_args()
-    return merge_datasets(repo_root=repo_root, input_dir=args.input_dir)
+    return merge_datasets(repo_root=repo_root, input_dir=args.input_dir, output_filename=args.output_file)
 
 
 if __name__ == "__main__":
