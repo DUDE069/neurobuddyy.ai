@@ -8571,289 +8571,7 @@ function sendConsultationMessage() {
   console.log('✅Message sent:', message);
 }
 
-// ========== ENHANCED SYMPTOM DATABASE ==========
-
-const symptomDatabase = {
-  // Neurological Symptoms
-  'headache': {
-    name: 'Headache',
-    category: 'Neurological',
-    image: 'https://images.unsplash.com/photo-1584515933487-779824d29309?w=500',
-    description: 'A headache is pain or discomfort in the head, scalp, or neck area. It can range from mild to severe and may be throbbing, constant, sharp, or dull. Common types include tension headaches, migraines, and cluster headaches. Headaches can be caused by stress, dehydration, lack of sleep, eye strain, sinus infections, or underlying medical conditions. Most headaches are not serious and can be treated with rest, hydration, and over-the-counter pain relievers.',
-    advice: 'Seek immediate medical attention if you experience sudden severe headache, headache with fever and stiff neck, headache after head injury, or headache with confusion or loss of consciousness.'
-  },
-  
-  'dizziness': {
-    name: 'Dizziness',
-    category: 'Neurological',
-    image: 'https://images.unsplash.com/photo-1559757175-0eb30cd8c063?w=500',
-    description: 'Dizziness is a feeling of lightheadedness, unsteadiness, or spinning sensation (vertigo). It can affect your balance and coordination, making you feel like you or your surroundings are moving when they are not. Common causes include inner ear problems, low blood pressure, dehydration, anxiety, medication side effects, or neurological conditions. Episodes can last from seconds to hours and may be accompanied by nausea or vomiting.',
-    advice: 'Consult a doctor if dizziness is frequent, severe, accompanied by chest pain, rapid heartbeat, difficulty breathing, or if it occurs after a head injury. Immediate care is needed if you experience sudden severe dizziness with double vision or difficulty speaking.'
-  },
-  
-  'numbness': {
-    name: 'Numbness & Tingling',
-    category: 'Neurological',
-    image: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=500',
-    description: 'Numbness is a loss or decrease in sensation in a part of your body, often accompanied by tingling (pins and needles sensation). It commonly occurs in hands, feet, arms, or legs. Causes include nerve compression (like carpal tunnel syndrome), poor circulation, diabetes, vitamin deficiencies, multiple sclerosis, or prolonged pressure on a nerve. Temporary numbness from sitting in one position too long is usually harmless, but persistent or unexplained numbness requires medical evaluation.',
-    advice: 'Seek immediate medical attention if numbness occurs suddenly, affects one side of your body, is accompanied by weakness or difficulty speaking, follows a head injury, or involves loss of bowel or bladder control. These could indicate stroke or spinal cord injury.'
-  },
-  
-  'seizure': {
-    name: 'Seizures',
-    category: 'Neurological',
-    image: 'https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=500',
-    description: 'A seizure is a sudden, uncontrolled electrical disturbance in the brain that can cause changes in behavior, movements, feelings, or consciousness. Symptoms vary widely and may include convulsions, muscle stiffness, loss of awareness, staring spells, temporary confusion, or uncontrollable jerking movements. Seizures can be caused by epilepsy, high fever, head trauma, stroke, brain tumors, infections, low blood sugar, or drug withdrawal. Not all seizures involve convulsions, and some may appear as brief lapses in awareness.',
-    advice: 'Call emergency services immediately if a seizure lasts more than 5 minutes, the person has multiple seizures without regaining consciousness, has difficulty breathing after the seizure, or is injured during the seizure. First-time seizures always require medical evaluation.'
-  },
-  
-  'memory-loss': {
-    name: 'Memory Loss',
-    category: 'Neurological',
-    image: 'https://images.unsplash.com/photo-1559757175-5700dde675bc?w=500',
-    description: 'Memory loss (amnesia) is the inability to recall information or past experiences. It can be temporary or permanent, and may affect recent memories (short-term) or distant memories (long-term). Mild forgetfulness is normal with aging, but significant memory loss can indicate serious conditions. Causes include head injury, stroke, dementia, Alzheimer\'s disease, vitamin B12 deficiency, thyroid problems, medication side effects, stress, depression, or alcohol abuse. Memory problems may also involve difficulty learning new information or confusion about time and place.',
-    advice: 'Consult a doctor if memory loss interferes with daily activities, worsens over time, is accompanied by confusion or personality changes, or if you forget recent events but remember distant past clearly. Sudden severe memory loss requires immediate medical attention.'
-  },
-  
-  // Respiratory Symptoms
-  'cough': {
-    name: 'Persistent Cough',
-    category: 'Respiratory',
-    image: 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=500',
-    description: 'A persistent cough is one that lasts more than 8 weeks in adults or 4 weeks in children. It can be dry (non-productive) or wet (productive, bringing up mucus). Common causes include post-nasal drip, asthma, acid reflux, chronic bronchitis, allergies, smoking, or certain blood pressure medications. Less commonly, it can indicate more serious conditions like pneumonia, tuberculosis, lung cancer, or heart problems. A cough is the body\'s way of clearing the airways, but chronic coughing can disrupt sleep, cause fatigue, and affect quality of life.',
-    advice: 'See a doctor if cough lasts more than 3 weeks, produces blood or thick discolored mucus, is accompanied by high fever, shortness of breath, chest pain, wheezing, or unexplained weight loss. Seek immediate care for severe difficulty breathing.'
-  },
-  
-  'shortness-breath': {
-    name: 'Shortness of Breath',
-    category: 'Respiratory',
-    image: 'https://images.unsplash.com/photo-1584515933487-779824d29309?w=500',
-    description: 'Shortness of breath (dyspnea) is difficulty breathing or feeling like you cannot get enough air. It can occur suddenly (acute) or develop gradually (chronic). Common causes include asthma, COPD, heart disease, anxiety, anemia, pneumonia, blood clots in lungs, or being out of shape. You may feel breathless during physical activity, at rest, or when lying down. Associated symptoms may include wheezing, chest tightness, rapid heartbeat, or bluish lips. Chronic shortness of breath significantly impacts daily activities and quality of life.',
-    advice: 'Call emergency services immediately if shortness of breath is sudden and severe, accompanied by chest pain, fainting, or blue lips. Seek urgent medical care if breathing difficulty worsens rapidly, occurs with swelling in feet and ankles, or is accompanied by high fever.'
-  },
-  
-  'chest-pain': {
-    name: 'Chest Pain',
-    category: 'Cardiovascular',
-    image: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=500',
-    description: 'Chest pain is discomfort or pain felt anywhere in the chest area, from the neck to the upper abdomen. It can feel like sharp stabbing, dull aching, crushing pressure, or burning sensation. While some chest pain is related to heart problems (angina, heart attack), many cases are caused by less serious conditions like indigestion, muscle strain, anxiety, rib problems, or lung conditions. Heart-related chest pain often spreads to the jaw, shoulders, arms, or back. The character, location, duration, and triggers of chest pain help determine its cause.',
-    advice: 'Call emergency services immediately if chest pain is sudden and severe, crushing or squeezing, radiating to jaw or left arm, accompanied by sweating, nausea, shortness of breath, or lasting more than a few minutes. Do not drive yourself - wait for ambulance. Even if pain subsides, seek immediate evaluation for potential heart attack.'
-  },
-  
-  // Pain Symptoms
-  'back-pain': {
-    name: 'Back Pain',
-    category: 'Musculoskeletal',
-    image: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=500',
-    description: 'Back pain is one of the most common medical complaints, affecting the lower back (lumbar), middle back (thoracic), or upper back and neck (cervical) regions. Pain can be acute (lasting days to weeks) or chronic (lasting more than 3 months). Causes include muscle or ligament strain, bulging or ruptured discs, arthritis, osteoporosis, poor posture, lifting heavy objects improperly, or prolonged sitting. Most back pain improves with rest, gentle exercise, and over-the-counter pain relievers within a few weeks. Chronic back pain may indicate underlying structural problems.',
-    advice: 'Seek medical attention if back pain follows a fall or injury, is severe and doesn\'t improve with rest, causes numbness or weakness in legs, is accompanied by unexplained weight loss or fever, or causes loss of bowel or bladder control (emergency - call immediately).'
-  },
-  
-  'joint-pain': {
-    name: 'Joint Pain',
-    category: 'Musculoskeletal',
-    image: 'https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=500',
-    description: 'Joint pain (arthralgia) is discomfort, aches, or soreness in any of the body\'s joints - knees, hips, shoulders, elbows, wrists, or fingers. It can range from mild to debilitating and may be constant or intermittent. Common causes include osteoarthritis (wear and tear), rheumatoid arthritis (autoimmune), gout, bursitis, sprains, infections, or lupus. Joint pain may be accompanied by swelling, stiffness, redness, warmth, or reduced range of motion. Age, previous injuries, obesity, and family history increase risk. Managing weight and staying active can help prevent and reduce joint pain.',
-    advice: 'Consult a doctor if joint pain is severe, sudden, accompanied by significant swelling or redness, lasts more than a few weeks, or limits daily activities. Seek immediate care if joint pain follows an injury with severe swelling and deformity, or if accompanied by high fever and inability to move the joint.'
-  },
-  
-  // Digestive Symptoms
-  'nausea': {
-    name: 'Nausea & Vomiting',
-    category: 'Digestive',
-    image: 'https://images.unsplash.com/photo-1584515933487-779824d29309?w=500',
-    description: 'Nausea is an uncomfortable sensation of wanting to vomit, often felt in the back of the throat and stomach. It may or may not lead to actual vomiting. Common causes include food poisoning, stomach flu (gastroenteritis), morning sickness during pregnancy, motion sickness, migraine, anxiety, medication side effects, or eating too much. More serious causes include appendicitis, bowel obstruction, pancreatitis, liver disease, or concussion. Persistent nausea can lead to dehydration and electrolyte imbalances, especially if accompanied by frequent vomiting.',
-    advice: 'Seek immediate medical care if nausea is accompanied by severe abdominal pain, chest pain, severe headache, stiff neck, confusion, signs of dehydration (dark urine, dizziness), or if you suspect food poisoning affecting multiple people. Persistent vomiting for more than 24 hours requires medical evaluation.'
-  },
-  
-  'abdominal-pain': {
-    name: 'Abdominal Pain',
-    category: 'Digestive',
-    image: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=500',
-    description: 'Abdominal pain is discomfort anywhere in the belly area, from below the ribs to the pelvis. It can be cramping, sharp, dull, or burning, and may be localized to one area or spread throughout the abdomen. Common causes include indigestion, gas, constipation, stomach virus, food intolerance, menstrual cramps, or urinary tract infection. More serious causes include appendicitis, gallstones, kidney stones, ulcers, inflammatory bowel disease, or hernias. The location, type, and duration of pain provide important clues about the cause.',
-    advice: 'Call emergency services if abdominal pain is sudden and severe, accompanied by vomiting blood, bloody stools, high fever, rigid abdomen, or if you are pregnant. Seek urgent care for pain lasting several hours, accompanied by fever, inability to pass gas, tenderness when touching abdomen, or yellowing of skin.'
-  }
-};
-
-// ========== RENDER SYMPTOM CARDS FROM DATABASE ==========
-function renderSymptomCards() {
-  const container = document.getElementById('galleryGrid');
-  if (!container) {
-    console.error('❌ galleryGrid not found');
-    return;
-  }
-
-  container.innerHTML = '';
-
-  const keys = Object.keys(symptomDatabase);
-  console.log('🧠 Rendering symptom cards for keys:', keys);
-
-  keys.forEach(key => {
-    const s = symptomDatabase[key];
-
-    const card = document.createElement('div');
-    card.className = 'symptom-card';
-    card.dataset.key = key;
-
-    card.innerHTML = `
-      <img src="${s.image}" alt="${s.name}" class="symptom-img" loading="lazy">
-      <p class="symptom-name">${s.name}</p>
-      <span class="symptom-tag">${s.category}</span>
-    `;
-
-    container.appendChild(card);
-  });
-
-  console.log('✅ renderSymptomCards complete. Card count:', container.children.length);
-}
-
-// ❌ remove this:
-// renderSymptomCards();
-
-// ✅ add this instead:
-window.addEventListener('load', () => {
-  console.log('🌐 Window load → rendering symptom cards');
-  renderSymptomCards();
-});
-
-
-// ===== SYMPTOM MODAL WIRING =====
-const symptomModal = document.getElementById('symptomModal');
-const symptomModalImg = document.getElementById('symptomModalImg');
-const symptomModalTitle = document.getElementById('symptomModalTitle');
-const symptomModalText = document.getElementById('symptomModalText');
-const symptomModalAdvice = document.getElementById('symptomModalAdvice');
-const symptomMoreBtn = document.getElementById('symptomMoreBtn');
-
-console.log('🔍 Modal elements found:', {
-  symptomModal,
-  symptomModalImg,
-  symptomModalTitle,
-  symptomModalText,
-  symptomModalAdvice,
-  symptomMoreBtn
-});
-
-// Click on any symptom card → open popup
-document.addEventListener('click', (e) => {
-  const card = e.target.closest('.symptom-card');
-  if (!card || !symptomModal) return;
-
-  const key = card.dataset.key;
-  const s = symptomDatabase[key];
-  console.log('🖼️ Card clicked:', key, s);
-  if (!s) {
-    console.error('❌ No symptom data for key:', key);
-    return;
-  }
-
-  if (!symptomModalImg) {
-    console.error('❌ symptomModalImg element not found');
-    return;
-  }
-
-  symptomModalImg.src = s.image;
-  symptomModalImg.alt = s.name;
-  symptomModalTitle.textContent = s.name;
-  symptomModalText.textContent = s.description;
-  symptomModalAdvice.textContent = s.advice;
-
-  symptomModal.classList.add('open');
-  console.log('✅ Modal opened for:', s.name);
-});
-
-
-
-// Close button (×)
-const closeEl = document.querySelector('.symptom-modal-close');
-if (closeEl && symptomModal) {
-  closeEl.onclick = () => symptomModal.classList.remove('open');
-}
-
-// Click outside to close
-if (symptomModal) {
-  symptomModal.addEventListener('click', (e) => {
-    if (e.target === symptomModal) symptomModal.classList.remove('open');
-  });
-}
-
-// Extra help button
-if (symptomMoreBtn) {
-  symptomMoreBtn.onclick = () => {
-    showAppNotification('If symptoms are severe, sudden, or worsening, call 108/112 or visit the nearest emergency department.', 'warning');
-  };
-}
-
-
-// ============================================
-// 1. SYMPTOMS GALLERY FUNCTIONS
-// ============================================
-function toggleGallery() {
-  const panel = document.getElementById('galleryPanel');
-  const content = document.getElementById('galleryContent');
-  console.log('🧩 toggleGallery called', { panelFound: !!panel, contentFound: !!content });
-
-  if (!panel || !content) return;
-
-  if (panel.classList.contains('open')) {
-    console.log('📕 Closing gallery panel');
-    panel.classList.remove('open');
-    panel.style.width = '0';
-    content.style.display = 'none';
-  } else {
-    console.log('📗 Opening gallery panel');
-    if (typeof closeChatHistory === 'function') closeChatHistory();
-    const sidebar = document.getElementById('sidebar');
-    if (sidebar) sidebar.classList.remove('open');
-
-    panel.classList.add('open');
-    panel.style.width = '350px';
-    content.style.display = 'block';
-  }
-}
-
-
-function closeGallery() {
-  const panel = document.getElementById('galleryPanel');
-  const content = document.getElementById('galleryContent');
-  panel.classList.remove('open');
-  panel.classList.remove('active-modal');
-  panel.style.width = '0';
-  content.style.display = 'none';
-  if (typeof closeMobilePanels === 'function') closeMobilePanels();
-}
-
-// updated showImageInfo uses new modal directly
-function showImageInfo(title, description) {
-  const symptomMap = {
-    'Headache': 'headache',
-    'Dizziness': 'dizziness',
-    'Numbness': 'numbness',
-    'Seizure': 'seizure',
-    'Memory Loss': 'memory-loss',
-    'Persistent Cough': 'cough',
-    'Shortness of Breath': 'shortness-breath',
-    'Chest Pain': 'chest-pain',
-    'Back Pain': 'back-pain',
-    'Joint Pain': 'joint-pain',
-    'Nausea': 'nausea',
-    'Abdominal Pain': 'abdominal-pain'
-  };
-
-  const id = symptomMap[title];
-  const s = id ? symptomDatabase[id] : null;
-
-  if (s) {
-    symptomModalImg.src = s.image;
-    symptomModalImg.alt = s.name;
-    symptomModalTitle.textContent = s.name;
-    symptomModalText.textContent = s.description;
-    symptomModalAdvice.textContent = s.advice;
-    symptomModal.classList.add('open');
-  } else {
-    showAppNotification(`${title}: ${description}`, 'info');
-  }
-}
+// ========== SYMPTOMS GALLERY (Provided modularly by /js/symptoms_gallery.js) ==========
 
 // ============================================
 // 2. DOCTOR PORTAL FUNCTION (canonical definition below)
@@ -9382,6 +9100,7 @@ async function requestResetCode() {
             </div>
           </li>
           <li onclick="toggleGalleryMobileSafe()" data-i18n="menu_symptoms" role="button" tabindex="0">🖼️ Symptoms Gallery</li>
+          <li id="sidebarScanReportBtn" onclick="closeSidebar(); document.getElementById('fileUploadInput')?.click();" data-i18n="menu_scan_report" role="button" tabindex="0">🔬 Scan Report / Rx (OCR)</li>
           <li onclick="openNeuroScore()" data-i18n="menu_neuroscore" role="button" tabindex="0">🧠 NeuroScore Assessment</li>
 
           <!-- MOBILE ONLY ITEMS (Hidden on desktop via CSS) -->
@@ -9440,62 +9159,9 @@ async function requestResetCode() {
   <button class="clear-history-btn" onclick="clearChatHistory()">🗑️ Clear History</button>
 </aside>
 
-<!-- BRAIN HEALTH GALLERY PANEL -->
-<aside id="galleryPanel" style="width: 0; background: white; border-right: 8px solid #e5e7eb; overflow-y: auto; transition: width 0.3s ease; display: flex; flex-direction: column; padding: 0;">
-  <div id="galleryContent" style="display: none;">
-    <div style="display: flex; justify-content: space-between; align-items: center; padding: 15px; border-bottom: 2px solid #e5e7eb;">
-      <h3 style="margin: 0; color: #2563eb; font-size: 1.1rem;">🩺 Brain Health Gallery</h3>
-      <button onclick="closeGallery()" style="background: none; border: none; color: #2563eb; font-size: 1.8rem; cursor: pointer; padding: 0;">❌</button>
-    </div>
-    
-    <div style="padding: 15px;">
-      <p style="font-size: 0.9rem; color: #666; margin-bottom: 15px;">Visual guide to neurological symptoms and conditions</p>
-      
-      <!-- Upload Report / Image for OCR Analysis -->
-      <button type="button" onclick="closeGallery(); document.getElementById('fileUploadInput')?.click();" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; border-radius: 8px; font-weight: bold; margin-bottom: 20px; cursor: pointer; transition: transform 0.15s ease;">
-       ⬆️ Upload Medical Image / Report
-      </button>
-      
-      <!-- Gallery Grid -->
-      <div id="galleryGrid" class="gallery-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;">
-        <!-- Cognitive Symptoms -->
-        <div style="background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); overflow: hidden; border-top: 4px solid #3b82f6;">
-          <div style="padding: 15px;">
-            <h4 style="margin: 0 0 10px 0; color: #1e293b; display: flex; align-items: center; gap: 8px;">🧠 Cognitive Issues</h4>
-            <p style="font-size: 0.9rem; color: #64748b; margin-bottom: 15px;">Memory loss, confusion, difficulty concentrating, or sudden mood changes.</p>
-            <button onclick="document.getElementById('userInput').value='I am experiencing memory loss and confusion. What could be the cause?'; closeGallery();" style="width: 100%; padding: 8px; background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s;">Ask Neurobird</button>
-          </div>
-        </div>
-
-        <!-- Motor Symptoms -->
-        <div style="background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); overflow: hidden; border-top: 4px solid #10b981;">
-          <div style="padding: 15px;">
-            <h4 style="margin: 0 0 10px 0; color: #1e293b; display: flex; align-items: center; gap: 8px;">🏃 Motor Function</h4>
-            <p style="font-size: 0.9rem; color: #64748b; margin-bottom: 15px;">Tremors, muscle weakness, loss of coordination, or difficulty walking.</p>
-            <button onclick="document.getElementById('userInput').value='I have sudden muscle weakness and tremors. What should I do?'; closeGallery();" style="width: 100%; padding: 8px; background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s;">Ask Neurobird</button>
-          </div>
-        </div>
-
-        <!-- Sensory Symptoms -->
-        <div style="background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); overflow: hidden; border-top: 4px solid #f59e0b;">
-          <div style="padding: 15px;">
-            <h4 style="margin: 0 0 10px 0; color: #1e293b; display: flex; align-items: center; gap: 8px;">👁️ Sensory Changes</h4>
-            <p style="font-size: 0.9rem; color: #64748b; margin-bottom: 15px;">Numbness, tingling, blurred vision, or loss of smell/taste.</p>
-            <button onclick="document.getElementById('userInput').value='I feel numbness and tingling in my hands. Is this related to nerves?'; closeGallery();" style="width: 100%; padding: 8px; background: #fffbeb; color: #d97706; border: 1px solid #fde68a; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s;">Ask Neurobird</button>
-          </div>
-        </div>
-        
-        <!-- Sleep Symptoms -->
-        <div style="background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); overflow: hidden; border-top: 4px solid #8b5cf6;">
-          <div style="padding: 15px;">
-            <h4 style="margin: 0 0 10px 0; color: #1e293b; display: flex; align-items: center; gap: 8px;">😴 Sleep Disorders</h4>
-            <p style="font-size: 0.9rem; color: #64748b; margin-bottom: 15px;">Insomnia, excessive daytime sleepiness, or sleep apnea symptoms.</p>
-            <button onclick="document.getElementById('userInput').value='I have trouble sleeping and feel tired all day. Could it be neurological?'; closeGallery();" style="width: 100%; padding: 8px; background: #f5f3ff; color: #7c3aed; border: 1px solid #ddd6fe; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s;">Ask Neurobird</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+<!-- SYMPTOMS GALLERY PANEL (Hydrated by /js/symptoms_gallery.js) -->
+<aside id="galleryPanel" aria-label="Symptoms Gallery" style="width: 0; overflow-y: auto; overflow-x: hidden; transition: width 0.3s ease; display: flex; flex-direction: column; padding: 0;">
+  <div id="galleryContent" style="display: none;"></div>
 </aside>
 
 
@@ -13769,6 +13435,11 @@ const TRANSLATIONS = {
     as: '🖼️ লক্ষণসমূহৰ গেলেৰী',
     hi: '🖼️ लक्षणों की गैलरी'
   },
+  menu_scan_report: {
+    en: '🔬 Scan Report / Rx (OCR)',
+    as: '🔬 ৰিপ’ৰ্ট / প্ৰেছক্ৰিপচন স্কেন (OCR)',
+    hi: '🔬 मेडिकल रिपोर्ट / पर्चा स्कैन (OCR)'
+  },
   menu_neuroscore: {
     en: '🧠 NeuroScore Assessment',
     as: '🧠 নিউৰোস্কোৰ মূল্যায়ন',
@@ -14716,7 +14387,7 @@ console.log(
       const hospital = document.querySelector('.hospital-section');
       const chatHistory = document.getElementById('chatHistoryPanel');
       
-      const isClickInsideGallery = gallery && gallery.contains(e.target);
+      const isClickInsideGallery = gallery && (gallery.contains(e.target) || !e.target.isConnected);
       const isClickInsideDoctors = doctors && doctors.contains(e.target);
       const isClickInsideHospital = hospital && hospital.contains(e.target);
       const isClickInsideHistory = chatHistory && chatHistory.contains(e.target);
@@ -14775,37 +14446,40 @@ console.log(
 
     <!-- Header -->
     <div style="background:linear-gradient(135deg,#6366f1,#4f46e5); padding:20px 24px; border-radius:20px 20px 0 0; position:relative;">
-      <h2 style="color:white; margin:0; font-size:1.1rem; font-weight:700;">🔬 Medical Report Analyser</h2>
-      <p style="color:rgba(255,255,255,0.85); margin:4px 0 0; font-size:0.83rem;">Upload clear photo/screenshot of report (JPG/PNG)</p>
-      <button onclick="closeImageModal()" style="position:absolute;top:14px;right:16px;background:rgba(255,255,255,0.2);border:none;color:white;width:30px;height:30px;border-radius:50%;font-size:1rem;cursor:pointer;">✕</button>
+      <h2 style="color:white; margin:0; font-size:1.1rem; font-weight:700;">🔬 Medical Report &amp; Rx Reader</h2>
+      <p style="color:rgba(255,255,255,0.9); margin:4px 0 0; font-size:0.8rem;">100% private — scanned on your device (0 server uploads)</p>
+      <button onclick="closeImageModal()" aria-label="Close report reader" style="position:absolute;top:14px;right:16px;background:rgba(255,255,255,0.2);border:none;color:white;width:30px;height:30px;border-radius:50%;font-size:1rem;cursor:pointer;">✕</button>
     </div>
 
-    <div style="padding:24px;">
+    <div style="padding:20px 22px; color:#0f172a;">
       <!-- Image Preview -->
-      <div id="imgPreviewWrap" style="display:none; margin-bottom:16px; text-align:center;">
-        <img id="imgPreview" src="" alt="Uploaded report" style="max-width:100%; max-height:220px; border-radius:12px; border:2px solid #e5e7eb; object-fit:contain;">
+      <div id="imgPreviewWrap" style="display:none; margin-bottom:14px; text-align:center;">
+        <img id="imgPreview" src="" alt="Uploaded report" style="max-width:100%; max-height:200px; border-radius:12px; border:2px solid #e5e7eb; object-fit:contain;">
       </div>
 
       <!-- OCR Status -->
-      <div id="ocrStatus" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:14px; margin-bottom:16px; font-size:0.88rem; color:#1d4ed8; text-align:center;">
+      <div id="ocrStatus" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px; margin-bottom:14px; font-size:0.86rem; color:#1d4ed8; text-align:center;">
         <div id="ocrSpinner" style="display:inline-block; width:18px; height:18px; border:3px solid #bfdbfe; border-top-color:#2563eb; border-radius:50%; animation:spinOCR 0.8s linear infinite; margin-right:8px; vertical-align:middle;"></div>
-        <span id="ocrStatusText">Extracting text from image…</span>
+        <span id="ocrStatusText">Preprocessing image…</span>
       </div>
 
+      <!-- Verification / Rejection Gatekeeper Card -->
+      <div id="ocrGateResultCard" style="display:none;"></div>
+
       <!-- Extracted Text -->
-      <div id="ocrTextWrap" style="display:none; margin-bottom:16px;">
-        <label style="font-size:0.85rem; font-weight:600; color:#374151; display:block; margin-bottom:6px;">📄 Extracted Text (you can edit this):</label>
-        <textarea id="ocrExtractedText" rows="5" style="width:100%; padding:10px; border:1.5px solid #d1d5db; border-radius:10px; font-size:0.85rem; resize:vertical; box-sizing:border-box; outline:none; font-family:inherit; color:#1e293b;"></textarea>
+      <div id="ocrTextWrap" style="display:none; margin-bottom:14px;">
+        <label for="ocrExtractedText" style="font-size:0.83rem; font-weight:600; color:#374151; display:block; margin-bottom:6px;">📄 Verified Extracted Text (you can edit typos):</label>
+        <textarea id="ocrExtractedText" rows="5" style="width:100%; padding:10px; border:1.5px solid #d1d5db; border-radius:10px; font-size:0.84rem; resize:vertical; box-sizing:border-box; outline:none; font-family:inherit; color:#1e293b; background:#ffffff;"></textarea>
       </div>
 
       <!-- Analyse Button -->
-      <button id="analyseReportBtn" onclick="analyseExtractedText()" style="display:none; width:100%; padding:13px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:white; border:none; border-radius:12px; font-size:1rem; font-weight:700; cursor:pointer; transition:0.2s; margin-bottom:12px;">
-        🧠 Analyse Report
+      <button id="analyseReportBtn" onclick="analyseExtractedText()" style="display:none; width:100%; padding:13px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:white; border:none; border-radius:12px; font-size:0.98rem; font-weight:700; cursor:pointer; transition:0.2s; margin-bottom:12px;">
+        🧠 Ask NEUROBUDDYY AI to Explain
       </button>
 
       <!-- Upload new button -->
-      <button onclick="document.getElementById('fileUploadInput').click()" style="width:100%; padding:11px; background:#f8fafc; color:#374151; border:1.5px dashed #cbd5e1; border-radius:12px; font-size:0.9rem; cursor:pointer; transition:0.2s;">
-        📎 Upload Different Image
+      <button type="button" onclick="document.getElementById('fileUploadInput').click()" style="width:100%; padding:11px; background:#f8fafc; color:#374151; border:1.5px dashed #cbd5e1; border-radius:12px; font-size:0.9rem; font-weight:600; cursor:pointer; transition:0.2s;">
+        📎 Upload Another Image
       </button>
     </div>
   </div>
@@ -14956,14 +14630,10 @@ function closeMobilePanels() {
   if (mOv) mOv.style.display = 'none';
 }
 
-// Override the safe-toggle functions to use the overlay
+// Override the safe-toggle functions to use the unified Symptoms Gallery + overlay
 window.toggleGalleryMobileSafe = function() {
-  if (window.innerWidth <= 768) {
-    const gc = document.getElementById('galleryContent');
-    if (gc) gc.style.display = 'block';
-    openMobilePanel('galleryPanel');
-  } else {
-    if (typeof toggleGallery === 'function') toggleGallery();
+  if (typeof toggleGallery === 'function') {
+    toggleGallery();
   }
 };
 
@@ -14986,6 +14656,7 @@ window.toggleHospitalModalMobileSafe = function() {
 };
 
 </script>
+<script src="/js/symptoms_gallery.js"></script>
 <script src="/js/ocr_report.js"></script>
 <script src="/js/loop_triage.js"></script>
 <script>

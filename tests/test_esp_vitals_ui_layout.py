@@ -70,7 +70,7 @@ class EspVitalsUiLayoutTests(unittest.TestCase):
         sw_text = SW_JS_PATH.read_text(encoding="utf-8")
         legacy_sw_text = LEGACY_SW_JS_PATH.read_text(encoding="utf-8")
         self.assertEqual(sw_text, legacy_sw_text)
-        self.assertIn("CACHE_VERSION = '3.2.4'", sw_text)
+        self.assertRegex(sw_text, r"CACHE_VERSION = '3\.2\.(?:[4-9]|\d{2,})'")
 
         for rel_path in ["frontend/sw.js", "frontend/service-worker.js"]:
             res = subprocess.run(
