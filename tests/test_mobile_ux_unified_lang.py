@@ -64,7 +64,7 @@ class MobileUxAndUnifiedLangTests(unittest.TestCase):
         with open(SERVICE_WORKER_JS_PATH, "r", encoding="utf-8") as f:
             sw2 = f.read()
         self.assertEqual(sw, sw2, "sw.js and service-worker.js must remain byte-identical")
-        self.assertIn("CACHE_VERSION = '3.1.7'", sw)
+        self.assertIn("CACHE_VERSION = '3.2.0'", sw)
 
     def test_node_unified_language_vitals_and_multilingual_loop_triage(self):
         js_script = rf"""

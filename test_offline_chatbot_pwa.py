@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -270,19 +271,30 @@ assert.ok(typoSug.suggestions.some(s => s.toLowerCase().includes('alzheimer')));
         sw_text = (REPO_ROOT / "frontend" / "sw.js").read_text(encoding="utf-8")
         legacy_sw_text = (REPO_ROOT / "frontend" / "service-worker.js").read_text(encoding="utf-8")
         self.assertEqual(sw_text, legacy_sw_text)
-        self.assertRegex(sw_text, r"const CACHE_VERSION = '3\.1\.\d+';")
+        self.assertRegex(sw_text, r"const CACHE_VERSION = '3\.[12]\.\d+';")
         self.assertIn("META_NETWORK_TIMEOUT_MS", sw_text)
+        self.assertIn("{ ignoreSearch: true }", sw_text)
+        self.assertIn("Promise.allSettled", sw_text)
+        self.assertIn("skipWaiting()", sw_text)
+        self.assertIn("clients.claim()", sw_text)
+        # Critical regression guard: NEVER bypass same-origin production Render domain in EXTERNAL_PASSTHROUGH_PATTERNS
+        ext_block_match = re.search(r"EXTERNAL_PASSTHROUGH_PATTERNS\s*=\s*\[([\s\S]*?)\];", sw_text)
+        self.assertIsNotNone(ext_block_match)
+        self.assertNotIn("onrender.com", ext_block_match.group(1))
         for token in ["/index.html", "/offline_engine.js", "/offline_qa_pack.json", "/offline_pack_meta.json", "/manifest.json", "2500"]:
             self.assertIn(token, sw_text)
 
         manifest = json.loads((REPO_ROOT / "frontend" / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["display"], "standalone")
         self.assertEqual(manifest["id"], "/")
+        self.assertEqual(manifest["start_url"], "/")
 
         html_text = (REPO_ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("navigator.serviceWorker.register('/sw.js')", html_text)
+        self.assertIn("navigator.serviceWorker.register('/sw.js'", html_text)
+        self.assertIn("updateViaCache: 'none'", html_text)
         self.assertIn("BACKEND_TIMEOUT_MS = 2500", html_text)
         self.assertIn("Offline Brain Ready", html_text)
+        self.assertIn("Online · Offline Ready", html_text)
         self.assertIn("Install App (&lt; 3 MB)", html_text)
 
         for js_file in ["frontend/offline_engine.js", "frontend/sw.js", "frontend/service-worker.js"]:
@@ -293,6 +305,14 @@ assert.ok(typoSug.suggestions.some(s => s.toLowerCase().includes('alzheimer')));
         from backend.app import app as backend_app
         from api.index import app as api_app
 
+        sw_text = (REPO_ROOT / "frontend" / "sw.js").read_text(encoding="utf-8")
+        shell_match = re.search(r"const SHELL_ASSETS = \[([\s\S]*?)\];", sw_text)
+        self.assertIsNotNone(shell_match)
+        shell_assets = re.findall(r"'([^']+)'", shell_match.group(1))
+        self.assertGreaterEqual(len(shell_assets), 10)
+        manifest = json.loads((REPO_ROOT / "frontend" / "manifest.json").read_text(encoding="utf-8"))
+        start_url = manifest["start_url"]
+
         expected = [
             ("/sw.js", "application/javascript"),
             ("/service-worker.js", "application/javascript"),
@@ -302,6 +322,12 @@ assert.ok(typoSug.suggestions.some(s => s.toLowerCase().includes('alzheimer')));
         ]
         for app_name, flask_app in [("backend.app", backend_app), ("api.index", api_app)]:
             client = flask_app.test_client()
+            for asset_path in shell_assets + [start_url]:
+                r_shell = client.get(asset_path)
+                try:
+                    self.assertEqual(r_shell.status_code, 200, f"{app_name} SHELL/start_url GET {asset_path} returned {r_shell.status_code}")
+                finally:
+                    r_shell.close()
             for route, expected_mime in expected:
                 resp = client.get(route)
                 try:

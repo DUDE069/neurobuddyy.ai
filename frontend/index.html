@@ -10307,30 +10307,38 @@ window.returnToMainView = returnToMainView;
 
   const BACKEND_TIMEOUT_MS = 2500;
   let _aiStatusMode = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'online';
+  window._nbSwReady = Boolean(typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller);
 
   function updateAiStatusPill(mode) {
-    _aiStatusMode = mode === 'offline' ? 'offline' : 'online';
+    if (mode === 'offline' || mode === 'online') {
+      _aiStatusMode = mode;
+    }
     const pill = document.getElementById('aiModeStatusPill');
     const textEl = document.getElementById('aiModeStatusText');
     if (!pill || !textEl) return;
+    const st = (window.OfflineEngine && typeof window.OfflineEngine.getStatus === 'function')
+      ? window.OfflineEngine.getStatus()
+      : null;
+    const count = st && st.ready && st.totalQuestions ? st.totalQuestions : 0;
+    const idbReady = Boolean(st && st.ready && count > 0);
+    const swReady = Boolean(window._nbSwReady);
+
     if (_aiStatusMode === 'offline') {
       pill.classList.remove('ai-status-online');
       pill.classList.add('ai-status-offline');
-      const st = (window.OfflineEngine && typeof window.OfflineEngine.getStatus === 'function')
-        ? window.OfflineEngine.getStatus()
-        : null;
-      const count = st && st.ready && st.totalQuestions ? st.totalQuestions : 0;
-      textEl.textContent = count > 0
-        ? `Offline · ${count.toLocaleString()}`
+      textEl.textContent = idbReady
+        ? `Offline · ${count.toLocaleString()} Ready`
         : 'Offline';
-      pill.title = count > 0
+      pill.title = idbReady
         ? `Offline Brain Ready (${count.toLocaleString()} Q&As) — Local OfflineEngine active (IndexedDB + inverted index)`
         : 'Offline Brain Ready — Local OfflineEngine active (IndexedDB + inverted index)';
     } else {
       pill.classList.remove('ai-status-offline');
       pill.classList.add('ai-status-online');
-      textEl.textContent = 'Online';
-      pill.title = 'Connected to cloud AI backend (Offline Brain Ready fallback)';
+      textEl.textContent = (swReady && idbReady) ? 'Online · Offline Ready' : 'Online';
+      pill.title = (swReady && idbReady)
+        ? `Offline Brain Ready (${count.toLocaleString()} Q&As) + Service Worker active — Ready for Airplane Mode`
+        : 'Connected to cloud AI backend (Offline Brain Ready fallback)';
     }
   }
   window.updateAiStatusPill = updateAiStatusPill;
@@ -10364,9 +10372,7 @@ window.returnToMainView = returnToMainView;
         packUrl: '/offline_qa_pack.json',
         metaUrl: '/offline_pack_meta.json'
       });
-      if (_aiStatusMode === 'offline') {
-        updateAiStatusPill('offline');
-      }
+      updateAiStatusPill(_aiStatusMode);
       return window.OfflineEngine;
     } catch (err) {
       console.warn('[OfflineEngine] Init warning:', err);
@@ -13732,13 +13738,55 @@ async function signInWithGoogle(role) {
 
 
 // ═══════════════════════════════════════════════════════════
-// F. PWA — Service Worker Registration
+// F. PWA — Service Worker Registration (Android WebAPK Safe)
 // ═══════════════════════════════════════════════════════════
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
-      .then(reg => console.log('✅ Service Worker sw.js registered. Scope:', reg.scope))
-      .catch(err => console.warn('⚠️ Service Worker registration failed (non-critical):', err));
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    window._nbSwReady = true;
+    if (typeof window.updateAiStatusPill === 'function') {
+      window.updateAiStatusPill();
+    }
+  });
+
+  navigator.serviceWorker.ready
+    .then(reg => {
+      if (reg && reg.active) {
+        window._nbSwReady = true;
+        if (typeof window.updateAiStatusPill === 'function') {
+          window.updateAiStatusPill();
+        }
+      }
+    })
+    .catch(() => {});
+
+  window.addEventListener('load', async () => {
+    try {
+      const rootScope = `${window.location.origin}/`;
+      if (typeof navigator.serviceWorker.getRegistrations === 'function') {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(
+          regs
+            .filter(r => r && r.scope !== rootScope)
+            .map(r => r.unregister().catch(() => false))
+        );
+      }
+      const reg = await navigator.serviceWorker.register('/sw.js', {
+        scope: '/',
+        updateViaCache: 'none'
+      });
+      if (reg && typeof reg.update === 'function') {
+        reg.update().catch(() => {});
+      }
+      if (reg && reg.active) {
+        window._nbSwReady = true;
+        if (typeof window.updateAiStatusPill === 'function') {
+          window.updateAiStatusPill();
+        }
+      }
+      console.log('✅ Service Worker sw.js registered. Scope:', reg ? reg.scope : rootScope);
+    } catch (err) {
+      console.warn('⚠️ Service Worker registration failed (non-critical):', err);
+    }
   });
 }
 

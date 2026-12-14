@@ -1,17 +1,19 @@
 // ============================================================
 // NEUROBUDDYY.AI — Workbox-Pattern Service Worker (sw.js)
 // Strategies:
-//  - CacheFirst (versioned shell): HTML, JS, manifest, icons
+//  - Fault-tolerant Install: Promise.allSettled pre-cache (shell + pack + dual '/' & '/index.html')
+//  - Navigate (WebAPK / HTML): NetworkFirst (2.5s timeout) -> { ignoreSearch: true } '/', '/index.html'
+//  - CacheFirst (versioned shell): JS, manifest, icons, secondary HTML
 //  - NetworkFirst (2s timeout): offline_pack_meta.json (instant SHA-256 sync)
 //  - StaleWhileRevalidate (pack): offline_qa_pack.json
 //  - NetworkFirst (2.5s timeout): same-origin /api/* GET endpoints
-//  - Pass-through: POST / cross-origin APIs (Firebase, Render, PeerJS, Fast2SMS)
+//  - Pass-through: POST / cross-origin APIs ONLY (Firebase, Google, PeerJS, Fast2SMS)
 // ============================================================
 
-const CACHE_VERSION = '3.1.7'; // Supersedes legacy shell cache v2.6.2, v3.1.2, v3.1.3, v3.1.4, v3.1.5 & v3.1.6
-const SHELL_CACHE = `neurobuddyy-shell-v3-1-7`;
-const PACK_CACHE  = `neurobuddyy-pack-v3-1-7`;
-const API_CACHE   = `neurobuddyy-api-v3-1-7`;
+const CACHE_VERSION = '3.2.0'; // Supersedes legacy shell cache v2.6.2, v3.1.2, v3.1.3, v3.1.4, v3.1.5, v3.1.6 & v3.1.7
+const SHELL_CACHE = `neurobuddyy-shell-v3-2-0`;
+const PACK_CACHE  = `neurobuddyy-pack-v3-2-0`;
+const API_CACHE   = `neurobuddyy-api-v3-2-0`;
 const ACTIVE_CACHES = new Set([SHELL_CACHE, PACK_CACHE, API_CACHE]);
 
 const SHELL_ASSETS = [
@@ -42,6 +44,7 @@ const PACK_ASSETS = [
 const META_NETWORK_TIMEOUT_MS  = 2000;
 const NETWORK_FIRST_TIMEOUT_MS = 2500;
 
+// Only external/third-party API hosts — NEVER match same-origin production host
 const EXTERNAL_PASSTHROUGH_PATTERNS = [
   'firestore.googleapis.com',
   'firebase.googleapis.com',
@@ -50,12 +53,11 @@ const EXTERNAL_PASSTHROUGH_PATTERNS = [
   'googleapis.com',
   'gstatic.com',
   'fast2sms.com',
-  'onrender.com',
   'peerjs.com'
 ];
 
-function isExternalPassthrough(url) {
-  return EXTERNAL_PASSTHROUGH_PATTERNS.some(pattern => url.includes(pattern));
+function isExternalPassthrough(hostname) {
+  return EXTERNAL_PASSTHROUGH_PATTERNS.some(pattern => hostname === pattern || hostname.endsWith('.' + pattern));
 }
 
 function fetchWithTimeout(request, timeoutMs) {
@@ -64,28 +66,44 @@ function fetchWithTimeout(request, timeoutMs) {
   return fetch(request, { signal: controller.signal }).finally(() => clearTimeout(timer));
 }
 
-// ── Install: Pre-cache immutable app shell + offline Q&A pack & meta ──
+async function preCacheAssetList(cache, urls, options = {}) {
+  return Promise.allSettled(
+    urls.map(async assetUrl => {
+      try {
+        const req = new Request(assetUrl, { cache: 'reload' });
+        const resp = await fetch(req);
+        if (!resp || !resp.ok) {
+          console.warn(`[SW] Skipped non-OK pre-cache ${assetUrl}: status=${resp ? resp.status : 'none'}`);
+          return;
+        }
+        await cache.put(assetUrl, resp.clone());
+        if (options.mirrorRootAndIndex) {
+          if (assetUrl === '/') {
+            await cache.put('/index.html', resp.clone());
+          } else if (assetUrl === '/index.html') {
+            const existingRoot = await cache.match('/');
+            if (!existingRoot) {
+              await cache.put('/', resp.clone());
+            }
+          }
+        }
+      } catch (err) {
+        console.warn(`[SW] Could not pre-cache ${assetUrl}:`, err);
+      }
+    })
+  );
+}
+
+// ── Install: Fault-tolerant pre-cache for app shell + offline Q&A pack ──
 self.addEventListener('install', event => {
   console.log(`[SW] Installing NEUROBUDDYY.AI sw.js v${CACHE_VERSION}...`);
   event.waitUntil(
     Promise.all([
       caches.open(SHELL_CACHE).then(cache =>
-        Promise.allSettled(
-          SHELL_ASSETS.map(url =>
-            cache.add(new Request(url, { cache: 'reload' })).catch(err => {
-              console.warn(`[SW] Could not pre-cache shell ${url}:`, err);
-            })
-          )
-        )
+        preCacheAssetList(cache, SHELL_ASSETS, { mirrorRootAndIndex: true })
       ),
       caches.open(PACK_CACHE).then(cache =>
-        Promise.allSettled(
-          PACK_ASSETS.map(url =>
-            cache.add(new Request(url, { cache: 'reload' })).catch(err => {
-              console.warn(`[SW] Could not pre-cache pack ${url}:`, err);
-            })
-          )
-        )
+        preCacheAssetList(cache, PACK_ASSETS)
       )
     ]).then(() => self.skipWaiting())
   );
@@ -112,7 +130,7 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const url = request.url;
 
-  if (request.method !== 'GET' || isExternalPassthrough(url)) {
+  if (request.method !== 'GET') {
     return;
   }
 
@@ -123,36 +141,67 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  if (parsedUrl.origin !== self.location.origin) {
+  if (parsedUrl.origin !== self.location.origin || isExternalPassthrough(parsedUrl.hostname)) {
     return;
   }
 
   const pathname = parsedUrl.pathname;
 
-  // 1. Navigation & App Shell -> CacheFirst
-  if (request.mode === 'navigate' || SHELL_ASSETS.includes(pathname)) {
+  // 1a. Navigation / Android WebAPK Launch (/, /?source=pwa, /?demo=1, /index.html)
+  //     Try network with 2.5s timeout -> ALWAYS fall back deterministically with { ignoreSearch: true }
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      const shellCache = await caches.open(SHELL_CACHE);
+      try {
+        const networkResp = await fetchWithTimeout(request, NETWORK_FIRST_TIMEOUT_MS);
+        if (networkResp && networkResp.ok && networkResp.status === 200) {
+          if (pathname === '/' || pathname === '/index.html') {
+            shellCache.put('/', networkResp.clone());
+            shellCache.put('/index.html', networkResp.clone());
+          } else {
+            shellCache.put(pathname, networkResp.clone());
+          }
+          return networkResp;
+        }
+      } catch (_) {
+        // Offline or >2.5s timeout — fall through immediately to cached shell
+      }
+
+      const fallback =
+        (await caches.match(request, { ignoreSearch: true })) ||
+        (await caches.match('/', { ignoreSearch: true })) ||
+        (await caches.match('/index.html', { ignoreSearch: true }));
+      if (fallback) {
+        return fallback;
+      }
+
+      return new Response('Offline — app shell unavailable.', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      });
+    })());
+    return;
+  }
+
+  // 1b. Non-navigate App Shell Subresources (JS, manifest, icons, static HTML) -> CacheFirst
+  if (SHELL_ASSETS.includes(pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL_CACHE);
       const cached =
         (await cache.match(request, { ignoreSearch: true })) ||
-        (request.mode === 'navigate' ? ((await cache.match('/index.html')) || (await cache.match('/'))) : null);
-
+        (await cache.match(pathname, { ignoreSearch: true }));
       if (cached) {
         return cached;
       }
 
       try {
         const networkResp = await fetch(request);
-        if (networkResp && networkResp.status === 200) {
-          cache.put(request.mode === 'navigate' ? '/index.html' : pathname, networkResp.clone());
+        if (networkResp && networkResp.ok && networkResp.status === 200) {
+          cache.put(pathname, networkResp.clone());
         }
         return networkResp;
       } catch (_) {
-        if (request.mode === 'navigate') {
-          const fallback = (await cache.match('/index.html')) || (await cache.match('/'));
-          if (fallback) return fallback;
-        }
-        return new Response('Offline — app shell unavailable.', {
+        return new Response('Offline — shell asset unavailable.', {
           status: 503,
           headers: { 'Content-Type': 'text/plain; charset=utf-8' }
         });
