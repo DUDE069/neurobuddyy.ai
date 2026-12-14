@@ -63,6 +63,7 @@ def audit_datasets(repo_root: Path) -> dict[str, Any]:
 
     seen_norm_q: dict[str, str] = {}
     all_questions_lower: list[str] = []
+    all_ids: list[int] = []
 
     for fn in qa_files:
         b_path = backend_dir / fn
@@ -77,6 +78,10 @@ def audit_datasets(repo_root: Path) -> dict[str, Any]:
         for row in rows:
             total_entries += 1
             qid = row.get("id")
+            if isinstance(qid, int):
+                all_ids.append(qid)
+            else:
+                schema_errors.append((fn, qid, ["invalid_int_id"]))
             if set(row.keys()) != {"id", "question", "answer", "category"}:
                 schema_errors.append((fn, qid, sorted(row.keys())))
 
@@ -87,11 +92,10 @@ def audit_datasets(repo_root: Path) -> dict[str, Any]:
                 elif MOJIBAKE_RE.search(val):
                     mojibake_hits.append((fn, qid, field))
 
-            q_text = str(row.get("question", "")).strip()
-            norm_q = q_text.lower()
+            norm_q = " ".join(str(row.get("question", "")).lower().strip().split())
             all_questions_lower.append(norm_q)
             if norm_q in seen_norm_q:
-                duplicate_questions.append((fn, q_text, seen_norm_q[norm_q]))
+                duplicate_questions.append((fn, norm_q, seen_norm_q[norm_q]))
             else:
                 seen_norm_q[norm_q] = fn
 
@@ -101,14 +105,26 @@ def audit_datasets(repo_root: Path) -> dict[str, Any]:
         intent_coverage[intent] = cnt
 
     missing_intents = [k for k, v in intent_coverage.items() if v == 0]
+    duplicate_id_count = len(all_ids) - len(set(all_ids))
+    ids_sequential = bool(
+        all_ids
+        and len(all_ids) == total_entries
+        and duplicate_id_count == 0
+        and all_ids == list(range(1, total_entries + 1))
+    )
 
     report = {
         "total_entries": total_entries,
+        "category_files": qa_files,
         "mirror_mismatches": mirror_mismatches,
         "schema_errors": len(schema_errors),
         "empty_fields": len(empty_fields),
         "mojibake_hits": mojibake_hits,
         "duplicate_questions": duplicate_questions,
+        "duplicate_id_count": duplicate_id_count,
+        "min_id": min(all_ids, default=None),
+        "max_id": max(all_ids, default=None),
+        "ids_sequential": ids_sequential,
         "intent_coverage": intent_coverage,
         "missing_intents": missing_intents,
     }
@@ -118,13 +134,18 @@ def audit_datasets(repo_root: Path) -> dict[str, Any]:
 def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
     report = audit_datasets(repo_root)
-    print("=== QA DATASET QUALITY AUDIT ===")
+    print("=== QA DATASET QUALITY & GLOBAL ID AUDIT ===")
+    print(f"Category files ({len(report['category_files'])}) : {', '.join(report['category_files'])}")
     print(f"Total entries audited : {report['total_entries']}")
     print(f"Mirror mismatches     : {report['mirror_mismatches']}")
     print(f"Schema errors         : {report['schema_errors']}")
     print(f"Empty fields          : {report['empty_fields']}")
     print(f"Mojibake hits         : {len(report['mojibake_hits'])} -> {report['mojibake_hits'][:5]}")
     print(f"Duplicate questions   : {len(report['duplicate_questions'])}")
+    print(
+        f"Global IDs            : min={report['min_id']} max={report['max_id']} "
+        f"dup_ids={report['duplicate_id_count']} sequential_1_to_N={report['ids_sequential']}"
+    )
     for d in report["duplicate_questions"][:10]:
         print(f"  - dup: {d}")
     print("Top-20 intent coverage:")
@@ -132,7 +153,17 @@ def main() -> int:
         flag = " [MISSING]" if v == 0 else ""
         print(f"  - {k:<24}: {v}{flag}")
     print(f"Missing intents       : {report['missing_intents']}")
-    return 0
+    ok = (
+        not report["mirror_mismatches"]
+        and report["schema_errors"] == 0
+        and report["empty_fields"] == 0
+        and len(report["mojibake_hits"]) == 0
+        and len(report["duplicate_questions"]) == 0
+        and report["duplicate_id_count"] == 0
+        and report["ids_sequential"]
+        and not report["missing_intents"]
+    )
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

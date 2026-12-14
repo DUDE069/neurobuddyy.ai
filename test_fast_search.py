@@ -8,11 +8,14 @@ start_time = time.time()
 questions_database = []
 data_dir = 'backend/data'
 if os.path.exists(data_dir):
-    for f in os.listdir(data_dir):
-        if f.endswith('.json') and 'category' in f:
-            with open(os.path.join(data_dir, f), 'r', encoding='utf-8') as file:
-                data = json.load(file)
-                questions_database.extend(data.get('questions', []))
+    cat_files = sorted(
+        (f for f in os.listdir(data_dir) if f.endswith('.json') and 'category' in f),
+        key=lambda fn: tuple(int(p) if p.isdigit() else p for p in re.split(r'(\d+)', fn.lower())),
+    )
+    for f in cat_files:
+        with open(os.path.join(data_dir, f), 'r', encoding='utf-8') as file:
+            data = json.load(file)
+            questions_database.extend(data.get('questions', []))
 
 print(f"Loaded {len(questions_database)} questions.")
 

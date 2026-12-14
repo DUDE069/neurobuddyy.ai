@@ -32,7 +32,7 @@ import sys
 from typing import Callable, Iterable, List, Optional, Tuple
 
 
-_PUNCT_RE = re.compile(r"[^\w\s]")
+_PUNCT_RE = re.compile(r"[^\w\s\u0900-\u097F\u0980-\u09FF]")
 _NATURAL_NUM_RE = re.compile(r"(\d+)")
 
 

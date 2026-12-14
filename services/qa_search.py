@@ -101,6 +101,11 @@ PHRASE_SYNONYMS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("shorir bhal nai", ("unwell",)),
 )
 
+_PHRASE_DICT: dict[str, tuple[str, ...]] = dict(PHRASE_SYNONYMS)
+_PHRASE_REGEX: re.Pattern[str] = re.compile(
+    "|".join(re.escape(p) for p, _ in sorted(PHRASE_SYNONYMS, key=lambda kv: len(kv[0]), reverse=True))
+)
+
 # Bidirectional single-token clinical & Hinglish/Assamese-Roman equivalence
 TOKEN_SYNONYMS: dict[str, tuple[str, ...]] = {
     "bukhar": ("fever",),
@@ -189,8 +194,8 @@ GREETING_EXCLUSIONS = frozenset({
 
 
 def clean_text(text: str) -> str:
-    """Normalize text for matching: lowercase, remove punctuation, collapse spaces."""
-    cleaned = re.sub(r"[^\w\s]", " ", (text or "").lower())
+    """Normalize text for matching: lowercase, strip punctuation (preserving Indic matras), collapse spaces."""
+    cleaned = re.sub(r"[^\w\s\u0900-\u097F\u0980-\u09FF]", " ", (text or "").lower())
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
@@ -270,7 +275,6 @@ class IndexedDoc:
     clean: str
     content_tokens: frozenset[str]
     all_tokens: frozenset[str]
-    term_freqs: dict[str, int]
     doc_len: int
     is_emergency: bool
 
@@ -297,7 +301,7 @@ class QASearchEngine:
         self.idf: dict[str, float] = {}
         self.vocab_freq: dict[str, int] = defaultdict(int)
         self.sorted_vocab: list[str] = []
-        self.symspell_deletes: dict[str, set[str]] = defaultdict(set)
+        self.symspell_deletes: dict[str, str | tuple[str, ...]] = {}
         self.avgdl: float = 1.0
         self._prefix_cache: dict[tuple[str, int], list[str]] = {}
         self._symspell_cache: dict[str, list[tuple[str, int]]] = {}
@@ -316,9 +320,10 @@ class QASearchEngine:
 
     def _expand_tokens_for_doc(self, clean_q: str, tokens: list[str]) -> list[str]:
         expanded = [sys.intern(t) for t in tokens]
-        for phrase, replacements in PHRASE_SYNONYMS:
-            if phrase in clean_q:
-                expanded.extend(replacements)
+        for match in _PHRASE_REGEX.finditer(clean_q):
+            reps = _PHRASE_DICT.get(match.group(0))
+            if reps:
+                expanded.extend(reps)
         for tok in tokens:
             t_norm = collapse_elongations(tok)
             if t_norm != tok:
@@ -334,6 +339,7 @@ class QASearchEngine:
         n_store = len(self.store)
 
         raw_postings: dict[str, list[int]] = defaultdict(list)
+        temp_tfs: list[dict[str, int]] = []
         for store_idx in range(n_store):
             raw_q = str(self.store.questions[store_idx] or "").strip()
             raw_a = str(self.store.get_answer(store_idx) or "").strip()
@@ -341,10 +347,11 @@ class QASearchEngine:
             if not raw_q or not raw_a:
                 continue
 
+            norm_raw = " ".join(raw_q.lower().split())
             q_clean = clean_text(raw_q)
-            if not q_clean or q_clean in seen_clean:
+            if not norm_raw or not q_clean or norm_raw in seen_clean:
                 continue
-            seen_clean.add(q_clean)
+            seen_clean.add(norm_raw)
 
             raw_tokens = [sys.intern(t) for t in q_clean.split()]
             content_raw = [t for t in raw_tokens if t not in STOPWORDS] or raw_tokens
@@ -368,17 +375,21 @@ class QASearchEngine:
                 or "seizure" in raw_c
             )
 
+            c_toks = frozenset(expanded)
+            r_toks = frozenset(raw_tokens)
+            a_toks = c_toks if r_toks.issubset(c_toks) else (r_toks | c_toks)
+
             doc = IndexedDoc(
                 doc_id=doc_id,
                 store_idx=store_idx,
                 clean=q_clean,
-                content_tokens=frozenset(expanded),
-                all_tokens=frozenset(raw_tokens) | frozenset(expanded),
-                term_freqs=dict(tf),
+                content_tokens=c_toks,
+                all_tokens=a_toks,
                 doc_len=doc_len,
                 is_emergency=is_emer,
             )
             self.docs.append(doc)
+            temp_tfs.append(dict(tf))
             self.exact_map[q_clean] = doc
 
             for tok in doc.all_tokens:
@@ -398,11 +409,14 @@ class QASearchEngine:
             scored_plist: list[tuple[int, float]] = []
             for doc_id in plist:
                 doc = self.docs[doc_id]
-                tf_val = doc.term_freqs.get(tok, 1)
+                tf_val = temp_tfs[doc_id].get(tok, 1)
                 bm25_val = idf_val * (tf_val * (k1 + 1.0)) / (tf_val + k1 * (1.0 - b + b * (doc.doc_len / avgdl)))
                 scored_plist.append((doc_id, bm25_val))
             scored_plist.sort(key=lambda pair: pair[1], reverse=True)
             self.inverted_index[tok] = scored_plist
+
+        del temp_tfs
+        del raw_postings
 
         self._doc_clean = tuple(d.clean for d in self.docs)
         self._doc_len = tuple(d.doc_len for d in self.docs)
@@ -412,13 +426,36 @@ class QASearchEngine:
         vocab_set = set(self.df.keys()) | set(TOKEN_SYNONYMS.keys())
         self.sorted_vocab = sorted(vocab_set)
 
+        sym_tmp: dict[str, list[str] | str] = {}
         for word in vocab_set:
-            if len(word) < 4 or word in STOPWORDS:
+            if len(word) < 4 or word in STOPWORDS or not word.isascii():
                 continue
-            max_d = 1 if len(word) == 4 else 2
-            self.symspell_deletes[word].add(word)
+            w_intern = sys.intern(word)
+            existing = sym_tmp.get(w_intern)
+            if existing is None:
+                sym_tmp[w_intern] = w_intern
+            elif isinstance(existing, str):
+                if existing != w_intern:
+                    sym_tmp[w_intern] = [existing, w_intern]
+            elif w_intern not in existing:
+                existing.append(w_intern)
+
+            max_d = 1 if (len(word) < 5 or len(word) > 12 or self.df.get(word, 0) <= 1) else 2
             for d_word in _generate_deletes(word, max_d):
-                self.symspell_deletes[d_word].add(word)
+                cur = sym_tmp.get(d_word)
+                if cur is None:
+                    sym_tmp[d_word] = w_intern
+                elif isinstance(cur, str):
+                    if cur != w_intern:
+                        sym_tmp[d_word] = [cur, w_intern]
+                elif w_intern not in cur:
+                    cur.append(w_intern)
+
+        self.symspell_deletes = {
+            k: (v if isinstance(v, str) else tuple(v))
+            for k, v in sym_tmp.items()
+        }
+        del sym_tmp
 
     def _doc_question(self, doc: IndexedDoc) -> str:
         return self.store.questions[doc.store_idx]
@@ -511,11 +548,19 @@ class QASearchEngine:
         max_d = 1 if len(token) < 5 else 2
         candidates: set[str] = set()
 
-        if token in self.symspell_deletes:
-            candidates.update(self.symspell_deletes[token])
+        bucket = self.symspell_deletes.get(token)
+        if bucket is not None:
+            if isinstance(bucket, str):
+                candidates.add(bucket)
+            else:
+                candidates.update(bucket)
         for d_word in _generate_deletes(token, max_d):
-            if d_word in self.symspell_deletes:
-                candidates.update(self.symspell_deletes[d_word])
+            dbucket = self.symspell_deletes.get(d_word)
+            if dbucket is not None:
+                if isinstance(dbucket, str):
+                    candidates.add(dbucket)
+                else:
+                    candidates.update(dbucket)
 
         verified: list[tuple[int, int, str]] = []
         for cand in candidates:

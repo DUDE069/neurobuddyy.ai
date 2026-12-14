@@ -538,13 +538,13 @@
       "id": 90,
       "question": "What is uhthoff's phenomenon?",
       "answer": "Uhthoff's: transient symptom worsening with heat in MS/demyelination. Treatment & Solution: Cooling vests, avoid heat.",
-      "category": "MS symptoms"
+      "category": "ms symptoms"
     },
     {
       "id": 91,
       "question": "What is Lhermitte's sign?",
       "answer": "Lhermitte's: electric shock down spine on neck flexion from cervical demyelination. Treatment & Solution: Symptom management.",
-      "category": "MS symptoms"
+      "category": "ms symptoms"
     },
     {
       "id": 92,

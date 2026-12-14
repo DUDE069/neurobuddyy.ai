@@ -74,7 +74,7 @@ def normalize_question(text: str) -> str:
     s = re.sub(r"\bdon'?t\b", "do not", s)
     s = re.sub(r"\bcan'?t\b", "can not", s)
     s = re.sub(r"\bwon'?t\b", "will not", s)
-    cleaned = re.sub(r"[^\w\s]", " ", s)
+    cleaned = re.sub(r"[^\w\s\u0900-\u097F\u0980-\u09FF]", " ", s)
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
