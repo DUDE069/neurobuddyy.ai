@@ -3419,57 +3419,125 @@ body {
 }
 
 /* ================================================================
-   LIVE ESP VITALS MONITOR DASHBOARD
+   LIVE ESP VITALS MONITOR DASHBOARD (Apple Health / Material 3)
    ================================================================ */
 .vitals-popup-backdrop {
   display: none;
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.56);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   z-index: 99980;
 }
 .vitals-popup-backdrop.active { display: block; }
 
+.vitals-dashboard,
+.vitals-dashboard * {
+  box-sizing: border-box;
+}
 .vitals-dashboard {
-  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
-  border-bottom: 1px solid #cbd5e1;
-  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  border-radius: 16px;
+  margin: 6px 10px 2px;
+  width: calc(100% - 20px);
+  max-width: calc(100% - 20px);
+  padding: 10px 12px;
   flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
   z-index: 5;
   min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-  overflow-x: hidden;
+  overflow: hidden;
 }
-/* Compact Default Mode (~36-42px single line pill strip) */
+[data-theme="dark"] .vitals-dashboard {
+  background: rgba(15, 23, 42, 0.92);
+  border-color: rgba(51, 65, 85, 0.9);
+  color: #e2e8f0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.vitals-legacy-hidden {
+  display: none !important;
+}
+
+.vitals-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.vitals-dot-live {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+.vitals-dot-standby {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+}
+.vitals-dot-gray {
+  background: #94a3b8;
+}
+
+/* ── Mode 1: Compact Bar (Default Top Pill, max-height 44px) ── */
 .vitals-dashboard[data-vitals-mode="compact"] {
-  padding: 4px 10px !important;
-  min-height: 36px;
+  padding: 3px 6px 3px 12px !important;
+  min-height: 42px;
+  max-height: 44px;
+  border-radius: 999px;
 }
 .vitals-dashboard[data-vitals-mode="compact"] .vitals-header {
   flex-wrap: nowrap !important;
-  gap: 6px !important;
-  min-height: 28px;
+  gap: 8px !important;
+  height: 36px;
 }
 .vitals-dashboard[data-vitals-mode="compact"] .vitals-title-group {
+  flex: 1 1 auto;
   flex-wrap: nowrap !important;
   min-width: 0 !important;
   overflow: hidden;
-  gap: 6px !important;
+  gap: 7px !important;
   font-size: 0.84rem;
+}
+.vitals-dashboard[data-vitals-mode="compact"] .vitals-brand-label {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-weight: 700;
+}
+.vitals-compact-glance {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748b;
+}
+[data-theme="dark"] .vitals-compact-glance {
+  color: #94a3b8;
+}
+.vitals-compact-glance.is-live {
+  color: #059669;
+}
+[data-theme="dark"] .vitals-compact-glance.is-live {
+  color: #34d399;
+}
+.vitals-compact-glance.is-alert {
+  color: #dc2626;
+  font-weight: 700;
 }
 .vitals-dashboard[data-vitals-mode="compact"] #vitalsDemoSecretTrigger {
   white-space: nowrap;
   flex-shrink: 0;
 }
-.vitals-dashboard[data-vitals-mode="compact"] .vitals-badges {
+.vitals-dashboard[data-vitals-mode="compact"] .vitals-header-actions {
   flex-wrap: nowrap !important;
   flex-shrink: 0;
 }
-.vitals-dashboard[data-vitals-mode="compact"] .vitals-full-only,
 .vitals-dashboard[data-vitals-mode="compact"] .vitals-popup-only,
 .vitals-dashboard[data-vitals-mode="compact"] .vitals-slider-only,
 .vitals-dashboard[data-vitals-mode="compact"] #vitalsCollapsibleBody {
@@ -3485,117 +3553,167 @@ body {
 .vitals-dashboard[data-vitals-mode="popup"] .vitals-popup-only,
 .vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-slider-only {
   display: inline-flex;
-  align-items: center;
-  gap: 5px;
 }
-/* Popup / Sheet Mode */
+
+/* ── Mode 2: Redesigned Popup Modal / Bottom Sheet ── */
 .vitals-dashboard[data-vitals-mode="popup"] {
   position: fixed;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: min(94vw, 680px);
-  max-height: 86dvh;
+  margin: 0;
+  width: calc(100vw - 24px);
+  max-width: 400px;
+  max-height: 85vh;
   overflow-y: auto;
-  border-radius: 18px;
-  border: 1px solid #cbd5e1;
+  overflow-x: hidden;
+  border-radius: 22px;
+  border: 1px solid rgba(203, 213, 225, 0.9);
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
   z-index: 99985;
-  padding: 14px 16px;
+  padding: 18px;
+}
+[data-theme="dark"] .vitals-dashboard[data-vitals-mode="popup"] {
+  border-color: rgba(71, 85, 105, 0.85);
 }
 .vitals-dashboard[data-vitals-mode="popup"] #vitalsCollapsibleBody,
 .vitals-dashboard[data-vitals-mode="pinned_slider"] #vitalsCollapsibleBody {
   display: block !important;
+  min-width: 0;
 }
-/* Pinned Slider Mode (horizontal scrollable strip with visible Close button) */
+
+/* ── Mode 3: Pinned Slim Strip ── */
 .vitals-dashboard[data-vitals-mode="pinned_slider"] {
-  max-height: 44dvh;
-  overflow-y: auto;
+  padding: 8px 12px;
+  border-radius: 16px;
+}
+.vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-header {
+  flex-wrap: nowrap !important;
+  margin-bottom: 6px;
+}
+.vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-grid-scroll-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 .vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-grid {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  gap: 8px;
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  padding-bottom: 4px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 0;
+  width: 100%;
 }
 .vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-card {
-  flex: 0 0 auto;
-  min-width: 128px;
-  scroll-snap-align: start;
+  padding: 6px 8px;
+  border-radius: 10px;
+  min-width: 0;
+  text-align: center;
 }
-.vitals-menu-btn {
-  background: rgba(241, 245, 249, 0.9);
+.vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-card-label {
+  font-size: 0.62rem;
+}
+.vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-card-value {
+  font-size: 0.82rem;
+}
+.vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-footer {
+  display: none !important;
+}
+
+/* ── Shared Header & Icon Buttons ── */
+.vitals-header {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.vitals-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 1rem;
+  color: #0f172a;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+[data-theme="dark"] .vitals-title-group {
+  color: #f8fafc;
+}
+.vitals-brand-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vitals-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.vitals-icon-btn {
+  background: rgba(241, 245, 249, 0.92);
   border: 1px solid #cbd5e1;
   color: #0f172a;
   border-radius: 999px;
-  min-width: 34px;
-  height: 28px;
-  padding: 0 10px;
-  font-size: 1rem;
-  font-weight: 800;
+  min-width: 36px;
+  min-height: 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
   line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s ease, transform 0.12s ease;
 }
-[data-theme="dark"] .vitals-menu-btn {
+.vitals-icon-btn:hover {
+  background: #e2e8f0;
+}
+.vitals-close-circle {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  font-size: 0.95rem;
+}
+.vitals-dashboard[data-vitals-mode="pinned_slider"] .vitals-icon-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  font-size: 0.88rem;
+}
+[data-theme="dark"] .vitals-icon-btn {
   background: #1e293b;
   border-color: #475569;
   color: #f8fafc;
 }
-.vitals-compact-glance {
-  font-size: 0.72rem !important;
-  padding: 2px 8px !important;
-  max-width: 155px;
+[data-theme="dark"] .vitals-icon-btn:hover {
+  background: #334155;
 }
-[data-theme="dark"] .vitals-dashboard {
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-  border-bottom-color: #334155;
-  color: #e2e8f0;
-}
-.vitals-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.vitals-title-group {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-weight: 700;
-  font-size: 0.92rem;
-  color: #0f172a;
-}
-[data-theme="dark"] .vitals-title-group {
-  color: #f8fafc;
-}
-.vitals-badges {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
+
 .vitals-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 600;
   border: 1px solid transparent;
   white-space: nowrap;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 .vitals-pill-live { background: #dcfce7; color: #166534; border-color: #86efac; }
 .vitals-pill-wait { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
@@ -3610,27 +3728,31 @@ body {
   background: transparent;
   border: 1px solid #cbd5e1;
   color: inherit;
-  border-radius: 6px;
-  padding: 2px 8px;
+  border-radius: 8px;
+  padding: 4px 9px;
   font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
 }
+
+/* ── Section 2: 2x2 Metric Cards ── */
 .vitals-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+  width: 100%;
 }
 .vitals-card {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(248, 250, 252, 0.92);
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 7px 10px;
+  border-radius: 14px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
+  overflow: hidden;
 }
 [data-theme="dark"] .vitals-card {
   background: rgba(30, 41, 59, 0.85);
@@ -3638,35 +3760,230 @@ body {
 }
 .vitals-card-label {
   font-size: 0.7rem;
-  font-weight: 600;
+  font-weight: 700;
   color: #64748b;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 [data-theme="dark"] .vitals-card-label { color: #94a3b8; }
 .vitals-card-value {
-  font-size: 1.08rem;
-  font-weight: 700;
+  font-size: 1.24rem;
+  font-weight: 800;
   color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 [data-theme="dark"] .vitals-card-value { color: #f8fafc; }
 .vitals-card-sub {
-  font-size: 0.7rem;
-  color: #475569;
+  font-size: 0.72rem;
+  color: #64748b;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 [data-theme="dark"] .vitals-card-sub { color: #cbd5e1; }
+
+/* ── Section 3: Dedicated Device Sync / Pairing Action Row ── */
+.vitals-device-row {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(239, 246, 255, 0.85);
+  border: 1px solid #bfdbfe;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+[data-theme="dark"] .vitals-device-row {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: #334155;
+}
+.vitals-device-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.vitals-device-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.vitals-device-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1e3a8a;
+}
+[data-theme="dark"] .vitals-device-label { color: #dbeafe; }
+.vitals-device-sub {
+  font-size: 0.72rem;
+  color: #475569;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-theme="dark"] .vitals-device-sub { color: #94a3b8; }
+.vitals-device-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.vitals-sync-btn {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.vitals-sync-btn:hover { background: #1d4ed8; }
+.vitals-ghost-btn {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: transparent;
+  color: #475569;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+[data-theme="dark"] .vitals-ghost-btn {
+  border-color: #475569;
+  color: #cbd5e1;
+}
+.vitals-pairing-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* ── Section 4: Dedicated Display Mode Segmented Control ── */
+.vitals-mode-row {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(248, 250, 252, 0.9);
+  border: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+[data-theme="dark"] .vitals-mode-row {
+  background: rgba(30, 41, 59, 0.75);
+  border-color: #334155;
+}
+.vitals-mode-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #475569;
+  white-space: nowrap;
+}
+[data-theme="dark"] .vitals-mode-label { color: #cbd5e1; }
+.vitals-segmented {
+  display: inline-flex;
+  background: #e2e8f0;
+  padding: 3px;
+  border-radius: 10px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+[data-theme="dark"] .vitals-segmented { background: #0f172a; }
+.vitals-seg-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.vitals-seg-btn.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+[data-theme="dark"] .vitals-seg-btn { color: #94a3b8; }
+[data-theme="dark"] .vitals-seg-btn.active {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+/* ── Section 5: Clean Secondary Footer Row ── */
+.vitals-utility-footer {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+[data-theme="dark"] .vitals-utility-footer {
+  border-top-color: #334155;
+}
+.vitals-footer-link {
+  flex: 1 1 0;
+  min-width: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #475569;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 6px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vitals-footer-link:hover {
+  background: rgba(241, 245, 249, 0.9);
+  color: #0f172a;
+}
+[data-theme="dark"] .vitals-footer-link { color: #cbd5e1; }
+[data-theme="dark"] .vitals-footer-link:hover {
+  background: rgba(30, 41, 59, 0.9);
+  color: #ffffff;
+}
+
 .vitals-footer {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 6px;
-  margin-top: 6px;
-  font-size: 0.72rem;
+  margin-top: 8px;
+  font-size: 0.7rem;
   color: #64748b;
+  min-width: 0;
 }
 [data-theme="dark"] .vitals-footer { color: #94a3b8; }
 .vitals-reset-btn {
@@ -3674,7 +3991,7 @@ body {
   color: #fff;
   border: none;
   border-radius: 6px;
-  padding: 3px 9px;
+  padding: 4px 10px;
   font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
@@ -3682,7 +3999,7 @@ body {
 .vitals-doctor-alert {
   margin-top: 8px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: #fef2f2;
   border: 1px solid #fca5a5;
   color: #991b1b;
@@ -3699,12 +4016,13 @@ body {
   color: #fecaca;
 }
 .vitals-rules-panel {
-  margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 12px;
   background: rgba(248, 250, 252, 0.95);
   border: 1px solid #cbd5e1;
   font-size: 0.74rem;
+  min-width: 0;
 }
 [data-theme="dark"] .vitals-rules-panel {
   background: rgba(15, 23, 42, 0.9);
@@ -3713,7 +4031,7 @@ body {
 }
 .vitals-rules-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 6px;
   margin-bottom: 6px;
 }
@@ -3722,33 +4040,32 @@ body {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 .vitals-log-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 3px 6px;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.8);
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.85);
 }
 [data-theme="dark"] .vitals-log-row {
-  background: rgba(30, 41, 59, 0.8);
+  background: rgba(30, 41, 59, 0.85);
 }
 .vitals-pairing-bar {
-  margin-top: 8px;
-  padding: 7px 10px;
-  border-radius: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 12px;
   background: rgba(239, 246, 255, 0.9);
   border: 1px solid #bfdbfe;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 8px;
   font-size: 0.76rem;
   color: #1e3a8a;
+  min-width: 0;
 }
 [data-theme="dark"] .vitals-pairing-bar {
   background: rgba(30, 41, 59, 0.9);
@@ -3756,14 +4073,15 @@ body {
   color: #bfdbfe;
 }
 .vitals-pair-input {
-  padding: 4px 8px;
-  border-radius: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
   border: 1px solid #93c5fd;
   font-size: 0.76rem;
   background: #ffffff;
   color: #0f172a;
-  flex: 1 1 110px;
+  flex: 1 1 120px;
   min-width: 0;
+  width: 100%;
   max-width: 100%;
   box-sizing: border-box;
 }
@@ -3773,8 +4091,8 @@ body {
   color: #f8fafc;
 }
 .vitals-pair-btn {
-  padding: 4px 10px;
-  border-radius: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
   border: none;
   background: #2563eb;
   color: #ffffff;
@@ -3785,13 +4103,13 @@ body {
 .vitals-pair-btn:hover { background: #1d4ed8; }
 .vitals-demo-panel {
   position: fixed;
-  right: 16px;
+  right: 12px;
   bottom: 84px;
-  z-index: 18500;
-  max-width: 440px;
-  width: calc(100% - 32px);
+  z-index: 99990;
+  max-width: 400px;
+  width: calc(100% - 24px);
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: 14px;
   background: rgba(248, 250, 252, 0.98);
   border: 1px solid #94a3b8;
   box-shadow: 0 14px 36px rgba(15, 23, 42, 0.24);
@@ -3800,6 +4118,7 @@ body {
   flex-direction: column;
   gap: 8px;
   font-size: 0.76rem;
+  box-sizing: border-box;
 }
 [data-theme="dark"] .vitals-demo-panel {
   background: rgba(15, 23, 42, 0.96);
@@ -3859,7 +4178,7 @@ body {
 .vitals-level1-alert {
   margin-top: 8px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: #fffbeb;
   border: 1px solid #fcd34d;
   color: #92400e;
@@ -3878,7 +4197,7 @@ body {
 .vitals-countdown-banner {
   margin-top: 8px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: #fee2e2;
   border: 2px solid #dc2626;
   color: #7f1d1d;
@@ -3895,16 +4214,16 @@ body {
   color: #fecaca;
 }
 @media (max-width: 768px) {
-  .vitals-dashboard[data-vitals-mode="pinned_slider"] { padding: 8px 10px; }
-  .vitals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .vitals-rules-grid { grid-template-columns: 1fr; }
-  .vitals-card-value { font-size: 0.96rem; }
-  #vitalsPairingControls { width: 100%; }
   .vitals-dashboard[data-vitals-mode="popup"] {
-    width: 95vw;
-    max-height: 88dvh;
-    padding: 12px;
+    width: calc(100vw - 24px);
+    max-width: 400px;
+    max-height: 85vh;
+    padding: 16px;
   }
+  .vitals-dashboard[data-vitals-mode="pinned_slider"] {
+    padding: 8px 10px;
+  }
+  #vitalsPairingControls { width: 100%; }
 }
 
 /* Standardized Toast Feedback */
@@ -9184,30 +9503,96 @@ async function requestResetCode() {
       <!-- LIVE ESP SENSOR VITALS DASHBOARD -->
       <div id="vitalsPopupBackdrop" class="vitals-popup-backdrop" onclick="closeVitalsPanel()" aria-hidden="true"></div>
       <section class="vitals-dashboard" id="vitalsDashboard" data-vitals-mode="compact" aria-label="Live ESP Sensor Monitor">
+        <!-- Section 1: Dedicated Header Bar -->
         <div class="vitals-header" id="vitalsHeader">
           <div class="vitals-title-group">
-            <span id="vitalsDemoSecretTrigger" onclick="registerDemoSecretTap()" style="cursor:default; user-select:none;" title="NEUROBUDDYY Live ESP Vitals">🩺 Live ESP Vitals</span>
-            <span class="vitals-pill vitals-pill-wait vitals-compact-only vitals-compact-glance" id="vitalsCompactGlance">● Standby</span>
-            <span class="vitals-pill vitals-pill-wait vitals-full-only" id="vitalsStreamBadge">○ Waiting for ESP...</span>
-            <span class="vitals-pill vitals-pill-warn vitals-full-only" id="vitalsGpsBadge">📍 GPS Offline (Fallback Mode)</span>
-            <span class="vitals-pill vitals-pill-wait vitals-full-only" id="vitalUserBadge">👤 Guest</span>
-            <span class="vitals-pill vitals-pill-warn" id="vitalsDemoBadge" style="display:none;">🎬 DEMO MODE</span>
+            <span class="vitals-status-dot vitals-dot-gray" id="vitalsCompactDot" aria-hidden="true"></span>
+            <span id="vitalsDemoSecretTrigger" class="vitals-brand-label" onclick="registerDemoSecretTap()" style="cursor:default; user-select:none;" title="NEUROBUDDYY Live ESP Vitals">Live ESP Vitals</span>
+            <span class="vitals-compact-glance vitals-compact-only" id="vitalsCompactGlance">Not Linked</span>
+            <span class="vitals-pill vitals-pill-wait vitals-popup-only" id="vitalsStreamBadge">Not Linked</span>
+            <span class="vitals-pill vitals-pill-warn" id="vitalsDemoBadge" style="display:none;">Demo</span>
+            <!-- Preserved legacy hooks kept out of cluttered visual surface -->
+            <span class="vitals-legacy-hidden" id="vitalsGpsBadge" aria-hidden="true">Fallback</span>
+            <span class="vitals-legacy-hidden" id="vitalUserBadge" aria-hidden="true">Guest</span>
+            <span class="vitals-legacy-hidden" id="vitalsAnalyzerBadge" aria-hidden="true">Normal</span>
           </div>
-          <div class="vitals-badges">
-            <span class="vitals-pill vitals-pill-live vitals-full-only" id="vitalsAnalyzerBadge">✅ Normal</span>
-            <button type="button" class="vitals-toggle-btn vitals-full-only" id="vitalsAskAiBtn" onclick="askAiAboutLiveVitals()" style="display:none;">🩺 Ask AI</button>
-            <button type="button" class="vitals-toggle-btn vitals-full-only" id="vitalsFamilyToggleBtn" onclick="toggleFamilyContactPanel()">👪 Family</button>
-            <button type="button" class="vitals-toggle-btn vitals-full-only" id="vitalsGuideToggleBtn" onclick="toggleVitalsGuide()">📖 Guide</button>
-            <button type="button" class="vitals-toggle-btn vitals-full-only" id="vitalsRulesToggleBtn" onclick="toggleVitalsRulesLog()">📊 Rules &amp; Log</button>
-            <button type="button" class="vitals-toggle-btn vitals-popup-only" id="vitalsPinSliderBtn" onclick="pinVitalsSlider()" title="Pin live metrics strip at top">📌 Pin / Slider Mode</button>
-            <button type="button" class="vitals-toggle-btn vitals-popup-only" id="vitalsPopupCloseBtn" onclick="closeVitalsPanel()" aria-label="Close Live Vitals popup">✕ Close</button>
-            <button type="button" class="vitals-toggle-btn vitals-slider-only" id="vitalsSliderPopupBtn" onclick="openVitalsPopup()" title="Open detailed vitals popup">⋮ Sheet</button>
-            <button type="button" class="vitals-toggle-btn vitals-slider-only" id="vitalsSliderCloseBtn" onclick="closeVitalsPanel()" aria-label="Collapse Live Vitals slider">✕ Close</button>
-            <button type="button" class="vitals-toggle-btn" id="vitalsToggleBtn" onclick="toggleVitalsDashboard()" style="display:none;">Show</button>
-            <button type="button" class="vitals-menu-btn vitals-compact-only" id="vitalsMenuBtn" onclick="openVitalsPopup()" aria-label="Open Live ESP Vitals options" title="View Live Vitals, Pin Slider &amp; Pairing">⋮</button>
+          <div class="vitals-header-actions">
+            <button type="button" class="vitals-icon-btn vitals-compact-only" id="vitalsMenuBtn" onclick="openVitalsPopup()" aria-label="Open Live ESP Vitals" title="Open Live ESP Vitals">⋮</button>
+            <button type="button" class="vitals-icon-btn vitals-slider-only" id="vitalsSliderPopupBtn" onclick="openVitalsPopup()" aria-label="Open Live ESP Vitals sheet" title="Open Vitals Sheet">⋮</button>
+            <button type="button" class="vitals-icon-btn vitals-close-circle vitals-slider-only" id="vitalsSliderCloseBtn" onclick="closeVitalsPanel()" aria-label="Collapse Live ESP Vitals strip" title="Collapse">✕</button>
+            <button type="button" class="vitals-icon-btn vitals-close-circle vitals-popup-only" id="vitalsPopupCloseBtn" onclick="closeVitalsPanel()" aria-label="Close Live ESP Vitals" title="Close">✕</button>
+            <button type="button" class="vitals-legacy-hidden" id="vitalsToggleBtn" onclick="toggleVitalsDashboard()" style="display:none;">Show</button>
           </div>
         </div>
+
         <div id="vitalsCollapsibleBody">
+          <!-- Section 2: Clean 2x2 Metric Cards (or 4-col pinned strip) -->
+          <div class="vitals-grid-scroll-wrap">
+            <div class="vitals-grid" id="vitalsMetricsGrid" style="display:grid;">
+              <div class="vitals-card">
+                <span class="vitals-card-label">Heart Rate</span>
+                <span class="vitals-card-value" id="vitalBpmValue">--</span>
+                <span class="vitals-card-sub vitals-popup-only" id="vitalFingerStatus">Waiting for finger</span>
+              </div>
+              <div class="vitals-card">
+                <span class="vitals-card-label">Temperature</span>
+                <span class="vitals-card-value" id="vitalTempValue">--</span>
+                <span class="vitals-card-sub vitals-popup-only" id="vitalTempStatus">DHT11 sensor</span>
+              </div>
+              <div class="vitals-card" id="vitalSpo2Card">
+                <span class="vitals-card-label">SpO₂</span>
+                <span class="vitals-card-value" id="vitalSpo2Value">--</span>
+                <span class="vitals-card-sub vitals-popup-only" id="vitalSpo2Status">Oxygen saturation</span>
+              </div>
+              <div class="vitals-card">
+                <span class="vitals-card-label">GPS Location</span>
+                <span class="vitals-card-value" id="vitalLocationValue">Fallback</span>
+                <span class="vitals-card-sub vitals-popup-only">
+                  <span id="vitalLocationSource">Default</span>
+                  <a id="vitalLocationMapLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none; margin-left:6px; color:#2563eb; font-weight:600; text-decoration:underline;">Map</a>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 3: Dedicated Device Sync / Pairing Action Row -->
+          <div id="vitalsPairingBar" class="vitals-device-row vitals-popup-only">
+            <div class="vitals-device-row-top">
+              <div class="vitals-device-info">
+                <span class="vitals-device-label">Watch Connection</span>
+                <span id="vitalsPairingMsg" class="vitals-device-sub">Log in to sync your ESP8266 watch</span>
+              </div>
+              <div class="vitals-device-actions">
+                <button type="button" id="vitalsLoginPromptBtn" class="vitals-sync-btn" onclick="if(typeof handleAuthClick==='function')handleAuthClick()">Sync / Link Watch</button>
+                <button type="button" id="vitalsRefreshBtn" class="vitals-sync-btn" onclick="refreshVitalsNow()" style="display:none;">Sync Now</button>
+                <button type="button" id="vitalsUnlinkBtn" class="vitals-ghost-btn" onclick="unlinkPhysicalModel()" style="display:none;">Unlink</button>
+              </div>
+            </div>
+            <div id="vitalsPairingControls" class="vitals-pairing-inputs" style="display:none;">
+              <input type="text" id="linkDeviceIdInput" class="vitals-pair-input" placeholder="Device ID (e.g. NB-MODEL-01)" autocomplete="off">
+              <input type="text" id="linkPairingCodeInput" class="vitals-pair-input" placeholder="Pairing Code (e.g. 749215)" maxlength="32" autocomplete="off">
+              <button type="button" class="vitals-sync-btn" onclick="linkPhysicalModel()">Sync / Link Watch</button>
+            </div>
+          </div>
+
+          <!-- Section 4: Dedicated Display Mode Switch -->
+          <div id="vitalsDisplayModeSwitch" class="vitals-mode-row vitals-popup-only" role="group" aria-label="Display Mode">
+            <span class="vitals-mode-label">Display Mode</span>
+            <div class="vitals-segmented">
+              <button type="button" id="vitalsModeCompactBtn" class="vitals-seg-btn active" onclick="closeVitalsPanel()">Compact Bar</button>
+              <button type="button" id="vitalsPinSliderBtn" class="vitals-seg-btn" onclick="pinVitalsSlider()">Pin on Screen</button>
+            </div>
+          </div>
+
+          <!-- Section 5: Clean Secondary Footer Row -->
+          <div id="vitalsUtilityFooter" class="vitals-utility-footer vitals-popup-only">
+            <button type="button" class="vitals-footer-link" id="vitalsFamilyToggleBtn" onclick="toggleFamilyContactPanel()">Family Alert</button>
+            <button type="button" class="vitals-footer-link" id="vitalsGuideToggleBtn" onclick="toggleVitalsGuide()">Guide</button>
+            <button type="button" class="vitals-footer-link" id="vitalsRulesToggleBtn" onclick="toggleVitalsRulesLog()">Rules &amp; Log</button>
+            <button type="button" class="vitals-footer-link" id="vitalsAskAiBtn" onclick="askAiAboutLiveVitals()" style="display:none;">Ask AI</button>
+          </div>
+
+          <!-- Expandable Drawers (hidden by default) -->
           <div id="vitalsDemoPanel" class="vitals-demo-panel" style="display:none;" role="region" aria-label="Judge Demo Simulator">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <strong>🎬 Judge Demo Simulator</strong>
@@ -9222,80 +9607,40 @@ async function requestResetCode() {
               <button type="button" class="vitals-demo-btn" id="vitalsDemoStopBtn" onclick="stopVitalsDemo()" style="display:none;">⏹ Stop Demo</button>
             </div>
           </div>
-          <div id="vitalsFamilyPanel" class="vitals-pairing-bar" style="display:none;">
+
+          <div id="vitalsFamilyPanel" class="vitals-pairing-bar vitals-popup-only" style="display:none;">
             <span><strong>👪 Emergency Family Contact:</strong> (Used for Level 1/2/3 Gmail &amp; 1-Tap Call/SMS)</span>
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <input type="email" id="familyContactEmailInput" class="vitals-pair-input" style="width:170px;" placeholder="Family Gmail (optional)" autocomplete="off">
-              <input type="tel" id="familyContactPhoneInput" class="vitals-pair-input" style="width:140px;" placeholder="Family Phone (+91...)" autocomplete="off">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; width:100%;">
+              <input type="email" id="familyContactEmailInput" class="vitals-pair-input" placeholder="Family Gmail (optional)" autocomplete="off">
+              <input type="tel" id="familyContactPhoneInput" class="vitals-pair-input" placeholder="Family Phone (+91...)" autocomplete="off">
               <button type="button" class="vitals-pair-btn" onclick="saveFamilyEmergencyContact()">Save Contact</button>
               <span id="familyContactSavedMsg" style="font-size:0.72rem; opacity:0.85;"></span>
             </div>
           </div>
-          <div id="vitalsGuidePanel" class="vitals-rules-panel" style="display:none; margin-bottom:8px; line-height:1.45;">
+
+          <div id="vitalsGuidePanel" class="vitals-rules-panel vitals-popup-only" style="display:none; line-height:1.45;">
             <div><strong>📖 How to Monitor Your Health with the Physical Model:</strong></div>
-            <div>1. <strong>Power &amp; Wi-Fi:</strong> Power the NodeMCU via USB. It connects to any 2.4 GHz Wi-Fi and sends data to the cloud every 3s — your laptop/phone can be on a <strong>completely different Wi-Fi or mobile hotspot</strong>.</div>
-            <div>2. <strong>Login &amp; Pair:</strong> Click <strong>Login to Link</strong> (or log in via sidebar), then enter your Model ID (e.g. <code>NB-MODEL-01</code>) and Pairing Code (shown on LCD at startup and after <code>#</code> on Row 2, e.g. <code>749215</code>).</div>
-            <div>3. <strong>Measure BPM Accurately:</strong> Rest your fingertip gently on the pulse sensor without pressing hard, keep your hand still for 10–15 seconds, and wait for <code>B:</code> on the LCD to stabilize.</div>
-            <div>4. <strong>NEWS2 Clinical Safety Engine:</strong> Applies 3-sample median filtering + 2-reading debounce + 5-min per-level cooldown. Level 1 warns silently; Level 2/3 triggers a 10s <em>Cancel False Alarm</em> countdown before SOS dispatch.</div>
-          </div>
-          <div id="vitalsPairingBar" class="vitals-pairing-bar">
-            <span id="vitalsPairingMsg">🔒 Log in to link your physical model (private to your account).</span>
-            <div id="vitalsPairingControls" style="display:none; align-items:center; gap:6px; flex-wrap:wrap;">
-              <input type="text" id="linkDeviceIdInput" class="vitals-pair-input" placeholder="Device ID (e.g. NB-MODEL-01)" autocomplete="off">
-              <input type="text" id="linkPairingCodeInput" class="vitals-pair-input" placeholder="Pairing Code (e.g. 749215)" maxlength="32" autocomplete="off">
-              <button type="button" class="vitals-pair-btn" onclick="linkPhysicalModel()">🔗 Link Model</button>
-            </div>
-            <button type="button" id="vitalsLoginPromptBtn" class="vitals-pair-btn" onclick="if(typeof handleAuthClick==='function')handleAuthClick()">🔐 Login to Link</button>
-            <button type="button" id="vitalsRefreshBtn" class="vitals-toggle-btn" onclick="refreshVitalsNow()" style="display:none;">🔄 Refresh</button>
-            <button type="button" id="vitalsUnlinkBtn" class="vitals-toggle-btn" onclick="unlinkPhysicalModel()" style="display:none;">Unlink</button>
-          </div>
-          <div class="vitals-grid" id="vitalsMetricsGrid" style="display:grid;">
-            <div class="vitals-card">
-              <span class="vitals-card-label">Heart Rate</span>
-              <span class="vitals-card-value" id="vitalBpmValue">-- BPM</span>
-              <span class="vitals-card-sub" id="vitalFingerStatus">Waiting for finger</span>
-            </div>
-            <div class="vitals-card">
-              <span class="vitals-card-label">Temperature</span>
-              <span class="vitals-card-value" id="vitalTempValue">-- °F</span>
-              <span class="vitals-card-sub" id="vitalTempStatus">DHT11 sensor</span>
-            </div>
-            <div class="vitals-card" id="vitalSpo2Card" style="display:none;">
-              <span class="vitals-card-label">SpO2</span>
-              <span class="vitals-card-value" id="vitalSpo2Value">-- %</span>
-              <span class="vitals-card-sub" id="vitalSpo2Status">Oxygen saturation</span>
-            </div>
-            <div class="vitals-card">
-              <span class="vitals-card-label">Humidity</span>
-              <span class="vitals-card-value" id="vitalHumidityValue">-- %</span>
-              <span class="vitals-card-sub" id="vitalHumidityStatus">Ambient RH</span>
-            </div>
-            <div class="vitals-card">
-              <span class="vitals-card-label">Location</span>
-              <span class="vitals-card-value" id="vitalLocationValue" style="font-size: 0.82rem;">Resolving...</span>
-              <span class="vitals-card-sub">
-                <span id="vitalLocationSource">Fallback ready</span>
-                <a id="vitalLocationMapLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none; margin-left:6px; color:#2563eb; font-weight:600; text-decoration:underline;">Map</a>
-              </span>
-            </div>
+            <div>1. <strong>Power &amp; Wi-Fi:</strong> Power the NodeMCU via USB. It connects to any 2.4 GHz Wi-Fi and sends data every 3s.</div>
+            <div>2. <strong>Login &amp; Pair:</strong> Tap <strong>Sync / Link Watch</strong>, then enter your Model ID and Pairing Code shown on the LCD.</div>
+            <div>3. <strong>Measure BPM Accurately:</strong> Rest your fingertip gently on the pulse sensor and keep still for 10–15 seconds.</div>
+            <div>4. <strong>NEWS2 Safety Engine:</strong> Applies 3-sample median filtering + 2-reading debounce + 5-min per-level cooldown.</div>
           </div>
 
-          <div id="vitalsRulesLogPanel" class="vitals-rules-panel" style="display:none;">
+          <div id="vitalsRulesLogPanel" class="vitals-rules-panel vitals-popup-only" style="display:none;">
             <div class="vitals-rules-grid">
-              <div><strong>NEWS2 Normal:</strong> HR <span id="ruleBpmNormal">55–105 BPM</span> | Temp <span id="ruleTempNormal">&lt; 100.4°F (38.0°C)</span> | SpO2 ≥95%</div>
-              <div><strong>Level 1 Warn:</strong> HR 106–125 or 46–54 | Temp 100.4–102.9°F | SpO2 92–94% · <strong>Level 2/3 Crit:</strong> HR &gt;125 or &lt;45 | Temp ≥103.0°F | SpO2 &lt;92% (3-sample median + <span id="ruleDebounce">2</span>-reading debounce, 5m cooldown)</div>
+              <div><strong>NEWS2 Normal:</strong> HR <span id="ruleBpmNormal">55–105 BPM</span> | Temp <span id="ruleTempNormal">&lt; 100.4°F</span> | SpO₂ ≥95%</div>
+              <div><strong>Level 1:</strong> HR 106–125 / 46–54 | Temp 100.4–102.9°F | SpO₂ 92–94% · <strong>Level 2/3:</strong> HR &gt;125 / &lt;45 | Temp ≥103.0°F | SpO₂ &lt;92% (debounce <span id="ruleDebounce">2</span>)</div>
             </div>
             <div class="vitals-log-list" id="vitalsHistoryList">
               <div style="opacity:0.75;">Waiting for live ESP measurements...</div>
             </div>
           </div>
 
-          <div class="vitals-footer">
-            <span id="vitalThresholdsInfo">NEWS2: Normal 55–105 BPM, &lt;100.4°F, SpO2 ≥95% | 3-sample median + 2-reading debounce | 5m cooldown</span>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span id="vitalLastUpdated">No packets yet</span>
-              <button type="button" class="vitals-reset-btn" id="vitalResetAlertBtn" onclick="resetVitalsEmergencyState()" style="display:none;">Reset Alert</button>
-            </div>
+          <div class="vitals-footer vitals-popup-only">
+            <span id="vitalThresholdsInfo" class="vitals-legacy-hidden">NEWS2: Normal 55–105 BPM, &lt;100.4°F, SpO2 ≥95% | 3-sample median + 2-reading debounce | 5m cooldown</span>
+            <span class="vitals-legacy-hidden">RH: <span id="vitalHumidityValue">--</span> (<span id="vitalHumidityStatus">Ambient</span>)</span>
+            <span id="vitalLastUpdated">No packets yet</span>
+            <button type="button" class="vitals-reset-btn" id="vitalResetAlertBtn" onclick="resetVitalsEmergencyState()" style="display:none;">Reset Alert</button>
           </div>
         </div>
 
@@ -15772,6 +16117,14 @@ function callAmbulanceNow() {
     }
   }
 
+  function setCompactDotState(state) {
+    const dot = document.getElementById('vitalsCompactDot');
+    if (!dot) return;
+    dot.className = 'vitals-status-dot ' + (
+      state === 'live' ? 'vitals-dot-live' : (state === 'standby' ? 'vitals-dot-standby' : 'vitals-dot-gray')
+    );
+  }
+
   function clearVitalsDisplay(streamText) {
     if (demoState.active) return;
     latestReading = null;
@@ -15783,22 +16136,30 @@ function callAmbulanceNow() {
     const tempEl = document.getElementById('vitalTempValue');
     const spo2Card = document.getElementById('vitalSpo2Card');
     const spo2El = document.getElementById('vitalSpo2Value');
+    const spo2StatusEl = document.getElementById('vitalSpo2Status');
     const humEl = document.getElementById('vitalHumidityValue');
     const streamBadge = document.getElementById('vitalsStreamBadge');
+    const glanceEl = document.getElementById('vitalsCompactGlance');
     const listEl = document.getElementById('vitalsHistoryList');
     const updatedEl = document.getElementById('vitalLastUpdated');
-    if (bpmEl) bpmEl.textContent = '-- BPM';
-    if (fingerEl) fingerEl.textContent = 'Waiting for finger';
-    if (tempEl) tempEl.textContent = '-- °F';
-    if (spo2Card) spo2Card.style.display = 'none';
-    if (spo2El) spo2El.textContent = '-- %';
-    if (humEl) humEl.textContent = '-- %';
+    if (bpmEl) bpmEl.textContent = '--';
+    if (fingerEl) fingerEl.textContent = 'Waiting for sensor';
+    if (tempEl) tempEl.textContent = '--';
+    if (spo2Card) spo2Card.style.display = 'flex';
+    if (spo2El) spo2El.textContent = '--';
+    if (spo2StatusEl) spo2StatusEl.textContent = 'Oxygen saturation';
+    if (humEl) humEl.textContent = '--';
     if (updatedEl) updatedEl.textContent = 'No packets yet';
-    if (listEl) listEl.innerHTML = '<div style="opacity:0.75;">Link your physical model to view live analysis...</div>';
+    if (listEl) listEl.innerHTML = '<div style="opacity:0.75;">Link your watch to view live analysis...</div>';
     if (streamBadge && streamText) {
-      streamBadge.className = 'vitals-pill vitals-pill-wait';
+      streamBadge.className = 'vitals-pill vitals-pill-wait vitals-popup-only';
       streamBadge.textContent = streamText;
     }
+    if (glanceEl) {
+      glanceEl.className = 'vitals-compact-glance vitals-compact-only';
+      glanceEl.textContent = streamText === 'Offline' ? 'Offline' : 'Not Linked';
+    }
+    setCompactDotState(streamText === 'Standby' ? 'standby' : 'gray');
   }
 
   function refreshPairingUI() {
@@ -15812,10 +16173,15 @@ function callAmbulanceNow() {
     const pairingBar = document.getElementById('vitalsPairingBar');
     if (!msgEl || !controlsEl || !loginBtn || !unlinkBtn || !metricsGrid) return;
 
+    metricsGrid.style.display = 'grid';
+
     if (demoState.active) {
-      if (pairingBar) pairingBar.style.display = 'none';
+      if (pairingBar) pairingBar.style.display = 'flex';
+      msgEl.textContent = 'Demo simulation active';
+      controlsEl.style.display = 'none';
+      loginBtn.style.display = 'none';
       if (refreshBtn) refreshBtn.style.display = 'none';
-      metricsGrid.style.display = 'grid';
+      unlinkBtn.style.display = 'none';
       if (askAiBtn) askAiBtn.style.display = 'inline-block';
       return;
     }
@@ -15823,37 +16189,35 @@ function callAmbulanceNow() {
 
     const isLoggedIn = Boolean(activePatientMeta.uid && activePatientMeta.uid !== 'guest');
     if (!isLoggedIn) {
-      msgEl.textContent = '🔒 Log in to your account and enter your Device ID + Pairing Code to view private live readings.';
+      msgEl.textContent = 'Log in to sync your ESP8266 watch';
       controlsEl.style.display = 'none';
       loginBtn.style.display = 'inline-block';
       if (refreshBtn) refreshBtn.style.display = 'none';
       unlinkBtn.style.display = 'none';
-      metricsGrid.style.display = 'none';
       if (askAiBtn) askAiBtn.style.display = 'none';
-      clearVitalsDisplay('🔒 Login Required');
+      clearVitalsDisplay('Not Linked');
       return;
     }
 
     const linked = getLinkedDevice();
     if (!linked) {
-      msgEl.textContent = '🔗 Enter the Device ID & Pairing Code shown on your ESP screen:';
+      msgEl.textContent = 'Enter Device ID & Pairing Code from watch';
       controlsEl.style.display = 'flex';
       loginBtn.style.display = 'none';
       if (refreshBtn) refreshBtn.style.display = 'none';
       unlinkBtn.style.display = 'none';
-      metricsGrid.style.display = 'none';
       if (askAiBtn) askAiBtn.style.display = 'none';
-      clearVitalsDisplay('○ Not Linked');
+      clearVitalsDisplay('Not Linked');
       return;
     }
 
-    msgEl.textContent = `🔗 Linked Device: ${linked.deviceId} (Cloud Sync • Private to ${activePatientMeta.name})`;
+    msgEl.textContent = `Connected: ${linked.deviceId}`;
     controlsEl.style.display = 'none';
     loginBtn.style.display = 'none';
     if (refreshBtn) refreshBtn.style.display = 'inline-block';
     unlinkBtn.style.display = 'inline-block';
-    metricsGrid.style.display = 'grid';
     if (askAiBtn) askAiBtn.style.display = 'inline-block';
+    setCompactDotState('standby');
   }
 
   function updatePatientBadge() {
@@ -15973,16 +16337,19 @@ function callAmbulanceNow() {
     const resolved = resolveEmergencyLocation(reading, browserGeolocation, VITALS_THRESHOLDS);
     if (resolved.gpsFix) {
       gpsBadge.className = 'vitals-pill vitals-pill-live';
-      gpsBadge.textContent = '🛰️ GPS Fix Active';
-      locValue.textContent = `${resolved.lat.toFixed(4)}, ${resolved.lng.toFixed(4)}`;
-      locSource.textContent = 'Hardware GPS Lock';
-    } else {
+      gpsBadge.textContent = 'Active';
+      locValue.textContent = 'Active';
+      locSource.textContent = 'Hardware GPS';
+    } else if (resolved.source === 'browser_geolocation') {
       gpsBadge.className = 'vitals-pill vitals-pill-warn';
-      gpsBadge.textContent = '📍 GPS Offline (Fallback Mode)';
-      locValue.textContent = `${resolved.lat.toFixed(4)}, ${resolved.lng.toFixed(4)}`;
-      locSource.textContent = resolved.source === 'browser_geolocation'
-        ? 'Browser Geolocation (Fallback)'
-        : 'Fallback Coordinates';
+      gpsBadge.textContent = 'Fallback';
+      locValue.textContent = 'Fallback';
+      locSource.textContent = 'Browser GPS';
+    } else {
+      gpsBadge.className = 'vitals-pill vitals-pill-wait';
+      gpsBadge.textContent = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Offline' : 'Fallback';
+      locValue.textContent = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Offline' : 'Fallback';
+      locSource.textContent = 'Default coords';
     }
     if (mapLink) {
       mapLink.href = `https://www.google.com/maps?q=${resolved.lat.toFixed(6)},${resolved.lng.toFixed(6)}`;
@@ -16374,57 +16741,55 @@ function callAmbulanceNow() {
 
     if (streamBadge) {
       if (demoState.active) {
-        streamBadge.className = 'vitals-pill vitals-pill-live';
-        streamBadge.textContent = '● Demo Stream';
+        streamBadge.className = 'vitals-pill vitals-pill-live vitals-popup-only';
+        streamBadge.textContent = 'Connected';
       } else if (isDisconnected) {
-        streamBadge.className = 'vitals-pill vitals-pill-wait';
-        streamBadge.textContent = '⚠ Watch Disconnected';
+        streamBadge.className = 'vitals-pill vitals-pill-wait vitals-popup-only';
+        streamBadge.textContent = 'Offline';
       } else {
-        streamBadge.className = 'vitals-pill vitals-pill-live';
-        streamBadge.textContent = '● Live Stream';
+        streamBadge.className = 'vitals-pill vitals-pill-live vitals-popup-only';
+        streamBadge.textContent = 'Connected';
       }
     }
 
     const displayReading = analysis.filteredVitals || reading;
     if (bpmEl && fingerEl) {
       if (isDisconnected) {
-        bpmEl.textContent = '-- BPM';
-        fingerEl.textContent = 'Watch Disconnected';
+        bpmEl.textContent = '--';
+        fingerEl.textContent = 'Offline';
       } else if (!displayReading.finger) {
-        bpmEl.textContent = '-- BPM';
-        fingerEl.textContent = 'No finger (BPM ignored)';
+        bpmEl.textContent = '--';
+        fingerEl.textContent = 'Place finger';
       } else if (!displayReading.bpm || displayReading.bpm <= 0) {
-        bpmEl.textContent = '-- BPM';
-        fingerEl.textContent = 'Finger on — acquiring pulse';
+        bpmEl.textContent = '--';
+        fingerEl.textContent = 'Acquiring pulse';
       } else {
         bpmEl.textContent = `${displayReading.bpm} BPM`;
-        fingerEl.textContent = 'Finger detected';
+        fingerEl.textContent = 'Live pulse';
       }
     }
 
     const tempF = toFahrenheit(displayReading);
     if (tempEl) {
       if (tempF !== null && !isDisconnected) {
-        const tempC = (typeof displayReading.tempC === 'number' && !Number.isNaN(displayReading.tempC))
-          ? displayReading.tempC
-          : ((tempF - 32) * 5) / 9;
-        tempEl.textContent = `${tempF.toFixed(1)} °F (${tempC.toFixed(1)}°C)`;
+        tempEl.textContent = `${tempF.toFixed(1)}°F`;
       } else {
-        tempEl.textContent = '-- °F';
+        tempEl.textContent = '--';
       }
     }
 
     if (spo2Card && spo2El) {
+      spo2Card.style.display = 'flex';
       if (!isDisconnected && typeof displayReading.spo2 === 'number' && !Number.isNaN(displayReading.spo2) && displayReading.spo2 > 0) {
-        spo2Card.style.display = 'flex';
-        spo2El.textContent = `${Math.round(displayReading.spo2)} %`;
+        spo2El.textContent = `${Math.round(displayReading.spo2)}%`;
         if (spo2StatusEl) {
           spo2StatusEl.textContent = displayReading.spo2 < VITALS_THRESHOLDS.SPO2_CRIT_MIN
-            ? '🚨 Critical Low SpO2'
-            : (displayReading.spo2 < VITALS_THRESHOLDS.SPO2_NORMAL_MIN ? '⚠️ Moderate SpO2' : '✅ Normal SpO2');
+            ? 'Critical Low'
+            : (displayReading.spo2 < VITALS_THRESHOLDS.SPO2_NORMAL_MIN ? 'Moderate' : 'Normal');
         }
       } else {
-        spo2Card.style.display = 'none';
+        spo2El.textContent = '--';
+        if (spo2StatusEl) spo2StatusEl.textContent = 'Oxygen saturation';
       }
     }
 
@@ -16466,17 +16831,21 @@ function callAmbulanceNow() {
       const bpmGlance = (!isDisconnected && displayReading.finger && displayReading.bpm > 0) ? `${displayReading.bpm} BPM` : '-- BPM';
       const tempGlance = (tempF !== null && !isDisconnected) ? `${tempF.toFixed(1)}°F` : '--°F';
       if (isDisconnected) {
-        glanceEl.className = 'vitals-pill vitals-pill-wait vitals-compact-only vitals-compact-glance';
-        glanceEl.textContent = '○ Disconnected';
+        glanceEl.className = 'vitals-compact-glance vitals-compact-only';
+        glanceEl.textContent = 'Offline';
+        setCompactDotState('gray');
       } else if (analysis.confirmedLevel >= 2) {
-        glanceEl.className = 'vitals-pill vitals-pill-danger vitals-compact-only vitals-compact-glance';
-        glanceEl.textContent = `🚨 L${analysis.confirmedLevel} · ${bpmGlance}`;
+        glanceEl.className = 'vitals-compact-glance vitals-compact-only is-alert';
+        glanceEl.textContent = `L${analysis.confirmedLevel} · ${bpmGlance}`;
+        setCompactDotState('standby');
       } else if (analysis.confirmedLevel === 1) {
-        glanceEl.className = 'vitals-pill vitals-pill-warn vitals-compact-only vitals-compact-glance';
-        glanceEl.textContent = `⚠️ L1 · ${tempGlance}`;
+        glanceEl.className = 'vitals-compact-glance vitals-compact-only is-alert';
+        glanceEl.textContent = `L1 · ${tempGlance}`;
+        setCompactDotState('standby');
       } else {
-        glanceEl.className = 'vitals-pill vitals-pill-live vitals-compact-only vitals-compact-glance';
-        glanceEl.textContent = `● ${bpmGlance} · ${tempGlance}`;
+        glanceEl.className = 'vitals-compact-glance vitals-compact-only is-live';
+        glanceEl.textContent = `${bpmGlance} · ${tempGlance}`;
+        setCompactDotState(demoState.active ? 'standby' : 'live');
       }
     }
 
@@ -16711,6 +17080,8 @@ function callAmbulanceNow() {
     const backdrop = document.getElementById('vitalsPopupBackdrop');
     const body = document.getElementById('vitalsCollapsibleBody');
     const btn = document.getElementById('vitalsToggleBtn');
+    const compactSeg = document.getElementById('vitalsModeCompactBtn');
+    const pinSeg = document.getElementById('vitalsPinSliderBtn');
     if (dash && typeof dash.setAttribute === 'function') {
       dash.setAttribute('data-vitals-mode', cleanMode);
     }
@@ -16722,6 +17093,12 @@ function callAmbulanceNow() {
     }
     if (btn) {
       btn.textContent = cleanMode === 'compact' ? 'Show' : 'Hide';
+    }
+    if (compactSeg && compactSeg.classList) {
+      compactSeg.classList.toggle('active', cleanMode !== 'pinned_slider');
+    }
+    if (pinSeg && pinSeg.classList) {
+      pinSeg.classList.toggle('active', cleanMode === 'pinned_slider');
     }
     return cleanMode;
   }
@@ -16980,7 +17357,7 @@ function callAmbulanceNow() {
     if (!panel || !btn) return;
     const isHidden = panel.style.display === 'none';
     panel.style.display = isHidden ? 'block' : 'none';
-    btn.textContent = isHidden ? '📊 Hide Log' : '📊 Rules & Log';
+    btn.textContent = isHidden ? 'Hide Log' : 'Rules & Log';
   };
 
   globalScope.toggleVitalsGuide = function toggleVitalsGuide() {
@@ -16989,7 +17366,7 @@ function callAmbulanceNow() {
     if (!panel || !btn) return;
     const isHidden = panel.style.display === 'none';
     panel.style.display = isHidden ? 'block' : 'none';
-    btn.textContent = isHidden ? '📖 Hide Guide' : '📖 Guide';
+    btn.textContent = isHidden ? 'Hide Guide' : 'Guide';
   };
 
   globalScope.askAiAboutLiveVitals = function askAiAboutLiveVitals() {
@@ -17073,11 +17450,25 @@ function callAmbulanceNow() {
 
   function initMobileVitalsViewportGuard() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    applyVitalsViewMode(getVitalsViewMode(), false);
+    let isDemoQuery = false;
+    try {
+      const p = new URLSearchParams(window.location && window.location.search ? window.location.search : '');
+      isDemoQuery = p.get('demo') === '1' || p.get('demo') === 'true';
+    } catch (_) {}
+    if (!isDemoQuery) {
+      applyVitalsViewMode(getVitalsViewMode(), false);
+    }
     const chatInp = document.getElementById('userInput');
     if (chatInp && typeof chatInp.addEventListener === 'function') {
       chatInp.addEventListener('focus', () => {
         if (getVitalsViewMode() === 'popup') {
+          applyVitalsViewMode('compact', true);
+        }
+      });
+    }
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('keydown', (e) => {
+        if (e && e.key === 'Escape' && getVitalsViewMode() === 'popup') {
           applyVitalsViewMode('compact', true);
         }
       });
