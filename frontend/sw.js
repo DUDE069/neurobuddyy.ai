@@ -10,10 +10,10 @@
 //  - Pass-through: POST / cross-origin APIs ONLY (Firebase, Google, PeerJS, Fast2SMS)
 // ============================================================
 
-const CACHE_VERSION = '3.2.2'; // Supersedes legacy shell cache v2.6.2, v3.1.2, v3.1.3, v3.1.4, v3.1.5, v3.1.6, v3.1.7, v3.2.0 & v3.2.1
-const SHELL_CACHE = `neurobuddyy-shell-v3-2-2`;
-const PACK_CACHE  = `neurobuddyy-pack-v3-2-2`;
-const API_CACHE   = `neurobuddyy-api-v3-2-2`;
+const CACHE_VERSION = '3.2.3'; // Supersedes legacy shell cache v2.6.2, v3.1.2, v3.1.3, v3.1.4, v3.1.5, v3.1.6, v3.1.7, v3.2.0, v3.2.1 & v3.2.2
+const SHELL_CACHE = `neurobuddyy-shell-v3-2-3`;
+const PACK_CACHE  = `neurobuddyy-pack-v3-2-3`;
+const API_CACHE   = `neurobuddyy-api-v3-2-3`;
 const ACTIVE_CACHES = new Set([SHELL_CACHE, PACK_CACHE, API_CACHE]);
 
 const SHELL_ASSETS = [
