@@ -24,11 +24,12 @@
   <meta name="apple-mobile-web-app-title" content="NeuroBuddyy">
   <script src="/offline_engine.js"></script>
   <script src="/js/emergency_demo_guard.js"></script>
+  <script src="/js/i18n-engine.js"></script>
 
   <!-- ✅ Google Fonts — Noto Sans supports Assamese Unicode -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Sans+Devanagari:wght@400;500;700&family=Noto+Sans+Bengali:wght@400;500;700&display=swap" rel="stylesheet">
 
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   
@@ -4497,31 +4498,31 @@ body {
 <div id="sidebarOverlay" onclick="toggleMenu()" aria-hidden="true"></div>
 
   <header class="topbar" role="banner">
-    <button class="hamburger" onclick="toggleMenu()" aria-label="Open navigation menu" id="hamburgerBtn" type="button">☰</button>
-    <button type="button" id="brandHomeBtn" class="topbar-brand-btn" onclick="returnToMainView()" aria-label="NEURO BUDDYY — Return to main view">
+    <button class="hamburger" onclick="toggleMenu()" aria-label="Open navigation menu" id="hamburgerBtn" type="button" data-i18n-aria="nav_open_menu">☰</button>
+    <button type="button" id="brandHomeBtn" class="topbar-brand-btn" onclick="returnToMainView()" aria-label="NEURO BUDDYY — Return to main view" data-i18n-aria="brand_home_aria">
       <span data-i18n="brand">🧠 NEURO BUDDYY</span>
     </button>
     <!-- Unified Language Selector Menu (Auto | EN | AS | HI) -->
     <div id="langMenuWrap" class="lang-menu-wrap">
-      <button type="button" id="langMenuBtn" class="lang-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenuDropdown" aria-label="Change language / ভাষা বাছক / भाषा चुनें" title="Change language">
+      <button type="button" id="langMenuBtn" class="lang-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenuDropdown" aria-label="Change language / ভাষা বাছক / भाषा चुनें" title="Change language" data-i18n-title="lang_change_title">
         <span id="langMenuBtnLabel">🌐 Auto</span>
         <span aria-hidden="true" style="font-size:0.68rem;opacity:0.85;">▾</span>
       </button>
-      <div id="langMenuDropdown" class="lang-menu-dropdown" role="menu" aria-label="Language options" style="display:none;">
+      <div id="langMenuDropdown" class="lang-menu-dropdown" role="menu" aria-label="Language options" style="display:none;" data-i18n-aria="lang_options_aria">
         <button type="button" class="lang-menu-item active" role="menuitemradio" aria-checked="true" data-lang-option="auto">
           <span class="lang-item-label">Auto</span>
-          <span class="lang-item-sub">English UI · Auto chat (EN/HI/AS)</span>
+          <span class="lang-item-sub" data-i18n="lang_auto_sub">English UI · Auto chat (EN/HI/AS)</span>
         </button>
         <button type="button" class="lang-menu-item" role="menuitemradio" aria-checked="false" data-lang-option="en">
           <span class="lang-item-label">English (EN)</span>
           <span class="lang-item-sub">Full interface &amp; chat in English</span>
         </button>
         <button type="button" class="lang-menu-item" role="menuitemradio" aria-checked="false" data-lang-option="as">
-          <span class="lang-item-label">অসমীয়া (Assamese)</span>
+          <span class="lang-item-label" data-i18n="lang_as_sub">অসমীয়া (Assamese)</span>
           <span class="lang-item-sub">সম্পূৰ্ণ ইণ্টাৰফেচ আৰু চেট অসমীয়াত</span>
         </button>
         <button type="button" class="lang-menu-item" role="menuitemradio" aria-checked="false" data-lang-option="hi">
-          <span class="lang-item-label">हिन्दी (Hindi)</span>
+          <span class="lang-item-label" data-i18n="lang_hi_sub">हिन्दी (Hindi)</span>
           <span class="lang-item-sub">पूरा इंटरफ़ेस और चैट हिन्दी में</span>
         </button>
       </div>
@@ -4534,10 +4535,10 @@ body {
     </div>
   </header>
 
-  <div id="pwaInstallBanner" class="pwa-install-banner" style="display: none;" role="region" aria-label="Install NeuroBuddyy App">
+  <div id="pwaInstallBanner" class="pwa-install-banner" style="display: none;" role="region" aria-label="Install NeuroBuddyy App" data-i18n-aria="install_banner_text">
     <span class="pwa-install-banner-text">⚡ Fast offline symptom triage &amp; SOS — zero app store barrier</span>
     <button type="button" id="pwaBannerInstallBtn" class="pwa-install-cta" onclick="triggerPWAInstall()">📲 Install App (&lt; 3 MB)</button>
-    <button type="button" id="pwaBannerDismissBtn" class="pwa-install-dismiss" onclick="dismissPWABanner()" aria-label="Dismiss install banner" title="Dismiss">✕</button>
+    <button type="button" id="pwaBannerDismissBtn" class="pwa-install-dismiss" onclick="dismissPWABanner()" aria-label="Dismiss install banner" title="Dismiss" data-i18n-aria="install_dismiss_aria">✕</button>
   </div>
 
 <!-- Role Selection Modal - First Visit -->
@@ -4593,7 +4594,7 @@ body {
         <span data-i18n="google_signin">Continue with Google</span>
       </button>
 
-      <div class="auth-divider">or sign in with email</div>
+      <div class="auth-divider" data-i18n="auth_or_email">or sign in with email</div>
       
       <form onsubmit="loginPatient(event)">
         <div class="form-group">
@@ -4603,7 +4604,7 @@ body {
         
         <div class="form-group">
           <label data-i18n="label_password">Password</label>
-          <input type="password" id="patientLoginPassword" placeholder="Enter your password" required>
+          <input type="password" id="patientLoginPassword" placeholder="Enter your password" required data-i18n-placeholder="auth_password_ph">
           <p style="display: flex; justify-content: flex-end; margin-top: 8px; margin-bottom: 15px;">
             <a href="#" onclick="showPatientPasswordReset(); event.preventDefault();" style="color: #2563eb; font-size: 0.9rem; text-decoration: none; font-weight: 600;" data-i18n="forgot_password">
               Forgot Password?
@@ -4614,22 +4615,22 @@ body {
         <div class="form-buttons">
           <button type="submit" class="btn-submit" id="patientLoginSubmitBtn">
             <span id="patientLoginBtnText" data-i18n="btn_login">Login</span>
-            <span id="patientLoginBtnLoader" style="display: none;">Logging in...</span>
+            <span id="patientLoginBtnLoader" style="display: none;" data-i18n="auth_logging_in">Logging in...</span>
           </button>
-          <button type="button" class="btn-cancel" onclick="closePatientAuth()">Cancel</button>
+          <button type="button" class="btn-cancel" onclick="closePatientAuth()" data-i18n="btn_cancel">Cancel</button>
         </div>
       </form>
       
       <p class="form-footer">
         Don't have an account? 
-        <a href="#" onclick="showPatientRegister(); event.preventDefault();">Register here</a>
+        <a href="#" onclick="showPatientRegister(); event.preventDefault();" data-i18n="register_here">Register here</a>
       </p>
     </div>
     
     <!-- Register Form -->
     <div id="patientRegisterForm" style="display: none;">
-      <h2>Patient Registration</h2>
-      <p style="color: #666; margin-bottom: 20px;">Create your account</p>
+      <h2 data-i18n="auth_patient_registration">Patient Registration</h2>
+      <p style="color: #666; margin-bottom: 20px;" data-i18n="auth_create_account">Create your account</p>
 
       <!-- Google Sign-Up (pulls name/email from Google profile; age collected after sign-in) -->
       <button class="btn-google" onclick="signInWithGoogle('patient')" id="googlePatientRegisterBtn" type="button" style="margin-top: 8px; width: 100%;">
@@ -4641,27 +4642,27 @@ body {
         </svg>
         <span data-i18n="google_signin">Continue with Google</span>
       </button>
-      <div class="auth-divider">or register with email</div>
+      <div class="auth-divider" data-i18n="auth_or_register_email">or register with email</div>
 
       <form onsubmit="registerPatient(event)">
         <div class="form-group">
-          <label>Full Name</label>
-          <input type="text" id="patientRegName" placeholder="John Doe" required>
+          <label data-i18n="auth_full_name">Full Name</label>
+          <input type="text" id="patientRegName" placeholder="John Doe" required data-i18n-placeholder="auth_name_ph">
         </div>
         
         <div class="form-group">
-          <label>Age</label>
+          <label data-i18n="auth_age">Age</label>
           <input type="number" id="patientRegAge" placeholder="25" min="1" max="120" required>
         </div>
         
         <div class="form-group">
-          <label>Email</label>
+          <label data-i18n="label_email">Email</label>
           <input type="email" id="patientRegEmail" placeholder="you@example.com" required>
         </div>
         
         <div class="form-group">
-          <label>Password</label>
-          <input type="password" id="patientRegPassword" placeholder="Minimum 6 characters" required minlength="6">
+          <label data-i18n="label_password">Password</label>
+          <input type="password" id="patientRegPassword" placeholder="Minimum 6 characters" required minlength="6" data-i18n-placeholder="auth_password_min_ph">
         </div>
 
         <div class="form-group" style="display: flex; align-items: flex-start; gap: 10px; background: #f8fafc; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; margin-bottom: 14px;">
@@ -4673,36 +4674,36 @@ body {
         
         <div class="form-buttons">
           <button type="submit" class="btn-submit" id="patientRegisterSubmitBtn">
-            <span id="patientRegBtnText">Register</span>
-            <span id="patientRegBtnLoader" style="display: none;">Processing...</span>
+            <span id="patientRegBtnText" data-i18n="auth_register">Register</span>
+            <span id="patientRegBtnLoader" style="display: none;" data-i18n="auth_processing">Processing...</span>
           </button>
-          <button type="button" class="btn-cancel" onclick="closePatientAuth()">Cancel</button>
+          <button type="button" class="btn-cancel" onclick="closePatientAuth()" data-i18n="btn_cancel">Cancel</button>
         </div>
       </form>
       
       <p class="form-footer">
         Already have an account? 
-        <a href="#" onclick="showPatientLogin(); event.preventDefault();">Login here</a>
+        <a href="#" onclick="showPatientLogin(); event.preventDefault();" data-i18n="auth_login_here">Login here</a>
       </p>
     </div>
     
     <!-- Forgot Password Form -->
     <div id="patientPasswordResetForm" style="display: none;">
-      <h2>Reset Password</h2>
-      <p style="color: #666; margin-bottom: 20px;">Enter your email to receive a password reset link</p>
+      <h2 data-i18n="auth_reset_password_btn">Reset Password</h2>
+      <p style="color: #666; margin-bottom: 20px;" data-i18n="auth_reset_subtitle">Enter your email to receive a password reset link</p>
       
       <div class="form-group">
-        <label>Email</label>
+        <label data-i18n="label_email">Email</label>
         <input type="email" id="patientResetEmail" placeholder="you@example.com">
       </div>
       
       <button class="btn-submit" id="patientResetSubmitBtn" onclick="sendPatientPasswordReset()">
-        <span id="patientResetBtnText">Send Reset Link</span>
-        <span id="patientResetBtnLoader" style="display: none;">Sending...</span>
+        <span id="patientResetBtnText" data-i18n="auth_send_reset">Send Reset Link</span>
+        <span id="patientResetBtnLoader" style="display: none;" data-i18n="auth_sending">Sending...</span>
       </button>
       
       <p class="form-footer">
-        <a href="#" onclick="showPatientLogin(); event.preventDefault();">Back to Login</a>
+        <a href="#" onclick="showPatientLogin(); event.preventDefault();" data-i18n="auth_back_login">Back to Login</a>
       </p>
     </div>
   </div>
@@ -4713,45 +4714,45 @@ body {
 <div id="doctorRegModal" class="modal-overlay" style="display: none;">
   <div class="modal-content doctor-form-modal">
     <button class="modal-close" onclick="closeDoctorRegister()">❌</button>
-    <h2>🪪 Doctor Registration</h2>
-    <p style="color: #666; margin-bottom: 20px;">Join our network of healthcare professionals</p>
+    <h2 data-i18n="auth_doctor_reg">🪪 Doctor Registration</h2>
+    <p style="color: #666; margin-bottom: 20px;" data-i18n="auth_doctor_reg_sub">Join our network of healthcare professionals</p>
     
     <form id="doctorRegForm" onsubmit="registerDoctor(event)">
       <div class="form-group">
-        <label>Full Name *</label>
-        <input type="text" id="docName" placeholder="Dr. John Doe" required>
+        <label data-i18n="auth_full_name_star">Full Name *</label>
+        <input type="text" id="docName" placeholder="Dr. John Doe" required data-i18n-placeholder="auth_doctor_name_ph">
       </div>
       
       <div class="form-group">
-        <label>Email *</label>
+        <label data-i18n="auth_email_star">Email *</label>
         <input type="email" id="docEmail" placeholder="doctor@example.com" required>
       </div>
       
       <div class="form-group">
-        <label>Password *</label>
-        <input type="password" id="docPassword" placeholder="Minimum 6 characters" required minlength="6">
+        <label data-i18n="auth_password_star">Password *</label>
+        <input type="password" id="docPassword" placeholder="Minimum 6 characters" required minlength="6" data-i18n-placeholder="auth_password_min_ph">
       </div>
       
       <div class="form-group">
-        <label>Specialty *</label>
+        <label data-i18n="auth_specialty_star">Specialty *</label>
         <select id="docSpecialty" required>
-          <option value="">Select Specialty</option>
-          <option value="Neurologist">Neurologist</option>
-          <option value="Psychiatrist">Psychiatrist</option>
-          <option value="Neurosurgeon">Neurosurgeon</option>
-          <option value="Neurophysiologist">Neurophysiologist</option>
-          <option value="Neuroradiologist">Neuroradiologist</option>
+          <option value="" data-i18n="auth_select_specialty">Select Specialty</option>
+          <option value="Neurologist" data-i18n="spec_neurologist">Neurologist</option>
+          <option value="Psychiatrist" data-i18n="spec_psychiatrist">Psychiatrist</option>
+          <option value="Neurosurgeon" data-i18n="spec_neurosurgeon">Neurosurgeon</option>
+          <option value="Neurophysiologist" data-i18n="spec_neurophysiologist">Neurophysiologist</option>
+          <option value="Neuroradiologist" data-i18n="spec_neuroradiologist">Neuroradiologist</option>
         </select>
       </div>
       
       <div class="form-group">
-        <label>Phone Number *</label>
-        <input type="tel" id="docPhone" placeholder="+91-XXXXXXXXXX" required>
+        <label data-i18n="auth_phone_star">Phone Number *</label>
+        <input type="tel" id="docPhone" placeholder="+91-XXXXXXXXXX" required data-i18n-placeholder="auth_phone_ph">
       </div>
       
       <div class="form-group">
-        <label>Medical License Number *</label>
-        <input type="text" id="docLicense" placeholder="Registration Reference (Demo/Test Accounts Allowed)" required>
+        <label data-i18n="auth_license_star">Medical License Number *</label>
+        <input type="text" id="docLicense" placeholder="Registration Reference (Demo/Test Accounts Allowed)" required data-i18n-placeholder="auth_license_ph">
       </div>
 
       <div class="form-group" style="display: flex; align-items: flex-start; gap: 10px; background: #f8fafc; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; margin-bottom: 14px;">
@@ -4763,15 +4764,15 @@ body {
       
       <div class="form-buttons">
         <button type="submit" class="btn-submit" id="doctorRegisterSubmitBtn">
-          <span id="regBtnText">Register</span>
-          <span id="regBtnLoader" style="display: none;">⏳ Processing...</span>
+          <span id="regBtnText" data-i18n="auth_register">Register</span>
+          <span id="regBtnLoader" style="display: none;" data-i18n="auth_processing_2">⏳ Processing...</span>
         </button>
-        <button type="button" class="btn-cancel" onclick="closeDoctorRegister()">Cancel</button>
+        <button type="button" class="btn-cancel" onclick="closeDoctorRegister()" data-i18n="btn_cancel">Cancel</button>
       </div>
     </form>
     
     <p class="form-footer">
-      Already registered? <a href="#" onclick="showDoctorLogin(); event.preventDefault();">Login here</a>
+      Already registered? <a href="#" onclick="showDoctorLogin(); event.preventDefault();" data-i18n="auth_login_here">Login here</a>
     </p>
   </div>
 </div>
@@ -4780,23 +4781,23 @@ body {
 <div id="doctorLoginModal" class="modal-overlay" style="display: none;">
   <div class="modal-content doctor-form-modal">
     <button class="modal-close" onclick="closeDoctorLogin()">❌</button>
-    <h2>🪪 Doctor Login</h2>
-    <p style="color: #666; margin-bottom: 20px;">Access your professional dashboard</p>
+    <h2 data-i18n="auth_doctor_login">🪪 Doctor Login</h2>
+    <p style="color: #666; margin-bottom: 20px;" data-i18n="auth_doctor_login_sub">Access your professional dashboard</p>
     
     <form id="doctorLoginForm" onsubmit="loginDoctor(event)">
       <div class="form-group">
-        <label>Email *</label>
+        <label data-i18n="auth_email_star">Email *</label>
         <input type="email" id="loginEmail" placeholder="doctor@example.com" required>
       </div>
       
       <div class="form-group">
-        <label>Password *</label>
-        <input type="password" id="loginPassword" placeholder="Enter your password" required>
+        <label data-i18n="auth_password_star">Password *</label>
+        <input type="password" id="loginPassword" placeholder="Enter your password" required data-i18n-placeholder="auth_password_ph">
 
         <!-- Forgot password link (keep only this one) -->
         <p style="display: flex; justify-content: flex-end; margin-top: 8px; margin-bottom: 15px;">
           <a href="#" onclick="showPasswordReset(); event.preventDefault();"
-             style="color: #2563eb; font-size: 0.9rem; text-decoration: none; font-weight: 600;">
+             style="color: #2563eb; font-size: 0.9rem; text-decoration: none; font-weight: 600;" data-i18n="auth_forgot_red">
            🔴 Forgot Password?
           </a>
         </p>
@@ -4804,16 +4805,16 @@ body {
       
       <div class="form-buttons">
         <button type="submit" class="btn-submit" id="doctorLoginSubmitBtn">
-          <span id="loginBtnText">Login</span>
-          <span id="loginBtnLoader" style="display: none;">⏳ Logging in...</span>
+          <span id="loginBtnText" data-i18n="btn_login">Login</span>
+          <span id="loginBtnLoader" style="display: none;" data-i18n="auth_logging_in_2">⏳ Logging in...</span>
         </button>
-        <button type="button" class="btn-cancel" onclick="closeDoctorLogin()">Cancel</button>
+        <button type="button" class="btn-cancel" onclick="closeDoctorLogin()" data-i18n="btn_cancel">Cancel</button>
       </div>
     </form>
     
     <p class="form-footer">
       Don't have an account? 
-      <a href="#" onclick="showDoctorRegister(); event.preventDefault();">Register here</a>
+      <a href="#" onclick="showDoctorRegister(); event.preventDefault();" data-i18n="register_here">Register here</a>
     </p>
   </div>
 </div>
@@ -4822,29 +4823,29 @@ body {
 <div id="passwordResetModal" class="modal-overlay" style="display: none;">
   <div class="modal-content doctor-form-modal">
     <button class="modal-close" onclick="closePasswordReset()">✖️</button>
-    <h2>Reset Password</h2>
+    <h2 data-i18n="auth_reset_password_btn">Reset Password</h2>
     
-    <p style="color: #666; margin-bottom: 20px;">
+    <p style="color: #666; margin-bottom: 20px;" data-i18n="auth_reset_desc">
       Enter your email address and we'll send you a secure link to reset your password.
     </p>
     
     <div class="form-group">
-      <label>Email</label>
+      <label data-i18n="label_email">Email</label>
       <input type="email" id="resetEmail" placeholder="doctor@example.com">
     </div>
     
     <div class="form-buttons">
       <button class="btn-submit" id="doctorResetSubmitBtn" onclick="requestResetCode()">
-        <span id="doctorResetBtnText">Send Reset Link</span>
-        <span id="doctorResetBtnLoader" style="display: none;">Sending...</span>
+        <span id="doctorResetBtnText" data-i18n="auth_send_reset">Send Reset Link</span>
+        <span id="doctorResetBtnLoader" style="display: none;" data-i18n="auth_sending">Sending...</span>
       </button>
-      <button class="btn-cancel" onclick="closePasswordReset()">
+      <button class="btn-cancel" onclick="closePasswordReset()" data-i18n="btn_cancel">
         Cancel
       </button>
     </div>
     
     <p class="form-footer">
-      <a href="#" onclick="showDoctorLogin(); event.preventDefault();">
+      <a href="#" onclick="showDoctorLogin(); event.preventDefault();" data-i18n="auth_back_login">
         Back to Login
       </a>
     </p>
@@ -4879,32 +4880,32 @@ body {
     <h3 id="symptomModalTitle"></h3>
     <p id="symptomModalText"></p>
     <div id="symptomModalAdvice" class="symptom-advice"></div>
-    <button id="symptomMoreBtn">General safety advice</button>
+    <button id="symptomMoreBtn" data-i18n="call_general_safety">General safety advice</button>
   </div>
 </div>
 
 <!-- ✅ CALL INVITATION MODAL (For patient receiving call) -->
 <div id="callInvitationModal" class="modal-overlay" style="display: none;">
   <div class="modal-content" style="max-width: 450px; text-align: center;">
-    <h2 style="color: #2563eb; margin: 0 0 15px 0;">📞 Incoming Call</h2>
+    <h2 style="color: #2563eb; margin: 0 0 15px 0;" data-i18n="call_incoming">📞 Incoming Call</h2>
     
     <div style="font-size: 4rem; margin: 20px 0;">👨‍⚕️</div>
     
-    <p style="font-size: 1.2rem; font-weight: bold; margin: 10px 0;" id="callerName">
+    <p style="font-size: 1.2rem; font-weight: bold; margin: 10px 0;" id="callerName" data-i18n="call_clinician">
       Clinician
     </p>
     
-    <p style="color: #666; margin: 10px 0;" id="callType">
+    <p style="color: #666; margin: 10px 0;" id="callType" data-i18n="call_voice_aria">
       Voice Call
     </p>
     
     <div style="display: flex; gap: 15px; margin-top: 30px;">
       <button onclick="declineCall()" 
-        style="flex: 1; padding: 15px; background: #dc2626; color: white; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer;">
+        style="flex: 1; padding: 15px; background: #dc2626; color: white; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer;" data-i18n="call_decline">
         ❗ Decline
       </button>
       <button onclick="acceptCall()" 
-        style="flex: 1; padding: 15px; background: #10b981; color: white; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer;">
+        style="flex: 1; padding: 15px; background: #10b981; color: white; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer;" data-i18n="call_accept">
         ✅ Accept
       </button>
     </div>
@@ -4918,26 +4919,26 @@ body {
     <!-- Call Header -->
     <div style="background: #374151; padding: 15px; border-radius: 10px 10px 0 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
       <div>
-        <h3 style="color: white; margin: 0;" id="activeCallTitle">Active Call</h3>
+        <h3 style="color: white; margin: 0;" id="activeCallTitle" data-i18n="call_active">Active Call</h3>
         <p style="color: #9ca3af; margin: 5px 0 0 0; font-size: 0.9rem;" id="callDuration">00:00</p>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span id="nbCallQualityBadge" style="background:#10b981;color:#ffffff;padding:6px 12px;border-radius:999px;font-size:0.78rem;font-weight:700;">HD Video</span>
+        <span id="nbCallQualityBadge" style="background:#10b981;color:#ffffff;padding:6px 12px;border-radius:999px;font-size:0.78rem;font-weight:700;" data-i18n="call_hd_video">HD Video</span>
         <div style="background: #ef4444; padding: 8px 15px; border-radius: 20px;">
-          <span style="color: white; font-weight: bold;">🟢 LIVE</span>
+          <span style="color: white; font-weight: bold;" data-i18n="call_live">🟢 LIVE</span>
         </div>
       </div>
     </div>
 
     <!-- Adaptive Weak-Network Banner -->
     <div id="nbAdaptiveNetworkBanner" style="display:none;background:#fef3c7;color:#92400e;padding:10px 14px;font-size:0.82rem;font-weight:600;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #fde68a;">
-      <span>⚠️ Weak mobile network detected — switched to Audio-Only Mode to keep voice crystal clear</span>
-      <button id="nbRestoreVideoBtn" type="button" onclick="if(typeof nbRestoreCallVideo==='function') nbRestoreCallVideo();" style="padding:5px 10px;background:#2563eb;color:#ffffff;border:none;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;flex-shrink:0;">Restore Video</button>
+      <span data-i18n="call_weak_network">⚠️ Weak mobile network detected — switched to Audio-Only Mode to keep voice crystal clear</span>
+      <button id="nbRestoreVideoBtn" type="button" onclick="if(typeof nbRestoreCallVideo==='function') nbRestoreCallVideo();" style="padding:5px 10px;background:#2563eb;color:#ffffff;border:none;border-radius:6px;font-size:0.76rem;font-weight:700;cursor:pointer;flex-shrink:0;" data-i18n="call_restore_video">Restore Video</button>
     </div>
 
     <!-- Collapsible Doctor Clinical Brief Drawer -->
     <details id="nbCallPatientBriefDrawer" style="display:none;background:#f8fafc;color:#0f172a;padding:10px 14px;border-bottom:1px solid #cbd5e1;" open>
-      <summary style="cursor:pointer;font-weight:700;font-size:0.84rem;color:#1e3a8a;">📋 Patient Clinical Brief (Pre-Call Summary)</summary>
+      <summary style="cursor:pointer;font-weight:700;font-size:0.84rem;color:#1e3a8a;" data-i18n="call_patient_brief">📋 Patient Clinical Brief (Pre-Call Summary)</summary>
       <div id="nbCallPatientBriefBody" style="margin-top:8px;"></div>
     </details>
     
@@ -4957,7 +4958,7 @@ body {
       <!-- Audio Only Indicator -->
       <div id="audioOnlyIndicator" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;">
         <div style="font-size: 6rem;">☎️</div>
-        <p style="color: white; font-size: 1.5rem; margin-top: 20px;">Audio Call</p>
+        <p style="color: white; font-size: 1.5rem; margin-top: 20px;" data-i18n="call_audio">Audio Call</p>
       </div>
     </div>
     
@@ -4978,7 +4979,7 @@ body {
 
       <!-- 1-Tap Audio-Only Low Data Mode -->
       <button id="nbActiveCallAudioOnlyBtn" type="button" onclick="if(typeof nbToggleAudioOnlyMode==='function') nbToggleAudioOnlyMode();" title="Toggle Audio-Only Mode (Low Data)" aria-label="Toggle Audio-Only Mode (Low Data)" aria-pressed="false"
-        style="padding: 10px 14px; background: #4b5563; color: white; border: none; border-radius: 999px; cursor: pointer; font-size: 0.82rem; font-weight: 700;">
+        style="padding: 10px 14px; background: #4b5563; color: white; border: none; border-radius: 999px; cursor: pointer; font-size: 0.82rem; font-weight: 700;" data-i18n="call_audio_only_low">
         📶 Audio-Only (Low Data)
       </button>
       
@@ -5005,9 +5006,9 @@ body {
         </div>
         
         <div class="profile-info" style="width: 100%;">
-          <h3 id="profileName" style="margin: 0 0 8px 0;">Loading...</h3>
+          <h3 id="profileName" style="margin: 0 0 8px 0;" data-i18n="generic_loading">Loading...</h3>
           <p id="profileEmail" style="margin: 0 0 8px 0; color: #6b7280;">loading@example.com</p>
-          <span id="profileRoleBadge" style="background: #dbeafe; color: #1e40af; padding: 6px 16px; border-radius: 20px; font-size: 0.9rem; font-weight: 600;">User</span>
+          <span id="profileRoleBadge" style="background: #dbeafe; color: #1e40af; padding: 6px 16px; border-radius: 20px; font-size: 0.9rem; font-weight: 600;" data-i18n="user_status">User</span>
         </div>
       </div>
 
@@ -5019,48 +5020,48 @@ body {
             <h4 style="color: #0369a1; margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">
               <span style="font-size: 1.3rem;">👤</span> Personal Information
             </h4>
-            <button id="editProfileBtn" onclick="toggleEditProfile()" style="background: none; border: none; color: #0284c7; font-weight: bold; cursor: pointer;">Edit</button>
-            <button id="saveProfileBtn" onclick="saveUserProfile()" style="display: none; background: #0284c7; color: white; border: none; padding: 4px 10px; border-radius: 6px; font-weight: bold; cursor: pointer;">Save</button>
+            <button id="editProfileBtn" onclick="toggleEditProfile()" style="background: none; border: none; color: #0284c7; font-weight: bold; cursor: pointer;" data-i18n="edit_btn">Edit</button>
+            <button id="saveProfileBtn" onclick="saveUserProfile()" style="display: none; background: #0284c7; color: white; border: none; padding: 4px 10px; border-radius: 6px; font-weight: bold; cursor: pointer;" data-i18n="profile_save">Save</button>
           </div>
           
           <div style="display: grid; gap: 12px;">
             <!-- Full Name -->
             <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: white; border-radius: 8px;">
-              <span style="color: #64748b; font-size: 0.9rem; font-weight: 500;">Full Name</span>
+              <span style="color: #64748b; font-size: 0.9rem; font-weight: 500;" data-i18n="auth_full_name">Full Name</span>
               <span id="profileFullName" style="color: #1e293b; font-weight: 600;">-</span>
               <input type="text" id="editFullName" style="display: none; width: 60%; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px;">
             </div>
             
             <!-- Age -->
             <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: white; border-radius: 8px;">
-              <span style="color: #64748b; font-size: 0.9rem; font-weight: 500;">Age</span>
+              <span style="color: #64748b; font-size: 0.9rem; font-weight: 500;" data-i18n="auth_age">Age</span>
               <span id="profileAge" style="color: #1e293b; font-weight: 600;">-</span>
               <input type="number" id="editAge" style="display: none; width: 60%; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px;">
             </div>
             
             <!-- Gender -->
             <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: white; border-radius: 8px;">
-              <span style="color: #64748b; font-size: 0.9rem; font-weight: 500;">Gender</span>
-              <span id="profileGender" style="color: #1e293b; font-weight: 600;">Not specified</span>
+              <span style="color: #64748b; font-size: 0.9rem; font-weight: 500;" data-i18n="profile_gender">Gender</span>
+              <span id="profileGender" style="color: #1e293b; font-weight: 600;" data-i18n="profile_not_specified">Not specified</span>
               <select id="editGender" style="display: none; width: 60%; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px;">
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-                <option value="Not specified">Prefer not to say</option>
+                <option value="Male" data-i18n="profile_male">Male</option>
+                <option value="Female" data-i18n="profile_female">Female</option>
+                <option value="Other" data-i18n="profile_other">Other</option>
+                <option value="Not specified" data-i18n="profile_prefer_not_say">Prefer not to say</option>
               </select>
             </div>
 
             <!-- Emergency Contact Name -->
             <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: white; border-radius: 8px;">
-              <span style="color: #64748b; font-size: 0.9rem; font-weight: 500;">SOS Contact Name</span>
-              <span id="profileEmergencyName" style="color: #1e293b; font-weight: 600;">Not set</span>
-              <input type="text" id="editEmergencyName" placeholder="Family / caregiver name" style="display: none; width: 60%; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px;">
+              <span style="color: #64748b; font-size: 0.9rem; font-weight: 500;" data-i18n="profile_sos_name">SOS Contact Name</span>
+              <span id="profileEmergencyName" style="color: #1e293b; font-weight: 600;" data-i18n="not_set">Not set</span>
+              <input type="text" id="editEmergencyName" placeholder="Family / caregiver name" style="display: none; width: 60%; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px;" data-i18n-placeholder="profile_sos_name_ph">
             </div>
 
             <!-- Emergency Contact Phone -->
             <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: white; border-radius: 8px;">
-              <span style="color: #64748b; font-size: 0.9rem; font-weight: 500;">SOS Contact Phone</span>
-              <span id="profileEmergencyPhone" style="color: #1e293b; font-weight: 600;">Not set</span>
+              <span style="color: #64748b; font-size: 0.9rem; font-weight: 500;" data-i18n="profile_sos_phone">SOS Contact Phone</span>
+              <span id="profileEmergencyPhone" style="color: #1e293b; font-weight: 600;" data-i18n="not_set">Not set</span>
               <input type="tel" id="editEmergencyPhone" placeholder="+91 98XXXXXXXX" style="display: none; width: 60%; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px;">
             </div>
           </div>
@@ -5075,19 +5076,19 @@ body {
           <div style="display: grid; gap: 12px;">
             <!-- Email -->
             <div style="padding: 10px; background: white; border-radius: 8px;">
-              <div style="color: #64748b; font-size: 0.85rem; margin-bottom: 4px;">Email Address</div>
+              <div style="color: #64748b; font-size: 0.85rem; margin-bottom: 4px;" data-i18n="profile_email_address">Email Address</div>
               <div id="profileEmailDetail" style="color: #1e293b; font-weight: 500; word-break: break-all;">-</div>
             </div>
             
             <!-- User ID -->
             <div style="padding: 10px; background: white; border-radius: 8px;">
-              <div style="color: #64748b; font-size: 0.85rem; margin-bottom: 4px;">Patient ID</div>
+              <div style="color: #64748b; font-size: 0.85rem; margin-bottom: 4px;" data-i18n="profile_patient_id">Patient ID</div>
               <div id="profileUserId" style="color: #1e293b; font-size: 0.85rem; font-family: monospace;">-</div>
             </div>
             
             <!-- Member Since -->
             <div style="padding: 10px; background: white; border-radius: 8px;">
-              <div style="color: #64748b; font-size: 0.85rem; margin-bottom: 4px;">Member Since</div>
+              <div style="color: #64748b; font-size: 0.85rem; margin-bottom: 4px;" data-i18n="profile_member_since">Member Since</div>
               <div id="profileMemberSince" style="color: #1e293b; font-weight: 500;">-</div>
             </div>
           </div>
@@ -5101,12 +5102,12 @@ body {
           
           <div style="display: grid; gap: 12px;">
             <div style="display: flex; justify-content: space-between; padding: 10px; background: white; border-radius: 8px;">
-              <span style="color: #64748b; font-size: 0.9rem;">Consultations</span>
+              <span style="color: #64748b; font-size: 0.9rem;" data-i18n="profile_consultations">Consultations</span>
               <span id="profileConsultations" style="color: #059669; font-weight: 700; font-size: 1.1rem;">0</span>
             </div>
             
             <div style="display: flex; justify-content: space-between; padding: 10px; background: white; border-radius: 8px;">
-              <span style="color: #64748b; font-size: 0.9rem;">NeuroScores Taken</span>
+              <span style="color: #64748b; font-size: 0.9rem;" data-i18n="profile_neuroscores_taken">NeuroScores Taken</span>
               <span id="profileNeuroScores" style="color: #0ea5e9; font-weight: 700; font-size: 1.1rem;">0</span>
             </div>
           </div>
@@ -5116,46 +5117,46 @@ body {
       <!-- DOCTOR DETAILS SECTION (Keep for doctor mode) -->
       <div id="doctorProfileDetails" style="display: none; margin-bottom: 20px; text-align: left; background: #f9fafb; padding: 15px; border-radius: 8px;">
         <div class="form-group">
-          <label style="font-size:0.85rem; color:#666;">🆔 Doctor ID (Unique)</label>
+          <label style="font-size:0.85rem; color:#666;" data-i18n="profile_doctor_id">🆔 Doctor ID (Unique)</label>
           <input type="text" id="profileDocId" readonly style="background:#e5e7eb; cursor:not-allowed;">
         </div>
 
         <div class="form-group">
-          <label style="font-size:0.85rem; color:#666;">📱 Phone Number</label>
+          <label style="font-size:0.85rem; color:#666;" data-i18n="profile_phone_number">📱 Phone Number</label>
           <input type="text" id="profilePhone" readonly style="background:#e5e7eb; cursor:not-allowed;">
         </div>
 
         <div class="form-group">
-          <label style="font-size:0.85rem; color:#666;">🩺 Specialty (Editable)</label>
+          <label style="font-size:0.85rem; color:#666;" data-i18n="profile_specialty_editable">🩺 Specialty (Editable)</label>
           <select id="profileSpecialty" onchange="updateDoctorSpecialty()">
-            <option value="Neurologist">Neurologist</option>
-            <option value="Psychiatrist">Psychiatrist</option>
-            <option value="Neurosurgeon">Neurosurgeon</option>
-            <option value="Neurophysiologist">Neurophysiologist</option>
-            <option value="Neuroradiologist">Neuroradiologist</option>
-            <option value="General">General Physician</option>
+            <option value="Neurologist" data-i18n="spec_neurologist">Neurologist</option>
+            <option value="Psychiatrist" data-i18n="spec_psychiatrist">Psychiatrist</option>
+            <option value="Neurosurgeon" data-i18n="spec_neurosurgeon">Neurosurgeon</option>
+            <option value="Neurophysiologist" data-i18n="spec_neurophysiologist">Neurophysiologist</option>
+            <option value="Neuroradiologist" data-i18n="spec_neuroradiologist">Neuroradiologist</option>
+            <option value="General" data-i18n="spec_general_physician">General Physician</option>
           </select>
         </div>
 
         <div class="status-selector">
-          <label for="profileDoctorStatusSelect">🟢 Current Status</label>
+          <label for="profileDoctorStatusSelect" data-i18n="profile_current_status">🟢 Current Status</label>
           <select id="profileDoctorStatusSelect" onchange="updateDoctorStatus(this.value)">
-            <option value="available">✅ Available</option>
-            <option value="busy">🔴 Busy / Engaged</option>
-            <option value="offline">⚫ Offline</option>
+            <option value="available" data-i18n="status_available">✅ Available</option>
+            <option value="busy" data-i18n="status_busy">🔴 Busy / Engaged</option>
+            <option value="offline" data-i18n="status_offline">⚫ Offline</option>
           </select>
         </div>
       </div>
 
       <!-- Data Rights & Account Actions -->
       <div class="dashboard-actions" style="margin-top: 25px; display: flex; flex-direction: column; gap: 10px;">
-        <button type="button" onclick="nbExportMyData()" style="width: 100%; padding: 12px; background: #0f766e; color: white; border: none; border-radius: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: 0.2s;">
+        <button type="button" onclick="nbExportMyData()" style="width: 100%; padding: 12px; background: #0f766e; color: white; border: none; border-radius: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: 0.2s;" data-i18n="profile_export">
           ⬇️ Export My Data (JSON)
         </button>
         <button type="button" onclick="nbDeleteMyAccountAndData()" style="width: 100%; padding: 12px; background: #7f1d1d; color: white; border: none; border-radius: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: 0.2s;">
           🗑️ Delete My Account &amp; Data
         </button>
-        <button class="btn-logout" onclick="logoutUser()" style="width: 100%; padding: 14px; background: #dc2626; color: white; border: none; border-radius: 10px; font-weight: bold; font-size: 1rem; cursor: pointer; transition: 0.3s;">
+        <button class="btn-logout" onclick="logoutUser()" style="width: 100%; padding: 14px; background: #dc2626; color: white; border: none; border-radius: 10px; font-weight: bold; font-size: 1rem; cursor: pointer; transition: 0.3s;" data-i18n="logout_btn">
           🚪 Logout
         </button>
       </div>
@@ -5169,7 +5170,7 @@ body {
     <div style="font-size: 3.4rem; margin-bottom: 12px;">🚨</div>
     <h2 style="color: #dc2626; margin-bottom: 10px;">Emergency SOS &amp; Dispatch</h2>
 
-    <a href="tel:108" style="display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 15px; margin-bottom: 14px; background: linear-gradient(135deg, #b91c1c 0%, #7f1d1d 100%); color: white; border-radius: 12px; font-size: 1.1rem; font-weight: 800; text-decoration: none; box-shadow: 0 6px 18px rgba(185, 28, 28, 0.4);">
+    <a href="tel:108" style="display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 15px; margin-bottom: 14px; background: linear-gradient(135deg, #b91c1c 0%, #7f1d1d 100%); color: white; border-radius: 12px; font-size: 1.1rem; font-weight: 800; text-decoration: none; box-shadow: 0 6px 18px rgba(185, 28, 28, 0.4);" data-i18n="sos_dial_108_instant">
       📞 Dial 108 Now (Instant / Offline)
     </a>
 
@@ -5178,38 +5179,38 @@ body {
     </p>
 
     <div id="sosEmergencyContactBox" style="background: #eff6ff; border: 1.5px solid #bfdbfe; padding: 12px; border-radius: 10px; margin-bottom: 14px; text-align: left;">
-      <div style="font-weight: 700; color: #1e3a8a; font-size: 0.9rem; margin-bottom: 6px;">👪 Registered Emergency Contact</div>
-      <div id="sosConfirmContactSummary" style="font-size: 0.85rem; color: #1e40af; margin-bottom: 8px;">Loading...</div>
+      <div style="font-weight: 700; color: #1e3a8a; font-size: 0.9rem; margin-bottom: 6px;" data-i18n="sos_registered_contact">👪 Registered Emergency Contact</div>
+      <div id="sosConfirmContactSummary" style="font-size: 0.85rem; color: #1e40af; margin-bottom: 8px;" data-i18n="generic_loading">Loading...</div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-        <input type="text" id="sosQuickContactName" placeholder="Contact name" style="padding: 8px 10px; border: 1px solid #93c5fd; border-radius: 8px; font-size: 0.85rem; color: #1e293b; background: white;">
-        <input type="tel" id="sosQuickContactPhone" placeholder="+91 phone number" style="padding: 8px 10px; border: 1px solid #93c5fd; border-radius: 8px; font-size: 0.85rem; color: #1e293b; background: white;">
+        <input type="text" id="sosQuickContactName" placeholder="Contact name" style="padding: 8px 10px; border: 1px solid #93c5fd; border-radius: 8px; font-size: 0.85rem; color: #1e293b; background: white;" data-i18n-placeholder="contact_name_ph2">
+        <input type="tel" id="sosQuickContactPhone" placeholder="+91 phone number" style="padding: 8px 10px; border: 1px solid #93c5fd; border-radius: 8px; font-size: 0.85rem; color: #1e293b; background: white;" data-i18n-placeholder="contact_phone_ph2">
       </div>
     </div>
 
     <div style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 12px 14px; border-radius: 8px; margin-bottom: 18px; text-align: left; font-size: 0.86rem;">
-      <strong style="color: #92400e;">⚠️ Important Dispatch Notice:</strong>
+      <strong style="color: #92400e;" data-i18n="sos_notice_title">⚠️ Important Dispatch Notice:</strong>
       <ul style="margin: 8px 0 0 18px; color: #78350f; line-height: 1.45;">
-        <li>Pre-fills an instant SMS alert for your registered emergency contact</li>
-        <li>Logs your selected hospital reference and emergency location</li>
-        <li>Direct national 108 dispatch is a future milestone pending official authorization — always use <strong>Dial 108 Now</strong> for immediate ambulance dispatch</li>
+        <li data-i18n="sos_prefills_sms">Pre-fills an instant SMS alert for your registered emergency contact</li>
+        <li data-i18n="sos_logs_hospital">Logs your selected hospital reference and emergency location</li>
+        <li>Direct national 108 dispatch is a future milestone pending official authorization — always use <strong data-i18n="sos_dial_108_now">Dial 108 Now</strong> for immediate ambulance dispatch</li>
       </ul>
     </div>
 
     <div style="display: flex; gap: 12px; margin-top: 16px;">
       <button 
         onclick="cancelEmergency()" 
-        style="flex: 1; padding: 14px; background: #6b7280; color: white; border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: 0.3s;">
+        style="flex: 1; padding: 14px; background: #6b7280; color: white; border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: 0.3s;" data-i18n="generic_cancel_x">
         ✖️ Cancel
       </button>
       
       <button 
         onclick="confirmEmergency()" 
-        style="flex: 1; padding: 14px; background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); color: white; border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: 0.3s; box-shadow: 0 4px 15px rgba(220, 38, 38, 0.4);">
+        style="flex: 1; padding: 14px; background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); color: white; border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: 0.3s; box-shadow: 0 4px 15px rgba(220, 38, 38, 0.4);" data-i18n="sos_send_alert">
         🚨 Send SOS Alert
       </button>
     </div>
 
-    <p style="margin-top: 14px; font-size: 0.85rem; color: #6b7280;">
+    <p style="margin-top: 14px; font-size: 0.85rem; color: #6b7280;" data-i18n="sos_cancel_mistake">
       Click "Cancel" if this was a mistake
     </p>
   </div>
@@ -5218,12 +5219,12 @@ body {
 <!-- NeuroScore History Panel -->
 <div id="neuroHistoryPanel" class="side-panel">
   <div class="side-panel-header">
-    <h3>🧠 NeuroScore History</h3>
+    <h3 data-i18n="menu_neuro_history">🧠 NeuroScore History</h3>
     <button id="closeNeuroHistory" class="close-side-panel">✕</button>
   </div>
   <div class="side-panel-body">
     <div id="neuroTrendWidgetMount"></div>
-    <div id="neuroHistoryList">Loading...</div>
+    <div id="neuroHistoryList" data-i18n="generic_loading">Loading...</div>
   </div>
 </div>
 
@@ -9572,29 +9573,29 @@ async function requestResetCode() {
 <div id="doctorDashboard" class="modal-overlay" style="display: none;">
   <div class="modal-content doctor-dashboard">
     <button class="modal-close" onclick="closeDoctorDashboard()">❌</button>
-    <h2>👨‍⚕️Doctor Dashboard</h2>
+    <h2 data-i18n="doctor_dashboard">👨‍⚕️Doctor Dashboard</h2>
     
     <div class="doctor-profile">
       <div class="profile-header">
         <div class="profile-avatar">👨‍⚕️</div>
         <div class="profile-info">
-          <h3 id="dashboardName">Loading...</h3>
-          <p id="dashboardSpecialty">Loading...</p>
-          <p id="dashboardEmail">Loading...</p>
+          <h3 id="dashboardName" data-i18n="generic_loading">Loading...</h3>
+          <p id="dashboardSpecialty" data-i18n="generic_loading">Loading...</p>
+          <p id="dashboardEmail" data-i18n="generic_loading">Loading...</p>
         </div>
       </div>
       
       <div class="status-selector">
-        <label>Your Status:</label>
+        <label data-i18n="your_status">Your Status:</label>
         <select id="doctorStatusSelect" onchange="updateDoctorStatus()">
-          <option value="available">🟢Available</option>
-          <option value="engaged">🔴 Engaged</option>
+          <option value="available" data-i18n="status_available_short">🟢Available</option>
+          <option value="engaged" data-i18n="status_engaged_short">🔴 Engaged</option>
           <option value="offline">🔘 Offline</option>
         </select>
       </div>
       
       <div class="dashboard-actions">
-        <button class="btn-logout" onclick="logoutDoctor()">🚪 Logout</button>
+        <button class="btn-logout" onclick="logoutDoctor()" data-i18n="logout_btn">🚪 Logout</button>
       </div>
     </div>
   </div>
@@ -9651,7 +9652,7 @@ async function requestResetCode() {
           <div id="settingsSubMenu" style="display: none; padding-left: 10px; padding-bottom: 24px;">
             <!-- THEME TOGGLE -->
             <div class="nb-theme-toggle" onclick="toggleTheme()" role="button" tabindex="0">
-              <span>🌓 Dark Mode</span>
+              <span data-i18n="menu_dark_mode">🌓 Dark Mode</span>
               <div class="nb-theme-switch"></div>
             </div>
 
@@ -9690,13 +9691,13 @@ async function requestResetCode() {
     <span data-i18n="panel_chat_history">📜 Chat History</span>
     <button onclick="closeChatHistory()" style="float: right; background: none; border: none; color: #2563eb; font-size: 1.5rem; cursor: pointer; padding: 0; margin-left: 10px;">✖️</button>
   </div>
-  <button class="nb-new-chat-btn" onclick="startNewChat()">✨ New Chat</button>
+  <button class="nb-new-chat-btn" onclick="startNewChat()" data-i18n="panel_new_chat">✨ New Chat</button>
   <div id="historyList"></div>
-  <button class="clear-history-btn" onclick="clearChatHistory()">🗑️ Clear History</button>
+  <button class="clear-history-btn" onclick="clearChatHistory()" data-i18n="panel_clear_history">🗑️ Clear History</button>
 </aside>
 
 <!-- SYMPTOMS GALLERY PANEL (Hydrated by /js/symptoms_gallery.js) -->
-<aside id="galleryPanel" aria-label="Symptoms Gallery" style="width: 0; overflow-y: auto; overflow-x: hidden; transition: width 0.3s ease; display: flex; flex-direction: column; padding: 0;">
+<aside id="galleryPanel" aria-label="Symptoms Gallery" style="width: 0; overflow-y: auto; overflow-x: hidden; transition: width 0.3s ease; display: flex; flex-direction: column; padding: 0;" data-i18n-aria="sym_gallery_aria">
   <div id="galleryContent" style="display: none;"></div>
 </aside>
 
@@ -9704,26 +9705,26 @@ async function requestResetCode() {
     <main class="chat-section">
       <!-- LIVE ESP SENSOR VITALS DASHBOARD -->
       <div id="vitalsPopupBackdrop" class="vitals-popup-backdrop" onclick="closeVitalsPanel()" aria-hidden="true"></div>
-      <section class="vitals-dashboard" id="vitalsDashboard" data-vitals-mode="compact" aria-label="Live ESP Sensor Monitor">
+      <section class="vitals-dashboard" id="vitalsDashboard" data-vitals-mode="compact" aria-label="Live ESP Sensor Monitor" data-i18n-aria="vitals_live">
         <!-- Section 1: Dedicated Header Bar -->
         <div class="vitals-header" id="vitalsHeader">
           <div class="vitals-title-group">
             <span class="vitals-status-dot vitals-dot-gray" id="vitalsCompactDot" aria-hidden="true"></span>
-            <span id="vitalsDemoSecretTrigger" class="vitals-brand-label" onclick="registerDemoSecretTap()" style="cursor:default; user-select:none;" title="NEUROBUDDYY Live ESP Vitals">Live ESP Vitals</span>
-            <span class="vitals-compact-glance vitals-compact-only" id="vitalsCompactGlance">Not Linked</span>
-            <span class="vitals-pill vitals-pill-wait vitals-popup-only" id="vitalsStreamBadge">Not Linked</span>
-            <span class="vitals-pill vitals-pill-warn" id="vitalsDemoBadge" style="display:none;">Demo</span>
+            <span id="vitalsDemoSecretTrigger" class="vitals-brand-label" onclick="registerDemoSecretTap()" style="cursor:default; user-select:none;" title="NEUROBUDDYY Live ESP Vitals" data-i18n="vitals_live">Live ESP Vitals</span>
+            <span class="vitals-compact-glance vitals-compact-only" id="vitalsCompactGlance" data-i18n="not_linked">Not Linked</span>
+            <span class="vitals-pill vitals-pill-wait vitals-popup-only" id="vitalsStreamBadge" data-i18n="not_linked">Not Linked</span>
+            <span class="vitals-pill vitals-pill-warn" id="vitalsDemoBadge" style="display:none;" data-i18n="vitals_demo">Demo</span>
             <!-- Preserved legacy hooks kept out of cluttered visual surface -->
             <span class="vitals-legacy-hidden" id="vitalsGpsBadge" aria-hidden="true">Fallback</span>
-            <span class="vitals-legacy-hidden" id="vitalUserBadge" aria-hidden="true">Guest</span>
-            <span class="vitals-legacy-hidden" id="vitalsAnalyzerBadge" aria-hidden="true">Normal</span>
+            <span class="vitals-legacy-hidden" id="vitalUserBadge" aria-hidden="true" data-i18n="guest_status">Guest</span>
+            <span class="vitals-legacy-hidden" id="vitalsAnalyzerBadge" aria-hidden="true" data-i18n="vitals_normal">Normal</span>
           </div>
           <div class="vitals-header-actions">
-            <button type="button" class="vitals-icon-btn vitals-compact-only" id="vitalsMenuBtn" onclick="openVitalsPopup()" aria-label="Open Live ESP Vitals" title="Open Live ESP Vitals">⋮</button>
+            <button type="button" class="vitals-icon-btn vitals-compact-only" id="vitalsMenuBtn" onclick="openVitalsPopup()" aria-label="Open Live ESP Vitals" title="Open Live ESP Vitals" data-i18n-aria="vitals_open_aria">⋮</button>
             <button type="button" class="vitals-icon-btn vitals-slider-only" id="vitalsSliderPopupBtn" onclick="openVitalsPopup()" aria-label="Open Live ESP Vitals sheet" title="Open Vitals Sheet">⋮</button>
-            <button type="button" class="vitals-icon-btn vitals-close-circle vitals-slider-only" id="vitalsSliderCloseBtn" onclick="closeVitalsPanel()" aria-label="Collapse Live ESP Vitals strip" title="Collapse">✕</button>
-            <button type="button" class="vitals-icon-btn vitals-close-circle vitals-popup-only" id="vitalsPopupCloseBtn" onclick="closeVitalsPanel()" aria-label="Close Live ESP Vitals" title="Close">✕</button>
-            <button type="button" class="vitals-legacy-hidden" id="vitalsToggleBtn" onclick="toggleVitalsDashboard()" style="display:none;">Show</button>
+            <button type="button" class="vitals-icon-btn vitals-close-circle vitals-slider-only" id="vitalsSliderCloseBtn" onclick="closeVitalsPanel()" aria-label="Collapse Live ESP Vitals strip" title="Collapse" data-i18n-aria="vitals_collapse_aria">✕</button>
+            <button type="button" class="vitals-icon-btn vitals-close-circle vitals-popup-only" id="vitalsPopupCloseBtn" onclick="closeVitalsPanel()" aria-label="Close Live ESP Vitals" title="Close" data-i18n-aria="vitals_close_aria">✕</button>
+            <button type="button" class="vitals-legacy-hidden" id="vitalsToggleBtn" onclick="toggleVitalsDashboard()" style="display:none;" data-i18n="vitals_show">Show</button>
           </div>
         </div>
 
@@ -9732,26 +9733,26 @@ async function requestResetCode() {
           <div class="vitals-grid-scroll-wrap">
             <div class="vitals-grid" id="vitalsMetricsGrid" style="display:grid;">
               <div class="vitals-card">
-                <span class="vitals-card-label">Heart Rate</span>
+                <span class="vitals-card-label" data-i18n="vitals_heart_rate">Heart Rate</span>
                 <span class="vitals-card-value" id="vitalBpmValue">--</span>
-                <span class="vitals-card-sub vitals-popup-only" id="vitalFingerStatus">Waiting for finger</span>
+                <span class="vitals-card-sub vitals-popup-only" id="vitalFingerStatus" data-i18n="vitals_waiting_finger">Waiting for finger</span>
               </div>
               <div class="vitals-card">
-                <span class="vitals-card-label">Temperature</span>
+                <span class="vitals-card-label" data-i18n="vitals_temperature">Temperature</span>
                 <span class="vitals-card-value" id="vitalTempValue">--</span>
-                <span class="vitals-card-sub vitals-popup-only" id="vitalTempStatus">DHT11 sensor</span>
+                <span class="vitals-card-sub vitals-popup-only" id="vitalTempStatus" data-i18n="vitals_dht11">DHT11 sensor</span>
               </div>
               <div class="vitals-card" id="vitalSpo2Card">
                 <span class="vitals-card-label">SpO₂</span>
                 <span class="vitals-card-value" id="vitalSpo2Value">--</span>
-                <span class="vitals-card-sub vitals-popup-only" id="vitalSpo2Status">Oxygen saturation</span>
+                <span class="vitals-card-sub vitals-popup-only" id="vitalSpo2Status" data-i18n="vitals_oxygen">Oxygen saturation</span>
               </div>
               <div class="vitals-card">
-                <span class="vitals-card-label">GPS Location</span>
+                <span class="vitals-card-label" data-i18n="vitals_gps">GPS Location</span>
                 <span class="vitals-card-value" id="vitalLocationValue">Fallback</span>
                 <span class="vitals-card-sub vitals-popup-only">
-                  <span id="vitalLocationSource">Default</span>
-                  <a id="vitalLocationMapLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none; margin-left:6px; color:#2563eb; font-weight:600; text-decoration:underline;">Map</a>
+                  <span id="vitalLocationSource" data-i18n="vitals_default">Default</span>
+                  <a id="vitalLocationMapLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none; margin-left:6px; color:#2563eb; font-weight:600; text-decoration:underline;" data-i18n="vitals_map">Map</a>
                 </span>
               </div>
             </div>
@@ -9761,69 +9762,69 @@ async function requestResetCode() {
           <div id="vitalsPairingBar" class="vitals-device-row vitals-popup-only">
             <div class="vitals-device-row-top">
               <div class="vitals-device-info">
-                <span class="vitals-device-label">Watch Connection</span>
-                <span id="vitalsPairingMsg" class="vitals-device-sub">Log in to sync your ESP8266 watch</span>
+                <span class="vitals-device-label" data-i18n="vitals_watch_connection">Watch Connection</span>
+                <span id="vitalsPairingMsg" class="vitals-device-sub" data-i18n="vitals_login_sync">Log in to sync your ESP8266 watch</span>
               </div>
               <div class="vitals-device-actions">
-                <button type="button" id="vitalsLoginPromptBtn" class="vitals-sync-btn" onclick="if(typeof handleAuthClick==='function')handleAuthClick()">Sync / Link Watch</button>
-                <button type="button" id="vitalsRefreshBtn" class="vitals-sync-btn" onclick="refreshVitalsNow()" style="display:none;">Sync Now</button>
-                <button type="button" id="vitalsUnlinkBtn" class="vitals-ghost-btn" onclick="unlinkPhysicalModel()" style="display:none;">Unlink</button>
+                <button type="button" id="vitalsLoginPromptBtn" class="vitals-sync-btn" onclick="if(typeof handleAuthClick==='function')handleAuthClick()" data-i18n="sync_link_watch">Sync / Link Watch</button>
+                <button type="button" id="vitalsRefreshBtn" class="vitals-sync-btn" onclick="refreshVitalsNow()" style="display:none;" data-i18n="vitals_sync_now">Sync Now</button>
+                <button type="button" id="vitalsUnlinkBtn" class="vitals-ghost-btn" onclick="unlinkPhysicalModel()" style="display:none;" data-i18n="vitals_unlink">Unlink</button>
               </div>
             </div>
             <div id="vitalsPairingControls" class="vitals-pairing-inputs" style="display:none;">
-              <input type="text" id="linkDeviceIdInput" class="vitals-pair-input" placeholder="Device ID (e.g. NB-MODEL-01)" autocomplete="off">
-              <input type="text" id="linkPairingCodeInput" class="vitals-pair-input" placeholder="Pairing Code (e.g. 749215)" maxlength="32" autocomplete="off">
-              <button type="button" class="vitals-sync-btn" onclick="linkPhysicalModel()">Sync / Link Watch</button>
+              <input type="text" id="linkDeviceIdInput" class="vitals-pair-input" placeholder="Device ID (e.g. NB-MODEL-01)" autocomplete="off" data-i18n-placeholder="vitals_device_id_ph">
+              <input type="text" id="linkPairingCodeInput" class="vitals-pair-input" placeholder="Pairing Code (e.g. 749215)" maxlength="32" autocomplete="off" data-i18n-placeholder="vitals_pairing_ph">
+              <button type="button" class="vitals-sync-btn" onclick="linkPhysicalModel()" data-i18n="sync_link_watch">Sync / Link Watch</button>
             </div>
           </div>
 
           <!-- Section 4: Dedicated Display Mode Switch -->
-          <div id="vitalsDisplayModeSwitch" class="vitals-mode-row vitals-popup-only" role="group" aria-label="Display Mode">
-            <span class="vitals-mode-label">Display Mode</span>
+          <div id="vitalsDisplayModeSwitch" class="vitals-mode-row vitals-popup-only" role="group" aria-label="Display Mode" data-i18n-aria="display_mode_aria">
+            <span class="vitals-mode-label" data-i18n="display_mode_aria">Display Mode</span>
             <div class="vitals-segmented">
-              <button type="button" id="vitalsModeCompactBtn" class="vitals-seg-btn active" onclick="closeVitalsPanel()">Compact Bar</button>
-              <button type="button" id="vitalsPinSliderBtn" class="vitals-seg-btn" onclick="pinVitalsSlider()">Pin on Screen</button>
+              <button type="button" id="vitalsModeCompactBtn" class="vitals-seg-btn active" onclick="closeVitalsPanel()" data-i18n="vitals_compact_bar">Compact Bar</button>
+              <button type="button" id="vitalsPinSliderBtn" class="vitals-seg-btn" onclick="pinVitalsSlider()" data-i18n="vitals_pin_screen">Pin on Screen</button>
             </div>
           </div>
 
           <!-- Section 5: Clean Secondary Footer Row -->
           <div id="vitalsUtilityFooter" class="vitals-utility-footer vitals-popup-only">
-            <button type="button" class="vitals-footer-link" id="vitalsFamilyToggleBtn" onclick="toggleFamilyContactPanel()">Family Alert</button>
-            <button type="button" class="vitals-footer-link" id="vitalsGuideToggleBtn" onclick="toggleVitalsGuide()">Guide</button>
+            <button type="button" class="vitals-footer-link" id="vitalsFamilyToggleBtn" onclick="toggleFamilyContactPanel()" data-i18n="vitals_family_alert">Family Alert</button>
+            <button type="button" class="vitals-footer-link" id="vitalsGuideToggleBtn" onclick="toggleVitalsGuide()" data-i18n="vitals_guide">Guide</button>
             <button type="button" class="vitals-footer-link" id="vitalsRulesToggleBtn" onclick="toggleVitalsRulesLog()">Rules &amp; Log</button>
-            <button type="button" class="vitals-footer-link" id="vitalsAskAiBtn" onclick="askAiAboutLiveVitals()" style="display:none;">Ask AI</button>
+            <button type="button" class="vitals-footer-link" id="vitalsAskAiBtn" onclick="askAiAboutLiveVitals()" style="display:none;" data-i18n="sym_ask_ai">Ask AI</button>
           </div>
 
           <!-- Expandable Drawers (hidden by default) -->
-          <div id="vitalsDemoPanel" class="vitals-demo-panel" style="display:none;" role="region" aria-label="Judge Demo Simulator">
+          <div id="vitalsDemoPanel" class="vitals-demo-panel" style="display:none;" role="region" aria-label="Judge Demo Simulator" data-i18n-aria="judge_demo_simulator_aria">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <strong>🎬 Judge Demo Simulator</strong>
+              <strong data-i18n="vitals_judge_demo">🎬 Judge Demo Simulator</strong>
               <button type="button" class="vitals-toggle-btn" onclick="toggleVitalsDemoPanel()">✕</button>
             </div>
-            <div id="vitalsDemoStatus" style="opacity:0.85;">Ready (hardware-independent simulation)</div>
+            <div id="vitalsDemoStatus" style="opacity:0.85;" data-i18n="vitals_ready_sim">Ready (hardware-independent simulation)</div>
             <div class="vitals-demo-actions">
-              <button type="button" class="vitals-demo-btn vitals-demo-btn-normal" id="demoBtnNormal" onclick="startVitalsDemo('normal')">🟢 Normal Stream</button>
-              <button type="button" class="vitals-demo-btn" id="demoBtnGlitch" onclick="startVitalsDemo('glitch')">⚡ Sensor Glitch Spike</button>
-              <button type="button" class="vitals-demo-btn vitals-demo-btn-warn" id="demoBtnModerate" onclick="startVitalsDemo('moderate')">🟡 Moderate Fever (101.8°F → Level 1)</button>
-              <button type="button" class="vitals-demo-btn vitals-demo-btn-crit" id="demoBtnCritical" onclick="startVitalsDemo('critical')">🔴 Critical Emergency (104.2°F + 138 BPM → 10s Countdown → Level 3 SOS)</button>
-              <button type="button" class="vitals-demo-btn" id="vitalsDemoStopBtn" onclick="stopVitalsDemo()" style="display:none;">⏹ Stop Demo</button>
+              <button type="button" class="vitals-demo-btn vitals-demo-btn-normal" id="demoBtnNormal" onclick="startVitalsDemo('normal')" data-i18n="vitals_normal_stream">🟢 Normal Stream</button>
+              <button type="button" class="vitals-demo-btn" id="demoBtnGlitch" onclick="startVitalsDemo('glitch')" data-i18n="vitals_sensor_glitch">⚡ Sensor Glitch Spike</button>
+              <button type="button" class="vitals-demo-btn vitals-demo-btn-warn" id="demoBtnModerate" onclick="startVitalsDemo('moderate')" data-i18n="vitals_moderate_fever_demo">🟡 Moderate Fever (101.8°F → Level 1)</button>
+              <button type="button" class="vitals-demo-btn vitals-demo-btn-crit" id="demoBtnCritical" onclick="startVitalsDemo('critical')" data-i18n="vitals_critical_demo">🔴 Critical Emergency (104.2°F + 138 BPM → 10s Countdown → Level 3 SOS)</button>
+              <button type="button" class="vitals-demo-btn" id="vitalsDemoStopBtn" onclick="stopVitalsDemo()" style="display:none;" data-i18n="vitals_stop_demo">⏹ Stop Demo</button>
             </div>
           </div>
 
           <div id="vitalsFamilyPanel" class="vitals-pairing-bar vitals-popup-only" style="display:none;">
-            <span><strong>👪 Emergency Family Contact:</strong> (Used for Level 1/2/3 Gmail &amp; 1-Tap Call/SMS)</span>
+            <span><strong data-i18n="vitals_family_contact">👪 Emergency Family Contact:</strong> (Used for Level 1/2/3 Gmail &amp; 1-Tap Call/SMS)</span>
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; width:100%;">
-              <input type="email" id="familyContactEmailInput" class="vitals-pair-input" placeholder="Family Gmail (optional)" autocomplete="off">
-              <input type="tel" id="familyContactPhoneInput" class="vitals-pair-input" placeholder="Family Phone (+91...)" autocomplete="off">
-              <button type="button" class="vitals-pair-btn" onclick="saveFamilyEmergencyContact()">Save Contact</button>
+              <input type="email" id="familyContactEmailInput" class="vitals-pair-input" placeholder="Family Gmail (optional)" autocomplete="off" data-i18n-placeholder="vitals_family_gmail_ph">
+              <input type="tel" id="familyContactPhoneInput" class="vitals-pair-input" placeholder="Family Phone (+91...)" autocomplete="off" data-i18n-placeholder="vitals_family_phone_ph">
+              <button type="button" class="vitals-pair-btn" onclick="saveFamilyEmergencyContact()" data-i18n="vitals_save_contact">Save Contact</button>
               <span id="familyContactSavedMsg" style="font-size:0.72rem; opacity:0.85;"></span>
             </div>
           </div>
 
           <div id="vitalsGuidePanel" class="vitals-rules-panel vitals-popup-only" style="display:none; line-height:1.45;">
-            <div><strong>📖 How to Monitor Your Health with the Physical Model:</strong></div>
+            <div><strong data-i18n="vitals_how_monitor">📖 How to Monitor Your Health with the Physical Model:</strong></div>
             <div>1. <strong>Power &amp; Wi-Fi:</strong> Power the NodeMCU via USB. It connects to any 2.4 GHz Wi-Fi and sends data every 3s.</div>
-            <div>2. <strong>Login &amp; Pair:</strong> Tap <strong>Sync / Link Watch</strong>, then enter your Model ID and Pairing Code shown on the LCD.</div>
+            <div>2. <strong>Login &amp; Pair:</strong> Tap <strong data-i18n="sync_link_watch">Sync / Link Watch</strong>, then enter your Model ID and Pairing Code shown on the LCD.</div>
             <div>3. <strong>Measure BPM Accurately:</strong> Rest your fingertip gently on the pulse sensor and keep still for 10–15 seconds.</div>
             <div>4. <strong>NEWS2 Safety Engine:</strong> Applies 3-sample median filtering + 2-reading debounce + 5-min per-level cooldown.</div>
           </div>
@@ -9834,74 +9835,74 @@ async function requestResetCode() {
               <div><strong>Level 1:</strong> HR 106–125 / 46–54 | Temp 100.4–102.9°F | SpO₂ 92–94% · <strong>Level 2/3:</strong> HR &gt;125 / &lt;45 | Temp ≥103.0°F | SpO₂ &lt;92% (debounce <span id="ruleDebounce">2</span>)</div>
             </div>
             <div class="vitals-log-list" id="vitalsHistoryList">
-              <div style="opacity:0.75;">Waiting for live ESP measurements...</div>
+              <div style="opacity:0.75;" data-i18n="vitals_waiting_live">Waiting for live ESP measurements...</div>
             </div>
           </div>
 
           <div class="vitals-footer vitals-popup-only">
             <span id="vitalThresholdsInfo" class="vitals-legacy-hidden">NEWS2: Normal 55–105 BPM, &lt;100.4°F, SpO2 ≥95% | 3-sample median + 2-reading debounce | 5m cooldown</span>
-            <span class="vitals-legacy-hidden">RH: <span id="vitalHumidityValue">--</span> (<span id="vitalHumidityStatus">Ambient</span>)</span>
-            <span id="vitalLastUpdated">No packets yet</span>
-            <button type="button" class="vitals-reset-btn" id="vitalResetAlertBtn" onclick="resetVitalsEmergencyState()" style="display:none;">Reset Alert</button>
+            <span class="vitals-legacy-hidden">RH: <span id="vitalHumidityValue">--</span> (<span id="vitalHumidityStatus" data-i18n="vitals_ambient">Ambient</span>)</span>
+            <span id="vitalLastUpdated" data-i18n="vitals_no_packets">No packets yet</span>
+            <button type="button" class="vitals-reset-btn" id="vitalResetAlertBtn" onclick="resetVitalsEmergencyState()" style="display:none;" data-i18n="vitals_reset_alert">Reset Alert</button>
           </div>
         </div>
 
         <div id="vitalsCountdownBanner" class="vitals-countdown-banner" style="display:none;" role="alert">
           <span id="vitalsCountdownText">🚨 Critical vitals detected — Alerting family in <strong>10s</strong>...</span>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="vitals-reset-btn" id="vitalsCancelCountdownBtn" onclick="cancelVitalsSosCountdown()">Cancel False Alarm</button>
+            <button type="button" class="vitals-reset-btn" id="vitalsCancelCountdownBtn" onclick="cancelVitalsSosCountdown()" data-i18n="vitals_cancel_false">Cancel False Alarm</button>
           </div>
         </div>
 
         <div id="vitalsDoctorAlertBanner" class="vitals-doctor-alert" style="display:none;">
-          <span id="vitalsDoctorAlertText">🚨 Urgent UI Alert</span>
+          <span id="vitalsDoctorAlertText" data-i18n="vitals_urgent_alert">🚨 Urgent UI Alert</span>
           <div id="vitalsBannerActions" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <a id="vitalsCallFamilyLink" href="tel:" class="vitals-reset-btn" style="display:none; text-decoration:none; background:#2563eb;">📞 Call Family Now</a>
-            <a id="vitalsCall108Link" href="tel:108" class="vitals-reset-btn" style="display:none; text-decoration:none;">🚑 Call 108 Ambulance</a>
-            <a id="vitalsOfflineSmsLink" href="sms:" class="vitals-reset-btn" style="display:none; text-decoration:none; background:#059669;">💬 Offline GPS SMS</a>
-            <button type="button" class="vitals-reset-btn" id="vitalsBannerSosBtn" onclick="showEmergencyConfirmation()">🚨 Emergency SOS</button>
+            <a id="vitalsCallFamilyLink" href="tel:" class="vitals-reset-btn" style="display:none; text-decoration:none; background:#2563eb;" data-i18n="vitals_call_family_now">📞 Call Family Now</a>
+            <a id="vitalsCall108Link" href="tel:108" class="vitals-reset-btn" style="display:none; text-decoration:none;" data-i18n="vitals_call_108_amb">🚑 Call 108 Ambulance</a>
+            <a id="vitalsOfflineSmsLink" href="sms:" class="vitals-reset-btn" style="display:none; text-decoration:none; background:#059669;" data-i18n="vitals_offline_gps_sms">💬 Offline GPS SMS</a>
+            <button type="button" class="vitals-reset-btn" id="vitalsBannerSosBtn" onclick="showEmergencyConfirmation()" data-i18n="menu_emergency">🚨 Emergency SOS</button>
             <button type="button" class="vitals-toggle-btn" onclick="if(typeof togglePatientList==='function')togglePatientList()">👤 Doctor</button>
-            <button type="button" class="vitals-toggle-btn" onclick="resetVitalsEmergencyState()">Dismiss</button>
+            <button type="button" class="vitals-toggle-btn" onclick="resetVitalsEmergencyState()" data-i18n="vitals_dismiss">Dismiss</button>
           </div>
         </div>
       </section>
 
       <div class="top-typing-box" id="topTypingBox">
-        <div class="typing-title">✍️ You're typing...</div>
+        <div class="typing-title" data-i18n="chat_typing">✍️ You're typing...</div>
         <div id="topTypingContent"></div>
       </div>
 
-      <div class="chat-window" id="chatWindow" role="log" aria-live="polite" aria-label="Chat conversation">
+      <div class="chat-window" id="chatWindow" role="log" aria-live="polite" aria-label="Chat conversation" data-i18n-aria="chat_conversation_aria">
         <div class="bot-msg" data-i18n="chat_greeting"> 👋 Hello dear! Type your health question below and I'll help you find answers.</div>
       </div>
 
       <div class="suggestions-box" id="suggestionsBox">
         <div class="suggestions-title" data-i18n="suggestions_title">💡 Related Questions (tap or press Enter to ask):</div>
-        <div id="suggestionsList" role="listbox" aria-label="Question suggestions"></div>
+        <div id="suggestionsList" role="listbox" aria-label="Question suggestions" data-i18n-aria="chat_suggestions_aria"></div>
       </div>
 
       <!-- Decluttered Chat Control Toolbar (Unified Top-Right Language Switcher replaces bottom Bridge bar) -->
-      <div class="chat-toolbar-bar" id="chatToolbarBar" role="toolbar" aria-label="Chat Controls">
+      <div class="chat-toolbar-bar" id="chatToolbarBar" role="toolbar" aria-label="Chat Controls" data-i18n-aria="chat_controls_aria">
         <span id="aiModeStatusPill" class="ai-status-pill ai-status-online" role="status" aria-live="polite" title="Connected to cloud AI backend (Offline Brain Ready fallback)">
           <span class="ai-status-dot" aria-hidden="true"></span>
-          <span id="aiModeStatusText">Online</span>
+          <span id="aiModeStatusText" data-i18n="chat_online">Online</span>
         </span>
         <div class="chat-toolbar-actions">
-          <button type="button" class="nb-toolbar-btn" id="loopTriageStartBtn" title="Start structured clinical symptom check">🩺 Symptom Check</button>
-          <button type="button" class="nb-toolbar-btn nb-toolbar-btn-end" id="endConsultationBtn" title="Finalize consultation &amp; send family summary if moderate" style="display:none;">✅ End Consultation</button>
-          <button type="button" class="nb-toolbar-btn nb-toolbar-btn-demo" id="demoSimulateRecheckBtn" title="Judge Demo: Simulate 6h follow-up re-check" style="display:none;">⏱️ Simulate 6h Follow-Up</button>
+          <button type="button" class="nb-toolbar-btn" id="loopTriageStartBtn" title="Start structured clinical symptom check" data-i18n="chat_symptom_check">🩺 Symptom Check</button>
+          <button type="button" class="nb-toolbar-btn nb-toolbar-btn-end" id="endConsultationBtn" title="Finalize consultation &amp; send family summary if moderate" style="display:none;" data-i18n="chat_end_consultation">✅ End Consultation</button>
+          <button type="button" class="nb-toolbar-btn nb-toolbar-btn-demo" id="demoSimulateRecheckBtn" title="Judge Demo: Simulate 6h follow-up re-check" style="display:none;" data-i18n="chat_simulate_followup">⏱️ Simulate 6h Follow-Up</button>
         </div>
       </div>
 
       <div class="search-bar" id="chatSearchBar">
         <!-- 1. File Upload Button -->
-        <button class="btn upload-btn" id="uploadBtn" onclick="document.getElementById('fileUploadInput').click()" title="Upload clear photo/screenshot of report (JPG/PNG)" aria-label="Upload report image" type="button">
+        <button class="btn upload-btn" id="uploadBtn" onclick="document.getElementById('fileUploadInput').click()" title="Upload clear photo/screenshot of report (JPG/PNG)" aria-label="Upload report image" type="button" data-i18n-title="ocr_upload_hint_title" data-i18n-aria="ocr_upload_aria">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
         </button>
         <input type="file" id="fileUploadInput" accept="image/png,image/jpeg,image/webp" style="display: none;" onchange="handleFileUpload(event)">
 
         <!-- 2. Text Input (Flexible center: expands to fill all remaining width) -->
-        <input type="text" id="userInput" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="suggestionsList" aria-activedescendant="" placeholder="Type in অসমীয়া, Hindi or English, or click 🎙️ to speak..." data-i18n-placeholder="chat_placeholder" aria-label="Type your health question" autocomplete="off" />
+        <input type="text" id="userInput" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="suggestionsList" aria-activedescendant="" placeholder="Type in অসমীয়া, Hindi or English, or click 🎙️ to speak..." data-i18n-placeholder="chat_placeholder" aria-label="Type your health question" autocomplete="off"  data-i18n-aria="chat_input_aria"/>
 
         <!-- 3. Multi-modal action cluster (Synced Hidden select + Mic + Send) -->
         <div id="patientActionBtn" class="chat-actions-cluster">
@@ -9913,13 +9914,13 @@ async function requestResetCode() {
           </select>
 
           <!-- Mic Button with idle, listening, translating states -->
-          <button class="btn mic-btn" id="micBtn" onclick="toggleMicrophone()" title="Voice input (Assamese/Hindi/English)" aria-label="Voice input" type="button">
+          <button class="btn mic-btn" id="micBtn" onclick="toggleMicrophone()" title="Voice input (Assamese/Hindi/English)" aria-label="Voice input" type="button" data-i18n-aria="chat_voice_input_aria">
             <svg id="micIconSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
             <svg id="micSpinnerSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: none; animation: nb-spin 1s linear infinite;"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
           </button>
 
           <!-- Send Button -->
-          <button class="btn send" id="sendBtn" onclick="sendMessage()" aria-label="Send message" type="button">
+          <button class="btn send" id="sendBtn" onclick="sendMessage()" aria-label="Send message" type="button" data-i18n-aria="chat_send_aria">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
           </button>
         </div>
@@ -9936,7 +9937,7 @@ async function requestResetCode() {
     </main>
 
     <aside class="rightbar">
-     <button class="emergency" id="emergencyBtn" onclick="showEmergencyConfirmation()" data-i18n="btn_emergency" aria-label="Send emergency SOS alert">🚨 Emergency SOS</button>
+     <button class="emergency" id="emergencyBtn" onclick="showEmergencyConfirmation()" data-i18n="btn_emergency" aria-label="Send emergency SOS alert" data-i18n-aria="emergency_sos_aria">🚨 Emergency SOS</button>
 
       
       <button class="connect-doctor" onclick="togglePatientList()" id="connectDoctorBtn" style="position: relative;">
@@ -9957,8 +9958,8 @@ async function requestResetCode() {
 
         <div id="rightbarEmergencyContactCard" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:0.82rem; color:#1e3a8a;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <span><strong>👪 SOS Contact:</strong> <span id="rightbarEmergencyContactStatus">Not set</span></span>
-            <button type="button" onclick="openUserProfile()" style="background:#2563eb; color:white; border:none; border-radius:6px; padding:4px 8px; font-size:0.75rem; font-weight:600; cursor:pointer;">Edit</button>
+            <span><strong data-i18n="hospital_sos_contact_label">👪 SOS Contact:</strong> <span id="rightbarEmergencyContactStatus" data-i18n="not_set">Not set</span></span>
+            <button type="button" onclick="openUserProfile()" style="background:#2563eb; color:white; border:none; border-radius:6px; padding:4px 8px; font-size:0.75rem; font-weight:600; cursor:pointer;" data-i18n="edit_btn">Edit</button>
           </div>
         </div>
         
@@ -9968,7 +9969,7 @@ async function requestResetCode() {
           </p>
           
           <select id="stateInput" class="location-input" onchange="loadDistricts()">
-            <option value="">Select State</option>
+            <option value="" data-i18n="hospital_select_state">Select State</option>
             <option value="Andhra Pradesh">Andhra Pradesh</option>
             <option value="Arunachal Pradesh">Arunachal Pradesh</option>
             <option value="Assam">Assam</option>
@@ -10004,16 +10005,16 @@ async function requestResetCode() {
           </select>
           
           <select id="districtInput" class="location-input" disabled onchange="loadAreas()">
-            <option value="">Select District</option>
+            <option value="" data-i18n="hospital_select_district">Select District</option>
           </select>
 
-          <input type="text" id="customDistrictInput" class="location-input" placeholder="Enter district / city name" style="display: none;">
+          <input type="text" id="customDistrictInput" class="location-input" placeholder="Enter district / city name" style="display: none;" data-i18n-placeholder="hospital_district_ph">
           
           <select id="areaInput" class="location-input" disabled>
-            <option value="">Select Area</option>
+            <option value="" data-i18n="hospital_select_area">Select Area</option>
           </select>
 
-          <input type="text" id="customAreaInput" class="location-input" placeholder="Optional: town, locality, or pincode">
+          <input type="text" id="customAreaInput" class="location-input" placeholder="Optional: town, locality, or pincode" data-i18n-placeholder="hospital_area_ph">
           
           <button class="save-location-btn" onclick="saveUserLocation()" id="saveLocationBtn" data-i18n="btn_save_location">
            💾 Save Location
@@ -10040,11 +10041,11 @@ async function requestResetCode() {
       <div style="display: flex; align-items: center; gap: 12px;">
         <span style="font-size: 1.8rem; line-height: 1;">🧠</span>
         <div>
-          <h2 id="officialPortalTitle" style="margin: 0; font-size: 1.35rem; color: #ffffff; font-weight: 700; letter-spacing: -0.02em;">NEUROBUDDYY.AI Official Center</h2>
+          <h2 id="officialPortalTitle" style="margin: 0; font-size: 1.35rem; color: #ffffff; font-weight: 700; letter-spacing: -0.02em;" data-i18n="official_title">NEUROBUDDYY.AI Official Center</h2>
           <p style="margin: 2px 0 0 0; color: #bfdbfe; font-size: 0.82rem;">Educational Prototype &amp; Brain-Health Awareness Tool • Privacy &amp; Support</p>
         </div>
       </div>
-      <button class="official-header-close" onclick="closeOfficialModal()" aria-label="Close Official Center">✕</button>
+      <button class="official-header-close" onclick="closeOfficialModal()" aria-label="Close Official Center" data-i18n-aria="official_close_aria">✕</button>
     </div>
 
     <!-- Scrollable Body (Frame remains rock-solid and stationary) -->
@@ -10054,7 +10055,7 @@ async function requestResetCode() {
       <div id="officialPane-about" class="official-tab-pane active">
         <!-- 1. What is NEUROBUDDYY.AI -->
         <section style="margin-bottom: 28px;">
-          <h2 class="nb-about-heading">1️⃣ What is NEUROBUDDYY.AI?</h2>
+          <h2 class="nb-about-heading" data-i18n="about_what_is">1️⃣ What is NEUROBUDDYY.AI?</h2>
           <p class="nb-about-body">
             NEUROBUDDYY.AI is an <span class="nb-about-highlight">educational prototype and brain-health awareness platform</span> designed to help users explore general neurological wellness information, find nearby hospitals, and test peer-to-peer consultation demos. It does <strong>not</strong> provide medical diagnosis, clinical screening, or guaranteed automated hospital dispatch.
           </p>
@@ -10062,11 +10063,11 @@ async function requestResetCode() {
 
         <!-- 2. Two Modes Section -->
         <section style="margin-bottom: 28px;">
-          <h2 class="nb-about-heading">2️⃣ Two Modes of Operation</h2>
+          <h2 class="nb-about-heading" data-i18n="about_two_modes">2️⃣ Two Modes of Operation</h2>
 
           <!-- Patient Mode -->
           <div class="nb-about-card nb-about-card--emerald">
-            <h3>👤 Patient Mode (Default)</h3>
+            <h3 data-i18n="about_patient_mode">👤 Patient Mode (Default)</h3>
             <p><strong>For:</strong> General users seeking medical information</p>
             <p><strong>Features:</strong></p>
             <ul>
@@ -10082,9 +10083,9 @@ async function requestResetCode() {
 
           <!-- Doctor Mode -->
           <div class="nb-about-card nb-about-card--blue" style="margin-bottom: 0;">
-            <h3>👨‍⚕️ Doctor Mode (Professional)</h3>
+            <h3 data-i18n="about_doctor_mode">👨‍⚕️ Doctor Mode (Professional)</h3>
             <p><strong>For:</strong> Clinician demonstration accounts &amp; live WebRTC testing</p>
-            <p><strong>Important Notice:</strong> Unverified accounts are explicitly labeled <strong>Demo / Test Clinician (Unverified)</strong> until administrative verification exists.</p>
+            <p><strong>Important Notice:</strong> Unverified accounts are explicitly labeled <strong data-i18n="about_demo_clinician">Demo / Test Clinician (Unverified)</strong> until administrative verification exists.</p>
             <p><strong>Features:</strong></p>
             <ul>
               <li>Professional dashboard with patient management</li>
@@ -10103,7 +10104,7 @@ async function requestResetCode() {
 
         <!-- 3. How to Use Section -->
         <section style="margin-bottom: 28px;">
-          <h2 class="nb-about-heading">3️⃣ How to Use NEUROBUDDYY.AI</h2>
+          <h2 class="nb-about-heading" data-i18n="about_how_to_use">3️⃣ How to Use NEUROBUDDYY.AI</h2>
 
           <div class="nb-about-card nb-about-card--neutral">
             <h3>For Patients:</h3>
@@ -10129,7 +10130,7 @@ async function requestResetCode() {
         <!-- 4. Important Disclaimer -->
         <section style="margin-bottom: 28px;">
           <div class="nb-about-card nb-about-card--red" style="margin-bottom: 0;">
-            <h3>⚠️ Important Disclaimer</h3>
+            <h3 data-i18n="about_disclaimer_title">⚠️ Important Disclaimer</h3>
             <p style="margin: 0; line-height: 1.7;">
               NEUROBUDDYY.AI is an informational tool and <strong>NOT a replacement for professional medical advice, diagnosis, or treatment</strong>. Always consult with qualified healthcare providers for medical concerns. In case of emergency, call your local emergency services (<strong><a href="tel:108" class="nb-about-link">108</a> / <a href="tel:112" class="nb-about-link">112</a></strong>) immediately.
             </p>
@@ -10138,35 +10139,35 @@ async function requestResetCode() {
 
         <!-- 5. Support & Contact -->
         <section style="margin-bottom: 10px;">
-          <h2 class="nb-about-heading">4️⃣ Support & Contact</h2>
+          <h2 class="nb-about-heading" data-i18n="about_support_contact">4️⃣ Support & Contact</h2>
 
           <div class="nb-about-support-grid">
             <!-- Email Support -->
             <div class="nb-about-support-card nb-about-card--violet">
               <div style="font-size: 2.2rem; margin-bottom: 6px;">✉️</div>
-              <h3>Email Support</h3>
+              <h3 data-i18n="about_email_support">Email Support</h3>
               <a href="mailto:neurobuddyyai17@gmail.com" class="nb-about-link">neurobuddyyai17@gmail.com</a>
             </div>
 
             <!-- Phone Support -->
             <div class="nb-about-support-card nb-about-card--emerald">
               <div style="font-size: 2.2rem; margin-bottom: 6px;">☎️</div>
-              <h3>Phone Support</h3>
-              <span class="nb-about-support-note">(Currently unavailable — please use email)</span>
+              <h3 data-i18n="about_phone_support">Phone Support</h3>
+              <span class="nb-about-support-note" data-i18n="about_phone_unavailable">(Currently unavailable — please use email)</span>
             </div>
 
             <!-- Project Team -->
             <div class="nb-about-support-card nb-about-support-card--team">
               <div style="font-size: 2.2rem; margin-bottom: 6px;">🖥️</div>
-              <h3>Project Team</h3>
+              <h3 data-i18n="about_project_team">Project Team</h3>
               <div class="nb-about-team">
                 <div class="nb-about-team-member">
                   <span class="nb-about-team-name">Ariyan Abedin</span>
-                  <span class="nb-about-role-pill nb-about-role-pill--dev">Developer</span>
+                  <span class="nb-about-role-pill nb-about-role-pill--dev" data-i18n="about_role_developer">Developer</span>
                 </div>
                 <div class="nb-about-team-member">
                   <span class="nb-about-team-name">Jyotishman Shivam</span>
-                  <span class="nb-about-role-pill nb-about-role-pill--res">Researcher</span>
+                  <span class="nb-about-role-pill nb-about-role-pill--res" data-i18n="about_role_researcher">Researcher</span>
                 </div>
               </div>
             </div>
@@ -10176,7 +10177,7 @@ async function requestResetCode() {
 
       <!-- Tab 2: Services & Features -->
       <div id="officialPane-services" class="official-tab-pane">
-        <h3 style="color: #1e3a8a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-top: 0; font-size: 1.25rem;">🩺 Platform Capabilities & Clinical Features</h3>
+        <h3 style="color: #1e3a8a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-top: 0; font-size: 1.25rem;" data-i18n="about_capabilities">🩺 Platform Capabilities & Clinical Features</h3>
         <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 18px;">
           
           <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px;">
@@ -10225,7 +10226,7 @@ async function requestResetCode() {
       <!-- Tab 3: Privacy Policy -->
       <div id="officialPane-privacy" class="official-tab-pane">
         <h3 style="color: #1e3a8a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-top: 0; font-size: 1.25rem;">🔒 Data &amp; Privacy Transparency</h3>
-        <p style="font-size: 0.85rem; color: #64748b; margin-top: 4px;">Educational Prototype Release • Updated December 2026</p>
+        <p style="font-size: 0.85rem; color: #64748b; margin-top: 4px;" data-i18n="refreshed_dec2026">Educational Prototype Release • Updated December 2026</p>
         
         <p style="line-height: 1.7; color: #334155; font-size: 0.94rem;">
           <strong>NEUROBUDDYY.AI</strong> is an <strong>Educational Prototype &amp; Brain-Health Awareness Tool</strong> (not a certified medical service or legally certified GDPR/DPDP covered entity). Only share non-critical test or awareness details unless consulting a qualified professional independently.
@@ -10243,36 +10244,36 @@ async function requestResetCode() {
           Signed-in users can download a JSON archive of their Firestore &amp; local records or permanently erase their account and associated data directly inside <strong>Settings → Profile</strong>.
         </p>
 
-        <h4 style="color: #0f172a; margin-top: 18px; font-size: 1rem;">3. Contact</h4>
+        <h4 style="color: #0f172a; margin-top: 18px; font-size: 1rem;" data-i18n="about_contact_heading">3. Contact</h4>
         <p style="line-height: 1.7; color: #475569; font-size: 0.92rem;">
-          <strong>Support Email:</strong> <a href="mailto:neurobuddyyai17@gmail.com" style="color: #2563eb; text-decoration: none; font-weight: 600;">neurobuddyyai17@gmail.com</a>
+          <strong data-i18n="about_support_email_label">Support Email:</strong> <a href="mailto:neurobuddyyai17@gmail.com" style="color: #2563eb; text-decoration: none; font-weight: 600;">neurobuddyyai17@gmail.com</a>
         </p>
       </div>
 
       <!-- Tab 4: Terms & Conditions -->
       <div id="officialPane-terms" class="official-tab-pane">
         <h3 style="color: #1e3a8a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-top: 0; font-size: 1.25rem;">📜 Terms of Use &amp; Prototype Disclaimers</h3>
-        <p style="font-size: 0.85rem; color: #64748b; margin-top: 4px;">Effective: December 2026</p>
+        <p style="font-size: 0.85rem; color: #64748b; margin-top: 4px;" data-i18n="terms_effective">Effective: December 2026</p>
 
         <div style="background: #fef2f2; border: 1px solid #fecaca; padding: 16px; border-radius: 10px; border-left: 5px solid #dc2626; margin: 15px 0;">
-          <h4 style="margin: 0 0 6px 0; color: #991b1b; font-size: 1.05rem;">⚠️ EDUCATIONAL PROTOTYPE — NOT MEDICAL DIAGNOSIS</h4>
+          <h4 style="margin: 0 0 6px 0; color: #991b1b; font-size: 1.05rem;" data-i18n="terms_not_medical">⚠️ EDUCATIONAL PROTOTYPE — NOT MEDICAL DIAGNOSIS</h4>
           <p style="margin: 0; font-size: 0.92rem; color: #7f1d1d; line-height: 1.6;">
             NEUROBUDDYY.AI is an <strong>Educational Prototype &amp; Brain-Health Awareness Tool</strong>. Chatbot replies, NeuroScore wellness scores, OCR keyword lookups, and vital thresholds are <strong>NOT</strong> medical diagnoses, clinical screening, or treatment. Always dial <strong><a href="tel:108" style="color:#991b1b;text-decoration:underline;">108</a> / <a href="tel:112" style="color:#991b1b;text-decoration:underline;">112</a></strong> directly in any acute medical emergency.
           </p>
         </div>
 
-        <h4 style="color: #0f172a; font-size: 1rem;">1. Clinician Accounts Notice</h4>
-        <p style="line-height: 1.7; color: #475569; font-size: 0.92rem;">Teleconsultation tools support live testing with accounts labeled <strong>Demo / Test Clinician (Unverified)</strong>. Self-registered demo accounts do not represent verified licensed medical practitioners.</p>
+        <h4 style="color: #0f172a; font-size: 1rem;" data-i18n="terms_clinician_notice">1. Clinician Accounts Notice</h4>
+        <p style="line-height: 1.7; color: #475569; font-size: 0.92rem;">Teleconsultation tools support live testing with accounts labeled <strong data-i18n="about_demo_clinician">Demo / Test Clinician (Unverified)</strong>. Self-registered demo accounts do not represent verified licensed medical practitioners.</p>
 
-        <h4 style="color: #0f172a; font-size: 1rem;">2. Limitation of Liability</h4>
+        <h4 style="color: #0f172a; font-size: 1rem;" data-i18n="terms_liability">2. Limitation of Liability</h4>
         <p style="line-height: 1.7; color: #475569; font-size: 0.92rem;">This software is provided as-is for educational and demonstration purposes without medical warranty.</p>
       </div>
 
       <!-- Tab 5: Security & Cookies -->
       <div id="officialPane-compliance" class="official-tab-pane">
-        <h3 style="color: #1e3a8a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-top: 0; font-size: 1.25rem;">🛡️ Security & Cookie Statement</h3>
+        <h3 style="color: #1e3a8a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-top: 0; font-size: 1.25rem;" data-i18n="security_cookie_title">🛡️ Security & Cookie Statement</h3>
         
-        <h4 style="color: #0f172a; margin-top: 16px; font-size: 1rem;">Cookie Transparency</h4>
+        <h4 style="color: #0f172a; margin-top: 16px; font-size: 1rem;" data-i18n="security_cookie_transparency">Cookie Transparency</h4>
         <p style="line-height: 1.7; color: #475569; font-size: 0.92rem;">
           NEUROBUDDYY.AI uses strictly necessary client-side storage to preserve application state. We do <strong>NOT</strong> deploy third-party advertising tracking cookies or monetize user health history.
         </p>
@@ -10280,9 +10281,9 @@ async function requestResetCode() {
         <table style="width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 0.88rem;">
           <thead>
             <tr style="background: #f1f5f9; text-align: left;">
-              <th style="padding: 10px; border: 1px solid #cbd5e1;">Storage Key</th>
-              <th style="padding: 10px; border: 1px solid #cbd5e1;">Type</th>
-              <th style="padding: 10px; border: 1px solid #cbd5e1;">Purpose</th>
+              <th style="padding: 10px; border: 1px solid #cbd5e1;" data-i18n="security_storage_key">Storage Key</th>
+              <th style="padding: 10px; border: 1px solid #cbd5e1;" data-i18n="security_type_col">Type</th>
+              <th style="padding: 10px; border: 1px solid #cbd5e1;" data-i18n="security_purpose_col">Purpose</th>
             </tr>
           </thead>
           <tbody>
@@ -10304,41 +10305,41 @@ async function requestResetCode() {
           </tbody>
         </table>
 
-        <h4 style="color: #0f172a; margin-top: 20px; font-size: 1rem;">Security Controls</h4>
+        <h4 style="color: #0f172a; margin-top: 20px; font-size: 1rem;" data-i18n="security_controls">Security Controls</h4>
         <p style="line-height: 1.7; color: #475569; font-size: 0.92rem;">Owner-scoped Firestore security rules, Firebase ID token verification on protected API routes, Content-Security-Policy headers, and rate limiting.</p>
       </div>
 
       <!-- Tab 6: Contact & Support (Fixed Detail Box) -->
       <div id="officialPane-contact" class="official-tab-pane">
-        <h3 style="color: #1e3a8a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-top: 0; font-size: 1.25rem;">📬 Official Support & Contact Channels</h3>
+        <h3 style="color: #1e3a8a; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-top: 0; font-size: 1.25rem;" data-i18n="contact_channels_title">📬 Official Support & Contact Channels</h3>
         
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 16px;">
           <div style="background: #eff6ff; padding: 16px; border-radius: 12px; border: 1px solid #bfdbfe;">
             <div style="font-size: 1.8rem; margin-bottom: 6px;">✉️</div>
-            <h4 style="margin: 0 0 4px 0; color: #1e40af; font-size: 1rem;">General Support</h4>
-            <p style="margin: 0 0 8px 0; font-size: 0.88rem; color: #1e3a8a;">For questions or platform inquiries:</p>
+            <h4 style="margin: 0 0 4px 0; color: #1e40af; font-size: 1rem;" data-i18n="contact_general_support">General Support</h4>
+            <p style="margin: 0 0 8px 0; font-size: 0.88rem; color: #1e3a8a;" data-i18n="contact_general_questions">For questions or platform inquiries:</p>
             <a href="mailto:neurobuddyyai17@gmail.com" style="color: #2563eb; font-weight: bold; text-decoration: none; font-size: 0.9rem;">neurobuddyyai17@gmail.com</a>
           </div>
 
           <div style="background: #fee2e2; padding: 16px; border-radius: 12px; border: 1px solid #fecaca;">
             <div style="font-size: 1.8rem; margin-bottom: 6px;">🚨</div>
-            <h4 style="margin: 0 0 4px 0; color: #991b1b; font-size: 1rem;">Emergency Hotlines</h4>
-            <p style="margin: 0 0 8px 0; font-size: 0.88rem; color: #7f1d1d;">In acute neurological crises:</p>
+            <h4 style="margin: 0 0 4px 0; color: #991b1b; font-size: 1rem;" data-i18n="contact_emergency_hotlines">Emergency Hotlines</h4>
+            <p style="margin: 0 0 8px 0; font-size: 0.88rem; color: #7f1d1d;" data-i18n="contact_acute_crises">In acute neurological crises:</p>
             <div style="font-size: 1rem; font-weight: bold; color: #dc2626;">📞 Dial <a href="tel:108" style="color:#dc2626;text-decoration:underline;">108</a> / <a href="tel:112" style="color:#dc2626;text-decoration:underline;">112</a> (India)</div>
           </div>
 
           <div class="nb-about-support-card nb-about-support-card--team">
             <div style="font-size: 1.8rem; margin-bottom: 6px;">💻</div>
-            <h4>Developers</h4>
-            <p>Platform architecture & engineering:</p>
+            <h4 data-i18n="contact_developers_label">Developers</h4>
+            <p data-i18n="contact_platform_arch">Platform architecture & engineering:</p>
             <div class="nb-about-team">
               <div class="nb-about-team-member">
                 <span class="nb-about-team-name">Ariyan Abedin</span>
-                <span class="nb-about-role-pill nb-about-role-pill--dev">Developer</span>
+                <span class="nb-about-role-pill nb-about-role-pill--dev" data-i18n="about_role_developer">Developer</span>
               </div>
               <div class="nb-about-team-member">
                 <span class="nb-about-team-name">Jyotishman Shivam</span>
-                <span class="nb-about-role-pill nb-about-role-pill--res">Researcher</span>
+                <span class="nb-about-role-pill nb-about-role-pill--res" data-i18n="about_role_researcher">Researcher</span>
               </div>
             </div>
           </div>
@@ -10346,15 +10347,15 @@ async function requestResetCode() {
 
         <!-- Detail Box: Responsive & Strictly Contained -->
         <div style="margin-top: 25px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; box-sizing: border-box; width: 100%; max-width: 100%; overflow: hidden;">
-          <h4 style="margin: 0 0 12px 0; color: #0f172a; font-size: 1.05rem;">Direct Message to Support Desk</h4>
+          <h4 style="margin: 0 0 12px 0; color: #0f172a; font-size: 1.05rem;" data-i18n="contact_direct_msg_title">Direct Message to Support Desk</h4>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; width: 100%; box-sizing: border-box; margin-bottom: 12px;">
-            <input type="text" id="supportNameInput" placeholder="Your Full Name" style="box-sizing: border-box; width: 100%; max-width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; outline: none;">
-            <input type="email" id="supportEmailInput" placeholder="Your Email Address" style="box-sizing: border-box; width: 100%; max-width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; outline: none;">
+            <input type="text" id="supportNameInput" placeholder="Your Full Name" style="box-sizing: border-box; width: 100%; max-width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; outline: none;" data-i18n-placeholder="contact_name_ph">
+            <input type="email" id="supportEmailInput" placeholder="Your Email Address" style="box-sizing: border-box; width: 100%; max-width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; outline: none;" data-i18n-placeholder="contact_email_ph">
           </div>
-          <textarea id="supportMessageInput" placeholder="How can we assist you? Describe your issue or feedback..." rows="3" style="box-sizing: border-box; width: 100%; max-width: 100%; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; outline: none; resize: vertical; margin-bottom: 12px;"></textarea>
+          <textarea id="supportMessageInput" placeholder="How can we assist you? Describe your issue or feedback..." rows="3" style="box-sizing: border-box; width: 100%; max-width: 100%; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; outline: none; resize: vertical; margin-bottom: 12px;" data-i18n-placeholder="contact_message_ph"></textarea>
           <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-            <button onclick="handleSupportSubmit()" style="background: #2563eb; color: white; border: none; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s;" onmouseover="this.style.background='#1d4ed8'" onmouseout="this.style.background='#2563eb'">Send Message</button>
-            <span id="supportFormNotice" style="font-size: 0.9rem; color: #16a34a; display: none;">✅ Your message has been received. Our team will follow up via email.</span>
+            <button onclick="handleSupportSubmit()" style="background: #2563eb; color: white; border: none; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s;" onmouseover="this.style.background='#1d4ed8'" onmouseout="this.style.background='#2563eb'" data-i18n="contact_send_message">Send Message</button>
+            <span id="supportFormNotice" style="font-size: 0.9rem; color: #16a34a; display: none;" data-i18n="contact_received_ok">✅ Your message has been received. Our team will follow up via email.</span>
           </div>
         </div>
       </div>
@@ -10365,21 +10366,21 @@ async function requestResetCode() {
     <div class="official-portal-bottom-dock">
       <!-- Horizontal Navigation Tabs -->
       <div class="official-portal-tabs" role="tablist">
-        <button class="official-tab-btn active" id="tabBtn-about" onclick="switchOfficialTab('about')">ℹ️ About Us</button>
-        <button class="official-tab-btn" id="tabBtn-services" onclick="switchOfficialTab('services')">🩺 Services & Features</button>
-        <button class="official-tab-btn" id="tabBtn-privacy" onclick="switchOfficialTab('privacy')">🔒 Privacy Policy</button>
-        <button class="official-tab-btn" id="tabBtn-terms" onclick="switchOfficialTab('terms')">📜 Terms & Conditions</button>
-        <button class="official-tab-btn" id="tabBtn-compliance" onclick="switchOfficialTab('compliance')">🛡️ Security & Cookies</button>
-        <button class="official-tab-btn" id="tabBtn-contact" onclick="switchOfficialTab('contact')">📬 Contact & Support</button>
+        <button class="official-tab-btn active" id="tabBtn-about" onclick="switchOfficialTab('about')" data-i18n="tab_about_us">ℹ️ About Us</button>
+        <button class="official-tab-btn" id="tabBtn-services" onclick="switchOfficialTab('services')" data-i18n="tab_services">🩺 Services & Features</button>
+        <button class="official-tab-btn" id="tabBtn-privacy" onclick="switchOfficialTab('privacy')" data-i18n="tab_privacy">🔒 Privacy Policy</button>
+        <button class="official-tab-btn" id="tabBtn-terms" onclick="switchOfficialTab('terms')" data-i18n="tab_terms">📜 Terms & Conditions</button>
+        <button class="official-tab-btn" id="tabBtn-compliance" onclick="switchOfficialTab('compliance')" data-i18n="tab_security">🛡️ Security & Cookies</button>
+        <button class="official-tab-btn" id="tabBtn-contact" onclick="switchOfficialTab('contact')" data-i18n="tab_contact">📬 Contact & Support</button>
       </div>
 
       <!-- Release Footer Bar -->
       <div class="official-portal-footer">
         <div class="official-footer-meta">
           <span class="official-footer-brand">© <span id="copyrightYear">2026</span> NEUROBUDDYY.AI</span>
-          <span class="official-footer-tagline">• Educational Brain-Health Prototype</span>
+          <span class="official-footer-tagline" data-i18n="official_footer_prototype">• Educational Brain-Health Prototype</span>
         </div>
-        <button class="official-close-btn" onclick="closeOfficialModal()">Close</button>
+        <button class="official-close-btn" onclick="closeOfficialModal()" data-i18n="hospital_close_aria">Close</button>
       </div>
     </div>
 
@@ -10396,8 +10397,8 @@ async function requestResetCode() {
     <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 15px;">
       <span style="font-size: 2rem;">👥</span>
       <div>
-        <h3 style="margin: 0; color: #1e3a8a; font-size: 1.3rem;">Consultation & Patient History</h3>
-        <p style="margin: 4px 0 0 0; color: #64748b; font-size: 0.85rem;">Records of past clinical sessions, consultations, and doctor follow-ups</p>
+        <h3 style="margin: 0; color: #1e3a8a; font-size: 1.3rem;" data-i18n="history_consult_title">Consultation & Patient History</h3>
+        <p style="margin: 4px 0 0 0; color: #64748b; font-size: 0.85rem;" data-i18n="history_consult_subtitle">Records of past clinical sessions, consultations, and doctor follow-ups</p>
       </div>
     </div>
 
@@ -10407,13 +10408,13 @@ async function requestResetCode() {
       <!-- Populated dynamically by loadPatientHistoryData() -->
       <div style="text-align: center; padding: 40px; color: #94a3b8;">
         <div style="font-size: 2rem; margin-bottom: 8px;">⏳</div>
-        <div>Loading consultation records...</div>
+        <div data-i18n="history_loading_records">Loading consultation records...</div>
       </div>
     </div>
 
     <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
-      <button onclick="loadPatientHistoryData()" style="padding: 8px 16px; background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; border-radius: 8px; font-weight: 600; cursor: pointer;">🔄 Refresh</button>
-      <button onclick="closePatientHistory()" style="padding: 8px 20px; background: #2563eb; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;">Done</button>
+      <button onclick="loadPatientHistoryData()" style="padding: 8px 16px; background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; border-radius: 8px; font-weight: 600; cursor: pointer;" data-i18n="history_refresh">🔄 Refresh</button>
+      <button onclick="closePatientHistory()" style="padding: 8px 20px; background: #2563eb; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;" data-i18n="history_done">Done</button>
     </div>
   </div>
 </div>
@@ -11387,7 +11388,9 @@ function toggleMicrophone() {
     suggestions.forEach(function(sug) {
       const chip = document.createElement("button");
       chip.type = "button";
-      chip.textContent = sug;
+      chip.textContent = (window.NBI18n && typeof window.NBI18n.localizeChip === 'function')
+        ? window.NBI18n.localizeChip(sug, (window.NBLanguage ? window.NBLanguage.getUiLang() : window.currentLang))
+        : sug;
       chip.style.cssText = "display:inline-flex; align-items:center; min-height:44px; padding:8px 14px; background:#fff; border:1px solid #2563eb; color:#2563eb; border-radius:99px; font-size:0.85rem; cursor:pointer;";
       chip.onclick = function() {
         userInputField.value = sug;
@@ -11471,7 +11474,9 @@ function toggleMicrophone() {
         if (cat7Result && cat7Result.confidence >= 0.70 && cat7Result.bestMatch) {
           const cat7Msg = document.createElement("div");
           cat7Msg.className = "bot-msg";
-          const cat7Answer = cat7Result.bestMatch.answer || '';
+          const cat7Answer = (window.NBI18n && typeof window.NBI18n.localizeCat7Answer === 'function')
+            ? window.NBI18n.localizeCat7Answer(cat7Result.bestMatch, (window.NBLanguage ? window.NBLanguage.getUiLang() : window.currentLang))
+            : (cat7Result.bestMatch.answer || '');
           cat7Msg.innerHTML = (typeof formatBotMarkdown === 'function')
             ? formatBotMarkdown(cat7Answer)
             : cat7Answer.replace(/\n/g, '<br>');
@@ -11506,13 +11511,13 @@ function toggleMicrophone() {
     const loadingMsg = document.createElement("div");
     loadingMsg.className = "bot-msg";
     loadingMsg.id = "chat-loading-msg";
-    loadingMsg.textContent = "⌛ Analysing symptoms...";
+    loadingMsg.textContent = (window.NBI18n && typeof window.NBI18n.t === 'function') ? window.NBI18n.t('chat_analysing') : "⌛ Analysing symptoms...";
     chatWindow.appendChild(loadingMsg);
     chatWindow.scrollTop = chatWindow.scrollHeight;
 
     const slowTimer = setTimeout(() => {
       const el = document.getElementById("chat-loading-msg");
-      if (el) el.textContent = "⏳ Connecting to server (waking up backend, please wait)...";
+      if (el) el.textContent = (window.NBI18n && typeof window.NBI18n.t === 'function') ? window.NBI18n.t('chat_connecting') : "⏳ Connecting to server (waking up backend, please wait)...";
     }, 4000);
     const fetchCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const abortTimer = fetchCtrl ? setTimeout(() => fetchCtrl.abort(), 30000) : null;
@@ -14687,10 +14692,10 @@ console.log(
           font-size:1.8rem; box-shadow:0 4px 12px rgba(0,0,0,0.15); flex-shrink:0;
         ">🧠</div>
         <div>
-          <h2 id="pwaModalTitle" style="color:white; margin:0; font-size:1.15rem; font-weight:700;">
+          <h2 id="pwaModalTitle" style="color:white; margin:0; font-size:1.15rem; font-weight:700;" data-i18n="install_home_title">
             Add NEUROBUDDYY.AI to Home Screen
           </h2>
-          <p style="color:rgba(255,255,255,0.8); margin:4px 0 0; font-size:0.85rem;">
+          <p style="color:rgba(255,255,255,0.8); margin:4px 0 0; font-size:0.85rem;" data-i18n="install_home_subtitle">
             Get instant access — no App Store needed
           </p>
         </div>
@@ -14729,7 +14734,7 @@ console.log(
               </svg>
             </div>
             <div>
-              <strong style="font-size:0.95rem; color:#111827;">Tap the Share button</strong>
+              <strong style="font-size:0.95rem; color:#111827;" data-i18n="pwa_title_tap_share">Tap the Share button</strong>
               <p style="margin:2px 0 0; font-size:0.82rem; color:#6b7280;">
                 The <strong>□↑</strong> icon at the bottom of your Safari browser bar
               </p>
@@ -14750,8 +14755,8 @@ console.log(
               </svg>
             </div>
             <div>
-              <strong style="font-size:0.95rem; color:#111827;">Scroll down in the menu</strong>
-              <p style="margin:2px 0 0; font-size:0.82rem; color:#6b7280;">
+              <strong style="font-size:0.95rem; color:#111827;" data-i18n="install_safari_scroll">Scroll down in the menu</strong>
+              <p style="margin:2px 0 0; font-size:0.82rem; color:#6b7280;" data-i18n="install_safari_swipe">
                 Swipe left on the icons row, then scroll down in the list
               </p>
             </div>
@@ -14771,9 +14776,9 @@ console.log(
               </svg>
             </div>
             <div>
-              <strong style="font-size:0.95rem; color:#111827;">Tap "Add to Home Screen"</strong>
+              <strong style="font-size:0.95rem; color:#111827;" data-i18n="install_safari_add_home">Tap "Add to Home Screen"</strong>
               <p style="margin:2px 0 0; font-size:0.82rem; color:#6b7280;">
-                Tap <strong>Add</strong> in the top-right corner to confirm
+                Tap <strong data-i18n="install_add_label">Add</strong> in the top-right corner to confirm
               </p>
             </div>
           </div>
@@ -14795,8 +14800,8 @@ console.log(
               </svg>
             </div>
             <div>
-              <strong style="font-size:0.95rem; color:#111827;">Tap the ⋮ menu</strong>
-              <p style="margin:2px 0 0; font-size:0.82rem; color:#6b7280;">
+              <strong style="font-size:0.95rem; color:#111827;" data-i18n="install_chrome_tap">Tap the ⋮ menu</strong>
+              <p style="margin:2px 0 0; font-size:0.82rem; color:#6b7280;" data-i18n="install_chrome_three_dots">
                 Three dots in the top-right corner of Chrome
               </p>
             </div>
@@ -14813,8 +14818,8 @@ console.log(
               </svg>
             </div>
             <div>
-              <strong style="font-size:0.95rem; color:#111827;">Tap "Add to Home screen"</strong>
-              <p style="margin:2px 0 0; font-size:0.82rem; color:#6b7280;">
+              <strong style="font-size:0.95rem; color:#111827;" data-i18n="install_chrome_add">Tap "Add to Home screen"</strong>
+              <p style="margin:2px 0 0; font-size:0.82rem; color:#6b7280;" data-i18n="install_chrome_dropdown">
                 You'll see this option in the dropdown menu
               </p>
             </div>
@@ -14830,8 +14835,8 @@ console.log(
               </svg>
             </div>
             <div>
-              <strong style="font-size:0.95rem; color:#111827;">Tap "Add" to confirm</strong>
-              <p style="margin:2px 0 0; font-size:0.82rem; color:#6b7280;">
+              <strong style="font-size:0.95rem; color:#111827;" data-i18n="install_chrome_tap_add">Tap "Add" to confirm</strong>
+              <p style="margin:2px 0 0; font-size:0.82rem; color:#6b7280;" data-i18n="install_chrome_app_icon">
                 The app icon will appear on your home screen instantly
               </p>
             </div>
@@ -14841,10 +14846,10 @@ console.log(
 
       <!-- Benefits chips -->
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:22px; justify-content:center;">
-        <span class="pwa-chip">⚡ Instant Launch</span>
-        <span class="pwa-chip">📵 Works Offline</span>
-        <span class="pwa-chip">🔔 Notifications</span>
-        <span class="pwa-chip">🔒 Secure</span>
+        <span class="pwa-chip" data-i18n="install_instant_launch">⚡ Instant Launch</span>
+        <span class="pwa-chip" data-i18n="install_works_offline">📵 Works Offline</span>
+        <span class="pwa-chip" data-i18n="install_notifications">🔔 Notifications</span>
+        <span class="pwa-chip" data-i18n="install_secure">🔒 Secure</span>
       </div>
 
       <!-- CTA button (shown for Android only — iOS has no programmatic trigger) -->
@@ -14855,7 +14860,7 @@ console.log(
         font-weight:700; cursor:pointer; transition:transform 0.15s;
         box-shadow: 0 4px 14px rgba(37,99,235,0.35);
       " onmouseover="this.style.transform='translateY(-2px)'"
-         onmouseout="this.style.transform='translateY(0)'">
+         onmouseout="this.style.transform='translateY(0)'" data-i18n="install_got_it_close">
         Got it — Close
       </button>
 
@@ -15241,8 +15246,8 @@ console.log(
     <!-- Header -->
     <div style="background:linear-gradient(135deg,#6366f1,#4f46e5); padding:20px 24px; border-radius:20px 20px 0 0; position:relative;">
       <h2 style="color:white; margin:0; font-size:1.1rem; font-weight:700;">🔬 Medical Report &amp; Rx Reader</h2>
-      <p style="color:rgba(255,255,255,0.9); margin:4px 0 0; font-size:0.8rem;">100% private — scanned on your device (0 server uploads)</p>
-      <button onclick="closeImageModal()" aria-label="Close report reader" style="position:absolute;top:14px;right:16px;background:rgba(255,255,255,0.2);border:none;color:white;width:30px;height:30px;border-radius:50%;font-size:1rem;cursor:pointer;">✕</button>
+      <p style="color:rgba(255,255,255,0.9); margin:4px 0 0; font-size:0.8rem;" data-i18n="ocr_subtitle">100% private — scanned on your device (0 server uploads)</p>
+      <button onclick="closeImageModal()" aria-label="Close report reader" style="position:absolute;top:14px;right:16px;background:rgba(255,255,255,0.2);border:none;color:white;width:30px;height:30px;border-radius:50%;font-size:1rem;cursor:pointer;" data-i18n-aria="ocr_close_aria">✕</button>
     </div>
 
     <div style="padding:20px 22px; color:#0f172a;">
@@ -15254,7 +15259,7 @@ console.log(
       <!-- OCR Status -->
       <div id="ocrStatus" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px; margin-bottom:14px; font-size:0.86rem; color:#1d4ed8; text-align:center;">
         <div id="ocrSpinner" style="display:inline-block; width:18px; height:18px; border:3px solid #bfdbfe; border-top-color:#2563eb; border-radius:50%; animation:spinOCR 0.8s linear infinite; margin-right:8px; vertical-align:middle;"></div>
-        <span id="ocrStatusText">Preprocessing image…</span>
+        <span id="ocrStatusText" data-i18n="ocr_preprocessing">Preprocessing image…</span>
       </div>
 
       <!-- Verification / Rejection Gatekeeper Card -->
@@ -15262,17 +15267,17 @@ console.log(
 
       <!-- Extracted Text -->
       <div id="ocrTextWrap" style="display:none; margin-bottom:14px;">
-        <label for="ocrExtractedText" style="font-size:0.83rem; font-weight:600; color:#374151; display:block; margin-bottom:6px;">📄 Verified Extracted Text (you can edit typos):</label>
+        <label for="ocrExtractedText" style="font-size:0.83rem; font-weight:600; color:#374151; display:block; margin-bottom:6px;" data-i18n="ocr_extracted_label">📄 Verified Extracted Text (you can edit typos):</label>
         <textarea id="ocrExtractedText" rows="5" style="width:100%; padding:10px; border:1.5px solid #d1d5db; border-radius:10px; font-size:0.84rem; resize:vertical; box-sizing:border-box; outline:none; font-family:inherit; color:#1e293b; background:#ffffff;"></textarea>
       </div>
 
       <!-- Analyse Button -->
-      <button id="analyseReportBtn" onclick="analyseExtractedText()" style="display:none; width:100%; padding:13px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:white; border:none; border-radius:12px; font-size:0.98rem; font-weight:700; cursor:pointer; transition:0.2s; margin-bottom:12px;">
+      <button id="analyseReportBtn" onclick="analyseExtractedText()" style="display:none; width:100%; padding:13px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:white; border:none; border-radius:12px; font-size:0.98rem; font-weight:700; cursor:pointer; transition:0.2s; margin-bottom:12px;" data-i18n="ocr_ask_ai_explain">
         🧠 Ask NEUROBUDDYY AI to Explain
       </button>
 
       <!-- Upload new button -->
-      <button type="button" onclick="document.getElementById('fileUploadInput').click()" style="width:100%; padding:11px; background:#f8fafc; color:#374151; border:1.5px dashed #cbd5e1; border-radius:12px; font-size:0.9rem; font-weight:600; cursor:pointer; transition:0.2s;">
+      <button type="button" onclick="document.getElementById('fileUploadInput').click()" style="width:100%; padding:11px; background:#f8fafc; color:#374151; border:1.5px dashed #cbd5e1; border-radius:12px; font-size:0.9rem; font-weight:600; cursor:pointer; transition:0.2s;" data-i18n="ocr_upload_another">
         📎 Upload Another Image
       </button>
     </div>
@@ -15791,7 +15796,7 @@ window.convertToConsultationMode = function(doctorName) {
   ">
     <!-- Flashing siren icon -->
     <div style="font-size: 4rem; animation: sosBlink 0.8s infinite;">🚨</div>
-    <h1 style="color:#fff; font-size:1.8rem; margin:12px 0 6px; letter-spacing:2px;">CRITICAL EMERGENCY</h1>
+    <h1 style="color:#fff; font-size:1.8rem; margin:12px 0 6px; letter-spacing:2px;" data-i18n="critical_emergency_countdown">CRITICAL EMERGENCY</h1>
     <p id="sosSymptomLabel" style="color:#fca5a5; font-size:0.95rem; margin-bottom:20px; line-height:1.5;"></p>
 
     <!-- Countdown ring -->
@@ -15804,13 +15809,13 @@ window.convertToConsultationMode = function(doctorName) {
       </svg>
       <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column;">
         <span id="sosCountdownNumber" style="color:#fff; font-size:2.8rem; font-weight:900; line-height:1;">10</span>
-        <span style="color:#fca5a5; font-size:0.7rem; letter-spacing:1px;">SECONDS</span>
+        <span style="color:#fca5a5; font-size:0.7rem; letter-spacing:1px;" data-i18n="countdown_seconds">SECONDS</span>
       </div>
     </div>
 
     <p id="sosTimerNotice" style="color:#fecaca; font-size:0.88rem; margin-bottom:24px;">
       Simulated emergency dispatch popup will open when timer reaches 0.<br>
-      <strong>Press CANCEL immediately if this is a false alarm.</strong>
+      <strong data-i18n="countdown_cancel_now">Press CANCEL immediately if this is a false alarm.</strong>
     </p>
 
     <!-- Action buttons -->
@@ -15828,7 +15833,7 @@ window.convertToConsultationMode = function(doctorName) {
         "
         onmouseover="this.style.transform='scale(1.05)'"
         onmouseout="this.style.transform='scale(1)'"
-      >✋ CANCEL</button>
+       data-i18n="countdown_cancel_btn">✋ CANCEL</button>
 
       <!-- CALL NOW — skips countdown and opens dialler immediately -->
       <button onclick="callAmbulanceNow()"
@@ -15844,7 +15849,7 @@ window.convertToConsultationMode = function(doctorName) {
         "
         onmouseover="this.style.transform='scale(1.05)'"
         onmouseout="this.style.transform='scale(1)'"
-      >📞 Call 108 NOW</button>
+       data-i18n="countdown_call_108_now">📞 Call 108 NOW</button>
     </div>
   </div>
 </div>

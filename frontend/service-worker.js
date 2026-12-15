@@ -10,10 +10,10 @@
 //  - Pass-through: POST / cross-origin APIs ONLY (Firebase, Google, PeerJS, Fast2SMS)
 // ============================================================
 
-const CACHE_VERSION = '3.2.5'; // Supersedes legacy shell cache v2.6.2, v3.1.2, v3.1.3, v3.1.4, v3.1.5, v3.1.6, v3.1.7, v3.2.0, v3.2.1, v3.2.2, v3.2.3 & v3.2.4
-const SHELL_CACHE = `neurobuddyy-shell-v3-2-5`;
-const PACK_CACHE  = `neurobuddyy-pack-v3-2-5`;
-const API_CACHE   = `neurobuddyy-api-v3-2-5`;
+const CACHE_VERSION = '3.2.6'; // Supersedes legacy shell cache v2.6.2, v3.1.2, v3.1.3, v3.1.4, v3.1.5, v3.1.6, v3.1.7, v3.2.0, v3.2.1, v3.2.2, v3.2.3, v3.2.4 & v3.2.5
+const SHELL_CACHE = `neurobuddyy-shell-v3-2-6`;
+const PACK_CACHE  = `neurobuddyy-pack-v3-2-6`;
+const API_CACHE   = `neurobuddyy-api-v3-2-6`;
 const ACTIVE_CACHES = new Set([SHELL_CACHE, PACK_CACHE, API_CACHE]);
 
 const SHELL_ASSETS = [
@@ -31,9 +31,22 @@ const SHELL_ASSETS = [
   '/js/teleconsult_upgrade.js',
   '/js/consent_banner.js',
   '/js/category7-matcher.js',
+  '/js/i18n-engine.js',
   '/offline_engine.js',
   '/manifest.json',
-  '/images/neurobuddyy-logo.png'
+  '/images/neurobuddyy-logo.png',
+  '/assets/headache.svg',
+  '/assets/chest-pain.svg',
+  '/assets/shortness-breath.svg',
+  '/assets/dizziness.svg',
+  '/assets/seizure.svg',
+  '/assets/numbness.svg',
+  '/assets/memory-loss.svg',
+  '/assets/joint-pain.svg',
+  '/assets/cough.svg',
+  '/assets/abdominal-pain.svg',
+  '/assets/back-pain.svg',
+  '/assets/nausea.svg'
 ];
 
 const PACK_META_PATH = '/offline_pack_meta.json';

@@ -108,6 +108,44 @@ load_dotenv()
 app = Flask(__name__, static_folder='../frontend', static_url_path='')
 app.config['JSON_AS_ASCII'] = False
 
+# ── Full-site i18n: Category-7 crisis reply + chat badge labels (en/hi/as) ──
+_CAT7_CRISIS_LOCALIZED = {
+    'hi': '🛑 संकट सहायता: यदि आप स्वयं को नुकसान पहुँचाने या आत्महत्या के विचार रखते हैं, तो कृपया जानें कि आपके जीवन का महत्व है और सहायता उपलब्ध है। आपको यह अकेले सहना नहीं है। तुरंत संपर्क करें: भारत — टेली-MANAS 14416 (24/7, मुफ़्त, English/Hindi/Assamese) या 1-800-891-4416, या आपातकालीन 112 / 108। असम और पूर्वोत्तर: टेली-MANAS 14416 असमिया का समर्थन करता है; आपातकाल 112 / 108। अंतरराष्ट्रीय: HOME लिखकर 741741 पर संदेश करें या 988 (US/Canada) कॉल करें। आप महत्वपूर्ण हैं, और लोग आपका समर्थन करना चाहते हैं। कृपया संकट हेल्पलाइन, किसी विश्वासपात्र व्यक्ति या निकटतम आपातकालीन कक्ष से संपर्क करें। आपका जीवन मायने रखता है।',
+    'as': '🛑 সংকট সহায়: যদি আপুনি নিজকে ক্ষতি কৰা বা আত্মহত্যাৰ কথা ভাবি আছে, অনুগ্ৰহ কৰি জানক যে আপোনাৰ জীৱনৰ মূল্য আছে আৰু সহায় উপলব্ধ আছে। আপুনি এইটো অকলে বহন কৰিব নালাগে। তৎক্ষণাৎ যোগাযোগ কৰক: ভাৰত — Tele-MANAS 14416 (24/7, বিনামূলীয়া, English/Hindi/Assamese) বা 1-800-891-4416, বা জৰুৰীকালীন 112 / 108। অসম আৰু উত্তৰ-পূৰ্বাঞ্চল: Tele-MANAS 14416-য়ে অসমীয়া সমৰ্থন কৰে; জৰুৰীকালীন 112 / 108। আন্তঃৰাষ্ট্ৰীয়: HOME লিখি 741741-লৈ বাৰ্তা পঠাওক বা 988 (US/Canada) কল কৰক। আপুনি গুৰুত্বপূৰ্ণ, আৰু মানুহে আপোনাক সমৰ্থন কৰিব বিচাৰে। অনুগ্ৰহ কৰি সংকট হেল্পলাইন, বিশ্বাসযোগ্য ব্যক্তি বা ওচৰৰ জৰুৰীকালীন কোঠালৈ যোগাযোগ কৰক। আপোনাৰ জীৱন গুৰুত্বপূৰ্ণ।',
+}
+_CHAT_LABEL_LOCALIZED = {
+    'hi': {
+        'Critical / Emergency': 'गंभीर / आपातकालीन',
+        'Consult a Doctor': 'डॉक्टर को दिखाएं',
+        'Minor / Self-Care': 'मामूली / आत्म-देखभाल',
+        'Follow-Up Needed': 'फ़ॉलो-अप आवश्यक',
+        'Information': 'जानकारी',
+        'Greeting': 'अभिवादन',
+        'Symptom Clarification': 'लक्षण स्पष्टीकरण',
+    },
+    'as': {
+        'Critical / Emergency': 'সংকটজনক / জৰুৰীকালীন',
+        'Consult a Doctor': 'চিকিৎসকক দেখুৱাওক',
+        'Minor / Self-Care': 'সামান্য / আত্ম-যত্ন',
+        'Follow-Up Needed': 'ফ’লো-আপ প্ৰয়োজন',
+        'Information': 'তথ্য',
+        'Greeting': 'অভিবাদন',
+        'Symptom Clarification': 'লক্ষণ স্পষ্টীকৰণ',
+    },
+}
+
+def _localize_cat7_crisis(category, target_lang):
+    """Return localized Category-7 crisis reply for hi/as, else None (keep bridge flow)."""
+    if category == 'urgent_severe_hopelessness' and target_lang in _CAT7_CRISIS_LOCALIZED:
+        return _CAT7_CRISIS_LOCALIZED[target_lang]
+    return None
+
+def _localize_chat_label(label, target_lang):
+    """Localize chat badge labels for hi/as; English unchanged."""
+    if not label or target_lang not in _CHAT_LABEL_LOCALIZED:
+        return label
+    return _CHAT_LABEL_LOCALIZED[target_lang].get(label, label)
+
 def _client_ip():
     xff = request.headers.get("X-Forwarded-For", "")
     if xff:
@@ -649,6 +687,18 @@ def serve_manifest_json():
     if p:
         return send_file(p, mimetype='application/manifest+json')
     return jsonify({'error': True, 'message': 'manifest.json not found'}), 404
+
+
+@app.route('/js/<path:filename>', methods=['GET'])
+@limiter.exempt
+def serve_js_asset(filename):
+    _safe = os.path.normpath(filename)
+    if _safe.startswith('..') or os.path.isabs(_safe):
+        return jsonify({'error': True, 'message': 'invalid path'}), 400
+    p = _find_frontend_asset(os.path.join('js', _safe))
+    if p:
+        return send_file(p, mimetype='application/javascript')
+    return jsonify({'error': True, 'message': 'js asset not found'}), 404
 
 
 @app.route('/assets/<path:filename>', methods=['GET'])
@@ -2508,8 +2558,9 @@ def chat():
         source: str = "knowledge_base",
         extra_suggestions: Optional[list] = None,
         severity: Optional[str] = None,
+        localized_override: Optional[str] = None,
     ):
-        localized_response = language_bridge.to_target_language(
+        localized_response = localized_override or language_bridge.to_target_language(
             response_en,
             target_lang=target_lang,
             symptom_key=symptom_key,
@@ -2535,7 +2586,7 @@ def chat():
                 merged_suggestions.append(s)
 
         resolved_sev = severity or ("EMERGENCY" if is_emergency else severity_code_map.get(triage_level, "INFO"))
-        resolved_label = label or label_map.get(triage_level, "Information")
+        resolved_label = _localize_chat_label(label or label_map.get(triage_level, "Information"), target_lang)
         trans_meta_out = dict(bridge_res)
         if str(trans_meta_out.get("english_text") or "").strip().lower() == raw_text.strip().lower():
             trans_meta_out["bypassed"] = True
@@ -2690,6 +2741,7 @@ def chat():
                 symptom_key="unwell" if is_unwell_kb else history_sym_key,
                 source="fts5_knowledge_base",
                 extra_suggestions=followups,
+                localized_override=_localize_cat7_crisis(kb_hit.get("category"), target_lang),
             )
         if kb_weak_blocked and not direct_symptom_key:
             return _format_reply(
@@ -2824,8 +2876,12 @@ def get_answer():
         # Direct exact match fast-path (avoids unnecessary translation overhead on clean English/Romanized exact Qs)
         exact_ans = qa_store.get_exact_raw(raw_question) or qa_store.get_exact_clean(normalize_question_text(raw_question))
         if exact_ans is not None:
+            _exact_target = normalize_target_lang(forced_lang, None)
+            _exact_local = exact_ans
+            if _exact_target != 'en':
+                _exact_local = _localize_cat7_crisis('urgent_severe_hopelessness' if 'CRISIS INTENT' in exact_ans else None, _exact_target) or language_bridge.to_target_language(exact_ans, target_lang=_exact_target)
             return jsonify({
-                'answer': exact_ans,
+                'answer': _exact_local,
                 'english_answer': exact_ans,
                 'matched_question': raw_question,
                 'source': 'knowledge_base',
@@ -2872,7 +2928,7 @@ def get_answer():
         best_hit = qa_search_engine.get_answer_match(question, min_score=6.5)
         if best_hit.get('matched'):
             eng_ans = best_hit['answer']
-            loc_ans = language_bridge.to_target_language(eng_ans, target_lang=target_lang)
+            loc_ans = _localize_cat7_crisis(best_hit.get('category'), target_lang) or language_bridge.to_target_language(eng_ans, target_lang=target_lang)
             return jsonify({
                 'answer': loc_ans,
                 'english_answer': eng_ans,
