@@ -651,6 +651,33 @@ def serve_manifest_json():
     return jsonify({'error': True, 'message': 'manifest.json not found'}), 404
 
 
+@app.route('/assets/<path:filename>', methods=['GET'])
+@limiter.exempt
+def serve_frontend_asset(filename):
+    # Explicit static route for symptom illustrations (frontend/assets/*).
+    # Flask's built-in static handler already serves these, but an explicit
+    # route guarantees HTTP 200 with image/svg+xml on Render regardless of
+    # static_url_path behavior. Path-traversal segments are rejected.
+    if '..' in filename.replace('\\', '/').split('/'):
+        return jsonify({'error': True, 'message': 'asset not found'}), 404
+    p = _find_frontend_asset(os.path.join('assets', filename))
+    if p and os.path.isfile(p):
+        ext = os.path.splitext(filename)[1].lower()
+        mimetype = {
+            '.svg': 'image/svg+xml',
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.webp': 'image/webp',
+            '.gif': 'image/gif',
+            '.ico': 'image/x-icon',
+        }.get(ext)
+        resp = send_file(p, mimetype=mimetype)
+        resp.headers['Cache-Control'] = 'public, max-age=86400'
+        return resp
+    return jsonify({'error': True, 'message': 'asset not found'}), 404
+
+
 def load_greetings():
     paths = [
         os.path.join(_REPO_ROOT, 'api', 'data', 'greetings.json'),

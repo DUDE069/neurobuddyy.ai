@@ -15314,10 +15314,13 @@ console.log(
     transform: translate(-50%, -50%) !important;
     width: 90vw !important;
     max-height: 85vh !important;
+    max-height: 85dvh !important;
     background: white !important;
     border-radius: 16px !important;
     box-shadow: 0 10px 40px rgba(0,0,0,0.3) !important;
-    z-index: 9999 !important;
+    /* Above #sidebarOverlay (99990) blur backdrop so the panel can never
+       be trapped behind a stuck blur layer. */
+    z-index: 99995 !important;
     overflow-y: auto !important;
     border: none !important;
     padding: 20px !important;
@@ -15394,9 +15397,21 @@ async function requestCallFromPatient(type) {
 function openMobilePanel(panelId) {
   const panel = document.getElementById(panelId) || document.querySelector(panelId);
   if (!panel) return;
-  if (typeof window.closeSidebar === 'function') {
-    window.closeSidebar();
-  } else {
+  try {
+    // Doctor/Hospital panels live inside .rightbar, which is display:none
+    // on mobile (and has backdrop-filter) — a fixed child there is trapped
+    // and invisible while the blur overlay shows (the guest "blur freeze").
+    // Reparent to <body> while open; closeMobilePanels() restores it.
+    if (panel.parentElement !== document.body) {
+      panel._nbMobileOriginalParent = panel.parentElement;
+      panel._nbMobileOriginalNext = panel.nextSibling;
+      document.body.appendChild(panel);
+    }
+    if (typeof window.closeSidebar === 'function') {
+      window.closeSidebar();
+    }
+    // Immediately clear the blurred sidebar backdrop (closeSidebar defers
+    // display:none by 220ms) so it can never sit above the opened panel.
     const sb = document.getElementById('sidebar');
     const ov = document.getElementById('sidebarOverlay');
     if (sb) sb.classList.remove('open');
@@ -15405,10 +15420,17 @@ function openMobilePanel(panelId) {
       ov.classList.remove('active');
       ov.style.display = 'none';
     }
+    panel.classList.add('active-modal');
+    const mOv = document.getElementById('mobilePanelOverlay');
+    if (mOv) mOv.style.display = 'block';
+  } catch (err) {
+    console.error('[MobilePanel] open failed:', err);
+    try {
+      panel.classList.add('active-modal');
+      const mOv2 = document.getElementById('mobilePanelOverlay');
+      if (mOv2) mOv2.style.display = 'block';
+    } catch (_) { /* never leave the screen stuck blurred */ }
   }
-  panel.classList.add('active-modal');
-  const mOv = document.getElementById('mobilePanelOverlay');
-  if (mOv) mOv.style.display = 'block';
 }
 
 function closeMobilePanels() {
@@ -15420,6 +15442,15 @@ function closeMobilePanels() {
   if (gc && window.innerWidth <= 768) gc.style.display = 'none';
   const hs = document.querySelector('.hospital-section');
   if (hs) hs.classList.remove('active-modal');
+  // Restore any panel reparented to <body> by openMobilePanel() (e.g.
+  // Doctor/Hospital panels originally inside the hidden mobile .rightbar).
+  [document.getElementById('galleryPanel'), document.getElementById('doctorListContainer'), hs, document.getElementById('chatHistoryPanel')].forEach(el => {
+    if (el && el._nbMobileOriginalParent) {
+      el._nbMobileOriginalParent.insertBefore(el, el._nbMobileOriginalNext || null);
+      el._nbMobileOriginalParent = null;
+      el._nbMobileOriginalNext = null;
+    }
+  });
   const mOv = document.getElementById('mobilePanelOverlay');
   if (mOv) mOv.style.display = 'none';
 }
@@ -15432,20 +15463,43 @@ window.toggleGalleryMobileSafe = function() {
 };
 
 window.toggleDoctorModalMobileSafe = function() {
-  if (window.innerWidth <= 768) {
-    const panel = document.getElementById('doctorListContainer');
-    if (panel) {
-      openMobilePanel('doctorListContainer');
-      if (typeof loadRealDoctors === 'function') loadRealDoctors();
+  try {
+    if (window.innerWidth <= 768) {
+      const panel = document.getElementById('doctorListContainer');
+      if (panel) {
+        openMobilePanel('doctorListContainer');
+        if (typeof loadRealDoctors === 'function') {
+          // Guest/Incognito-safe: loadRealDoctors shows a sign-in prompt
+          // internally; swallow any rejection so the panel never freezes.
+          Promise.resolve(loadRealDoctors()).catch(() => {});
+        }
+      }
+    } else {
+      if (typeof togglePatientList === 'function') togglePatientList();
     }
-  } else {
-    if (typeof togglePatientList === 'function') togglePatientList();
+  } catch (err) {
+    console.error('[ConnectDoctor] toggle failed:', err);
+    try { if (typeof closeMobilePanels === 'function') closeMobilePanels(); } catch (_) {}
+    try { if (typeof window.closeSidebar === 'function') window.closeSidebar(); } catch (_) {}
   }
 };
 
 window.toggleHospitalModalMobileSafe = function() {
-  if (window.innerWidth <= 768) {
-    openMobilePanel('.hospital-section');
+  try {
+    if (window.innerWidth <= 768) {
+      openMobilePanel('.hospital-section');
+    } else {
+      // Desktop: hospital section lives in the rightbar — bring it into
+      // view and focus the state picker instead of doing nothing.
+      const hs = document.querySelector('.hospital-section');
+      if (hs) hs.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const si = document.getElementById('stateInput');
+      if (si) si.focus({ preventScroll: true });
+    }
+  } catch (err) {
+    console.error('[HospitalLocator] toggle failed:', err);
+    try { if (typeof closeMobilePanels === 'function') closeMobilePanels(); } catch (_) {}
+    try { if (typeof window.closeSidebar === 'function') window.closeSidebar(); } catch (_) {}
   }
 };
 

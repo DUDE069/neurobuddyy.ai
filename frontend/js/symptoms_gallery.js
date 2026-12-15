@@ -533,6 +533,30 @@
     }
   ];
 
+  // Symptom illustrations shipped in frontend/assets/*.svg, served by
+  // api/index.py at /assets/<file>. Symptoms without a mapped illustration
+  // keep their emoji icon. Every <img> has an emoji fallback (onerror).
+  const SYMPTOM_IMAGE_MAP = {
+    'thunderclap-headache': '/assets/headache.svg',
+    'migraine-headache': '/assets/headache.svg',
+    'tension-headache': '/assets/headache.svg',
+    'chest-pain-pressure': '/assets/chest-pain.svg',
+    'severe-breathing-difficulty': '/assets/shortness-breath.svg',
+    'fainting-blackout': '/assets/dizziness.svg',
+    'vertigo-spinning': '/assets/dizziness.svg',
+    'dizziness-on-standing': '/assets/dizziness.svg',
+    'sudden-numbness-tingling': '/assets/numbness.svg',
+    'burning-feet-neuropathy': '/assets/numbness.svg',
+    'seizure-fits-warning': '/assets/seizure.svg',
+    'sudden-confusion-memory-fog': '/assets/memory-loss.svg',
+    'dengue-warning-signs': '/assets/joint-pain.svg',
+    'persistent-cough-cold': '/assets/cough.svg',
+    'sciatica-leg-nerve-pain': '/assets/back-pain.svg',
+    'lower-back-slipped-disc': '/assets/back-pain.svg',
+    'acidity-stomach-pain': '/assets/abdominal-pain.svg',
+    'dehydration-vomiting': '/assets/nausea.svg'
+  };
+
   let _activeCategory = 'all';
   let _searchQuery = '';
   let _expandedId = null;
@@ -613,11 +637,21 @@
       #galleryPanel.open {
         width: min(410px, 94vw) !important;
         border-right: 1px solid var(--nb-border, #e2e8f0) !important;
-        box-shadow: 8px 0 30px rgba(15, 23, 42, 0.14);
+        box-shadow: 4px 0 16px rgba(15, 23, 42, 0.08);
+        height: 100vh;
+        height: 100dvh;
         max-height: 100vh;
         max-height: 100dvh;
-        overflow-y: auto;
-        overflow-x: hidden;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      #galleryPanel #galleryContent {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
       }
       @media (max-width: 768px) {
         #galleryPanel.active-modal {
@@ -634,18 +668,23 @@
         #galleryPanel.active-modal #galleryContent {
           display: flex !important;
           flex-direction: column !important;
+          flex: 1 1 auto !important;
+          min-height: 0 !important;
           height: 100% !important;
           max-height: 88dvh !important;
           overflow: hidden !important;
         }
       }
       .nb-sg-shell {
+        flex: 1 1 auto;
+        min-height: 0;
         display: flex;
         flex-direction: column;
         width: 100%;
         max-width: 100%;
         box-sizing: border-box;
         height: 100%;
+        overflow: hidden;
       }
       .nb-sg-header {
         position: sticky;
@@ -677,8 +716,8 @@
       }
       .nb-sg-close {
         flex-shrink: 0;
-        width: 34px;
-        height: 34px;
+        width: 44px;
+        height: 44px;
         border-radius: 999px;
         border: 1px solid rgba(255, 255, 255, 0.35);
         background: rgba(255, 255, 255, 0.16);
@@ -720,7 +759,7 @@
         align-items: center;
         gap: 6px;
         background: var(--nb-bg-primary, #ffffff);
-        border: 1.5px solid var(--nb-border, #cbd5e1);
+        border: 1px solid var(--nb-border, #cbd5e1);
         border-radius: 10px;
         padding: 4px 10px;
         margin-bottom: 9px;
@@ -758,8 +797,8 @@
       .nb-sg-pill {
         flex: 0 0 auto;
         white-space: nowrap;
-        min-height: 32px;
-        padding: 5px 11px;
+        min-height: 40px;
+        padding: 5px 12px;
         border-radius: 999px;
         border: 1px solid var(--nb-border, #cbd5e1);
         background: var(--nb-bg-primary, #ffffff);
@@ -781,8 +820,11 @@
       }
       .nb-sg-body {
         flex: 1 1 auto;
+        min-height: 0;
         overflow-y: auto;
         overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
         padding: 10px 12px 18px;
         box-sizing: border-box;
       }
@@ -802,23 +844,14 @@
       .nb-sg-card {
         background: var(--nb-bg-primary, #ffffff);
         border: 1px solid var(--nb-border, #e2e8f0);
-        border-radius: 13px;
+        border-radius: 14px;
         overflow: hidden;
-        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
         transition: border-color 0.15s, box-shadow 0.15s;
       }
       .nb-sg-card.is-expanded {
         border-color: #3b82f6;
-        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12);
-      }
-      .nb-sg-card[data-severity="emergency"] {
-        border-left: 4px solid #dc2626;
-      }
-      .nb-sg-card[data-severity="moderate"] {
-        border-left: 4px solid #d97706;
-      }
-      .nb-sg-card[data-severity="mild"] {
-        border-left: 4px solid #16a34a;
+        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.10);
       }
       .nb-sg-card-head {
         width: 100%;
@@ -834,15 +867,35 @@
         font: inherit;
       }
       .nb-sg-icon {
-        width: 36px;
-        height: 36px;
-        border-radius: 10px;
-        background: #eff6ff;
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: var(--nb-accent-light, #eff6ff);
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.2rem;
+        font-size: 1.25rem;
         flex-shrink: 0;
+        overflow: hidden;
+      }
+      .nb-sg-icon.has-img .nb-sg-icon-fallback { display: none; }
+      .nb-sg-icon-img {
+        width: 28px;
+        height: 28px;
+        display: block;
+        object-fit: contain;
+      }
+      .nb-sg-detail-img {
+        display: block;
+        width: 100%;
+        height: 96px;
+        object-fit: contain;
+        box-sizing: border-box;
+        padding: 10px;
+        margin-top: 10px;
+        background: var(--nb-bg-secondary, #f8fafc);
+        border: 1px solid var(--nb-border, #e2e8f0);
+        border-radius: 14px;
       }
       .nb-sg-card[data-severity="emergency"] .nb-sg-icon { background: #fef2f2; }
       .nb-sg-card[data-severity="moderate"] .nb-sg-icon { background: #fffbeb; }
@@ -917,7 +970,7 @@
         margin-top: 12px;
       }
       .nb-sg-btn-ask, .nb-sg-btn-check {
-        min-height: 38px;
+        min-height: 44px;
         padding: 8px 10px;
         border-radius: 10px;
         font-size: 0.8rem;
@@ -957,6 +1010,10 @@
         border-color: var(--nb-border, #334155) !important;
         color: var(--nb-text-primary, #f1f5f9) !important;
       }
+      [data-theme="dark"] .nb-sg-icon { background: var(--nb-accent-light, rgba(37, 99, 235, 0.2)) !important; }
+      [data-theme="dark"] .nb-sg-card[data-severity="emergency"] .nb-sg-icon { background: rgba(220, 38, 38, 0.22) !important; }
+      [data-theme="dark"] .nb-sg-card[data-severity="moderate"] .nb-sg-icon { background: rgba(217, 119, 6, 0.22) !important; }
+      [data-theme="dark"] .nb-sg-card[data-severity="mild"] .nb-sg-icon { background: rgba(22, 163, 74, 0.22) !important; }
       [data-theme="dark"] .nb-sg-card-title { color: #f8fafc !important; }
       [data-theme="dark"] .nb-sg-summary { color: #cbd5e1 !important; }
       [data-theme="dark"] .nb-sg-sec-label { color: #93c5fd !important; }
@@ -1056,10 +1113,17 @@
       const causesHtml = (item.commonCauses || []).map(c => `<li>${esc(c)}</li>`).join('');
       const flagsHtml = (item.redFlags || []).map(f => `<li>${esc(f)}</li>`).join('');
       const stepsHtml = (item.firstSteps || []).map(s => `<li>${esc(s)}</li>`).join('');
+      const imgSrc = SYMPTOM_IMAGE_MAP[item.id] || '';
+      const iconImg = imgSrc
+        ? `<img class="nb-sg-icon-img" src="${esc(imgSrc)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none';this.parentElement.classList.remove('has-img')">`
+        : '';
+      const detailImg = (expanded && imgSrc)
+        ? `<img class="nb-sg-detail-img" src="${esc(imgSrc)}" alt="${esc(item.title)} illustration" loading="lazy" decoding="async" onerror="this.remove()">`
+        : '';
       return `
         <article class="nb-sg-card${expanded ? ' is-expanded' : ''}" data-symptom-id="${esc(item.id)}" data-category="${esc(item.category)}" data-severity="${esc(item.severity)}">
           <button type="button" class="nb-sg-card-head" data-action="toggle-card" data-id="${esc(item.id)}" aria-expanded="${expanded ? 'true' : 'false'}">
-            <span class="nb-sg-icon" aria-hidden="true">${esc(item.icon)}</span>
+            <span class="nb-sg-icon${iconImg ? ' has-img' : ''}" aria-hidden="true"><span class="nb-sg-icon-fallback">${esc(item.icon)}</span>${iconImg}</span>
             <div class="nb-sg-card-main">
               <div class="nb-sg-card-title-row">
                 <span class="nb-sg-card-title">${esc(item.title)}</span>
@@ -1071,6 +1135,7 @@
           </button>
           ${expanded ? `
             <div class="nb-sg-details">
+              ${detailImg}
               <div class="nb-sg-sec">
                 <div class="nb-sg-sec-label">${esc(ui.sections.feelsLike)}</div>
                 <div>${esc(item.feelsLike)}</div>
