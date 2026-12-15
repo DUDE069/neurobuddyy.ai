@@ -1138,6 +1138,13 @@ function translateString(raw, lang) {
     var hit2 = PHRASE_MAP[stripped];
     if (hit2 && hit2[lang]) return lead + core.slice(0, core.indexOf(stripped)) + hit2[lang] + trail;
   }
+  /* Symptoms Gallery detail images: alt="<Title> illustration" */
+  var ILL = ' illustration';
+  if (core.endsWith(ILL)) {
+    var pre = norm(core.slice(0, -ILL.length));
+    var hitIll = PHRASE_MAP[pre];
+    if (hitIll && hitIll[lang]) return lead + hitIll[lang] + (lang === 'hi' ? ' चित्रण' : ' চিত্ৰ') + trail;
+  }
   var out = core, changed = false;
   for (var i = 0; i < PHRASE_KEYS_SORTED.length; i++) {
     var en = PHRASE_KEYS_SORTED[i];
@@ -1230,7 +1237,7 @@ function processTextNode(node, lang) {
 }
 function processElementAttrs(el, lang) {
   if (!el || el.nodeType !== 1) return;
-  var attrs = ['placeholder', 'title', 'aria-label'];
+  var attrs = ['placeholder', 'title', 'aria-label', 'alt'];
   var keyed = {
     'placeholder': el.hasAttribute && el.hasAttribute('data-i18n-placeholder'),
     'title': el.hasAttribute && el.hasAttribute('data-i18n-title'),
@@ -1252,7 +1259,7 @@ function phraseTranslateSubtree(root, lang) {
   if (!root || typeof document === 'undefined') return;
   if (root.nodeType === 1) {
     processElementAttrs(root, lang);
-    root.querySelectorAll('[placeholder], [title], [aria-label]').forEach(function (el) { processElementAttrs(el, lang); });
+    root.querySelectorAll('[placeholder], [title], [aria-label], [alt]').forEach(function (el) { processElementAttrs(el, lang); });
   }
   var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: function (node) {
