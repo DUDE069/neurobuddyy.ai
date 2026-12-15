@@ -2263,10 +2263,6 @@ body {
     font-size: 0.76rem;
   }
 }
-  color: #ffffff;
-  border-color: #3b82f6;
-  box-shadow: 0 2px 10px rgba(59, 130, 246, 0.4);
-}
 
 /* Chat Input Capsule - Unified Geometry & Cohesive Aesthetics */
 .search-bar {
@@ -3407,6 +3403,251 @@ body {
 
 .official-close-btn:hover {
   background: #1d4ed8 !important;
+}
+
+/* ── About Us (Official Center, Tab 1) theme-adaptive styling ──
+   Fix: the pane previously used hardcoded inline light-mode hex colors
+   while the only dark rule targeted the empty legacy #aboutModal, so
+   text/backgrounds never flipped with toggleTheme()'s data-theme on
+   <html>. Inline colors are now gone from the pane; these classes use
+   the --nb-* tokens (which flip under [data-theme="dark"]) plus paired
+   --nb-about-* semantic tints defined for both themes. */
+:root {
+  --nb-about-emerald-bg: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+  --nb-about-emerald-heading: #065f46;
+  --nb-about-emerald-text: #064e3b;
+  --nb-about-blue-bg: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  --nb-about-blue-heading: #1e40af;
+  --nb-about-blue-text: #1e3a8a;
+  --nb-about-amber-bg: #fef3c7;
+  --nb-about-amber-heading: #92400e;
+  --nb-about-amber-text: #78350f;
+  --nb-about-violet-bg: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%);
+  --nb-about-violet-heading: #5b21b6;
+  --nb-about-violet-text: #4c1d95;
+  --nb-about-red-bg: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+  --nb-about-red-heading: #991b1b;
+  --nb-about-red-text: #7f1d1d;
+  --nb-about-team-bg: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  --nb-about-dev-pill-bg: #2563eb;
+  --nb-about-dev-pill-text: #ffffff;
+  --nb-about-res-pill-bg: #065f46;
+  --nb-about-res-pill-text: #ffffff;
+}
+[data-theme="dark"] {
+  --nb-about-emerald-bg: linear-gradient(135deg, rgba(6, 95, 70, 0.38) 0%, rgba(4, 80, 55, 0.30) 100%);
+  --nb-about-emerald-heading: #6ee7b7;
+  --nb-about-emerald-text: #a7f3d0;
+  --nb-about-blue-bg: linear-gradient(135deg, rgba(30, 64, 175, 0.38) 0%, rgba(29, 78, 216, 0.24) 100%);
+  --nb-about-blue-heading: #93c5fd;
+  --nb-about-blue-text: #bfdbfe;
+  --nb-about-amber-bg: rgba(146, 64, 14, 0.32);
+  --nb-about-amber-heading: #fcd34d;
+  --nb-about-amber-text: #fde68a;
+  --nb-about-violet-bg: linear-gradient(135deg, rgba(76, 29, 149, 0.42) 0%, rgba(91, 33, 182, 0.28) 100%);
+  --nb-about-violet-heading: #c4b5fd;
+  --nb-about-violet-text: #ddd6fe;
+  --nb-about-red-bg: linear-gradient(135deg, rgba(153, 27, 27, 0.34) 0%, rgba(127, 29, 29, 0.26) 100%);
+  --nb-about-red-heading: #fca5a5;
+  --nb-about-red-text: #fecaca;
+  --nb-about-team-bg: linear-gradient(135deg, rgba(146, 64, 14, 0.34) 0%, rgba(120, 53, 15, 0.26) 100%);
+  --nb-about-dev-pill-bg: #60a5fa;
+  --nb-about-dev-pill-text: #0a0e1a;
+  --nb-about-res-pill-bg: #6ee7b7;
+  --nb-about-res-pill-text: #0a0e1a;
+}
+.nb-about-heading {
+  color: var(--nb-accent);
+  margin: 0 0 12px 0;
+  font-size: 1.3rem;
+  border-bottom: 3px solid var(--nb-accent);
+  padding-bottom: 8px;
+}
+.nb-about-body {
+  color: var(--nb-text-secondary);
+  font-size: 0.96rem;
+  line-height: 1.8;
+  margin: 0;
+  text-align: justify;
+}
+.nb-about-body strong {
+  color: var(--nb-text-primary);
+}
+.nb-about-highlight {
+  background: var(--nb-accent-light);
+  color: var(--nb-text-primary);
+  padding: 0 4px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+.nb-about-card {
+  background: var(--nb-about-card-bg);
+  padding: 18px;
+  border-radius: 12px;
+  margin-bottom: 14px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.nb-about-card h3 {
+  color: var(--nb-about-card-heading);
+  margin: 0 0 8px 0;
+  font-size: 1.12rem;
+}
+.nb-about-card p {
+  color: var(--nb-about-card-text);
+  margin: 4px 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+.nb-about-card ul,
+.nb-about-card ol {
+  color: var(--nb-about-card-text);
+  margin: 6px 0;
+  padding-left: 20px;
+  line-height: 1.6;
+  font-size: 0.92rem;
+}
+.nb-about-card li {
+  color: var(--nb-about-card-text);
+}
+.nb-about-card strong {
+  color: var(--nb-about-card-heading);
+}
+.nb-about-card--emerald {
+  --nb-about-card-bg: var(--nb-about-emerald-bg);
+  --nb-about-card-heading: var(--nb-about-emerald-heading);
+  --nb-about-card-text: var(--nb-about-emerald-text);
+  border-left: 5px solid #10b981;
+}
+.nb-about-card--blue {
+  --nb-about-card-bg: var(--nb-about-blue-bg);
+  --nb-about-card-heading: var(--nb-about-blue-heading);
+  --nb-about-card-text: var(--nb-about-blue-text);
+  border-left: 5px solid #2563eb;
+}
+.nb-about-card--amber {
+  --nb-about-card-bg: var(--nb-about-amber-bg);
+  --nb-about-card-heading: var(--nb-about-amber-heading);
+  --nb-about-card-text: var(--nb-about-amber-text);
+  border-left: 5px solid #f59e0b;
+}
+.nb-about-card--violet {
+  --nb-about-card-bg: var(--nb-about-violet-bg);
+  --nb-about-card-heading: var(--nb-about-violet-heading);
+  --nb-about-card-text: var(--nb-about-violet-text);
+}
+.nb-about-card--red {
+  --nb-about-card-bg: var(--nb-about-red-bg);
+  --nb-about-card-heading: var(--nb-about-red-heading);
+  --nb-about-card-text: var(--nb-about-red-text);
+  border-left: 5px solid #dc2626;
+}
+.nb-about-card--neutral {
+  --nb-about-card-bg: var(--nb-bg-tertiary);
+  --nb-about-card-heading: var(--nb-text-primary);
+  --nb-about-card-text: var(--nb-text-secondary);
+  border: 1px solid var(--nb-border-strong);
+  padding: 20px;
+}
+.nb-about-card--neutral h3 {
+  font-size: 1.05rem;
+}
+.nb-about-card--neutral ol {
+  line-height: 1.7;
+  margin: 0 0 18px 0;
+}
+.nb-about-card--neutral ol:last-child {
+  margin-bottom: 0;
+}
+.nb-about-card--neutral li {
+  margin: 5px 0;
+}
+.nb-about-link {
+  color: var(--nb-about-card-heading, var(--nb-accent));
+  font-weight: 700;
+  text-decoration: underline;
+}
+.nb-about-support-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
+}
+.nb-about-support-card {
+  background: var(--nb-about-card-bg);
+  padding: 18px;
+  border-radius: 12px;
+  text-align: center;
+  box-sizing: border-box;
+  min-width: 0;
+  border-left: none;
+}
+.nb-about-support-note {
+  color: var(--nb-about-card-text);
+  font-weight: 700;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.nb-about-support-card h3,
+.nb-about-support-card h4 {
+  color: var(--nb-about-card-heading);
+  margin: 0 0 6px 0;
+  font-size: 1rem;
+}
+.nb-about-support-card p {
+  color: var(--nb-about-card-text);
+  margin: 0 0 8px 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.nb-about-support-card .nb-about-link {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.nb-about-support-card--team {
+  --nb-about-card-bg: var(--nb-about-team-bg);
+  --nb-about-card-heading: var(--nb-about-amber-heading);
+  --nb-about-card-text: var(--nb-about-amber-text);
+}
+.nb-about-team {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.nb-about-team-member {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.nb-about-team-name {
+  color: var(--nb-text-primary);
+  font-weight: 700;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+.nb-about-role-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: var(--nb-about-pill-bg);
+  color: var(--nb-about-pill-text);
+  white-space: nowrap;
+}
+.nb-about-role-pill--dev {
+  --nb-about-pill-bg: var(--nb-about-dev-pill-bg);
+  --nb-about-pill-text: var(--nb-about-dev-pill-text);
+}
+.nb-about-role-pill--res {
+  --nb-about-pill-bg: var(--nb-about-res-pill-bg);
+  --nb-about-pill-text: var(--nb-about-res-pill-text);
 }
 
 /* Accessibility: Respect prefers-reduced-motion */
@@ -9813,22 +10054,22 @@ async function requestResetCode() {
       <div id="officialPane-about" class="official-tab-pane active">
         <!-- 1. What is NEUROBUDDYY.AI -->
         <section style="margin-bottom: 28px;">
-          <h2 style="color: #2563eb; margin: 0 0 12px 0; font-size: 1.3rem; border-bottom: 3px solid #e0f2fe; padding-bottom: 8px;">1️⃣ What is NEUROBUDDYY.AI?</h2>
-          <p style="font-size: 0.96rem; line-height: 1.8; color: #374151; margin: 0; text-align: justify;">
-            NEUROBUDDYY.AI is an educational prototype and brain-health awareness platform designed to help users explore general neurological wellness information, find nearby hospitals, and test peer-to-peer consultation demos. It does <strong>not</strong> provide medical diagnosis, clinical screening, or guaranteed automated hospital dispatch.
+          <h2 class="nb-about-heading">1️⃣ What is NEUROBUDDYY.AI?</h2>
+          <p class="nb-about-body">
+            NEUROBUDDYY.AI is an <span class="nb-about-highlight">educational prototype and brain-health awareness platform</span> designed to help users explore general neurological wellness information, find nearby hospitals, and test peer-to-peer consultation demos. It does <strong>not</strong> provide medical diagnosis, clinical screening, or guaranteed automated hospital dispatch.
           </p>
         </section>
-        
+
         <!-- 2. Two Modes Section -->
         <section style="margin-bottom: 28px;">
-          <h2 style="color: #2563eb; margin: 0 0 16px 0; font-size: 1.3rem; border-bottom: 3px solid #e0f2fe; padding-bottom: 8px;">2️⃣ Two Modes of Operation</h2>
-          
+          <h2 class="nb-about-heading">2️⃣ Two Modes of Operation</h2>
+
           <!-- Patient Mode -->
-          <div style="background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); padding: 18px; border-radius: 12px; margin-bottom: 14px; border-left: 5px solid #10b981;">
-            <h3 style="color: #065f46; margin: 0 0 8px 0; font-size: 1.12rem;">👤 Patient Mode (Default)</h3>
-            <p style="color: #064e3b; margin: 4px 0; font-size: 0.92rem;"><strong>For:</strong> General users seeking medical information</p>
-            <p style="color: #064e3b; margin: 6px 0 4px 0; font-size: 0.92rem;"><strong>Features:</strong></p>
-            <ul style="color: #064e3b; margin: 6px 0; padding-left: 20px; line-height: 1.6; font-size: 0.92rem;">
+          <div class="nb-about-card nb-about-card--emerald">
+            <h3>👤 Patient Mode (Default)</h3>
+            <p><strong>For:</strong> General users seeking medical information</p>
+            <p><strong>Features:</strong></p>
+            <ul>
               <li>AI-powered chatbot for instant health queries</li>
               <li>Smart suggestion system for accurate questions</li>
               <li>Chat history with cross-device sync</li>
@@ -9838,14 +10079,14 @@ async function requestResetCode() {
               <li>Location-based hospital finder</li>
             </ul>
           </div>
-          
+
           <!-- Doctor Mode -->
-          <div style="background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); padding: 18px; border-radius: 12px; border-left: 5px solid #2563eb;">
-            <h3 style="color: #1e40af; margin: 0 0 8px 0; font-size: 1.12rem;">👨‍⚕️ Doctor Mode (Professional)</h3>
-            <p style="color: #1e3a8a; margin: 4px 0; font-size: 0.92rem;"><strong>For:</strong> Clinician demonstration accounts &amp; live WebRTC testing</p>
-            <p style="color: #1e3a8a; margin: 6px 0 4px 0; font-size: 0.92rem;"><strong>Important Notice:</strong> Unverified accounts are explicitly labeled <strong>Demo / Test Clinician (Unverified)</strong> until administrative verification exists.</p>
-            <p style="color: #1e3a8a; margin: 6px 0 4px 0; font-size: 0.92rem;"><strong>Features:</strong></p>
-            <ul style="color: #1e3a8a; margin: 6px 0; padding-left: 20px; line-height: 1.6; font-size: 0.92rem;">
+          <div class="nb-about-card nb-about-card--blue" style="margin-bottom: 0;">
+            <h3>👨‍⚕️ Doctor Mode (Professional)</h3>
+            <p><strong>For:</strong> Clinician demonstration accounts &amp; live WebRTC testing</p>
+            <p><strong>Important Notice:</strong> Unverified accounts are explicitly labeled <strong>Demo / Test Clinician (Unverified)</strong> until administrative verification exists.</p>
+            <p><strong>Features:</strong></p>
+            <ul>
               <li>Professional dashboard with patient management</li>
               <li>Real-time status control (Available/Engaged/Offline)</li>
               <li>Receive patient consultation requests</li>
@@ -9854,71 +10095,80 @@ async function requestResetCode() {
               <li>Secure Firebase authentication</li>
             </ul>
           </div>
-          
-          <div style="background: #fef3c7; padding: 14px; border-radius: 10px; margin-top: 14px; border-left: 5px solid #f59e0b;">
-            <p style="margin: 0; color: #92400e; font-size: 0.92rem; line-height: 1.6;"><strong>💡 Mode Selection:</strong> You can switch modes anytime by logging in through Settings → Login or selecting your role.</p>
+
+          <div class="nb-about-card nb-about-card--amber" style="margin-top: 14px; margin-bottom: 0;">
+            <p style="margin: 0;"><strong>💡 Mode Selection:</strong> You can switch modes anytime by logging in through Settings → Login or selecting your role.</p>
           </div>
         </section>
-        
+
         <!-- 3. How to Use Section -->
         <section style="margin-bottom: 28px;">
-          <h2 style="color: #2563eb; margin: 0 0 16px 0; font-size: 1.3rem; border-bottom: 3px solid #e0f2fe; padding-bottom: 8px;">3️⃣ How to Use NEUROBUDDYY.AI</h2>
-          
-          <div style="background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0;">
-            <h3 style="color: #1f2937; margin: 0 0 8px 0; font-size: 1.05rem;">For Patients:</h3>
-            <ol style="color: #4b5563; line-height: 1.7; padding-left: 20px; font-size: 0.92rem; margin: 0 0 18px 0;">
-              <li style="margin: 5px 0;"><strong>Ask Questions:</strong> Type symptoms in chat or use suggested prompts for instant guidance.</li>
-              <li style="margin: 5px 0;"><strong>View History:</strong> Click "📜 Chat History" to view or resume previous conversations.</li>
-              <li style="margin: 5px 0;"><strong>Browse Gallery:</strong> Click "🖼️ Symptoms Gallery" to view visual guides of neurological symptoms.</li>
-              <li style="margin: 5px 0;"><strong>Set Location:</strong> Configure your nearest hospital in the right sidebar for emergency alerts.</li>
-              <li style="margin: 5px 0;"><strong>Connect to Doctors:</strong> Click "👨‍⚕️ Connect to Doctors" to see available professionals and initiate consultations.</li>
-              <li style="margin: 5px 0;"><strong>Emergency:</strong> Press the red "🚨 Emergency SOS" button to send instant SOS to your configured hospital.</li>
+          <h2 class="nb-about-heading">3️⃣ How to Use NEUROBUDDYY.AI</h2>
+
+          <div class="nb-about-card nb-about-card--neutral">
+            <h3>For Patients:</h3>
+            <ol>
+              <li><strong>Ask Questions:</strong> Type symptoms in chat or use suggested prompts for instant guidance.</li>
+              <li><strong>View History:</strong> Click "📜 Chat History" to view or resume previous conversations.</li>
+              <li><strong>Browse Gallery:</strong> Click "🖼️ Symptoms Gallery" to view visual guides of neurological symptoms.</li>
+              <li><strong>Set Location:</strong> Configure your nearest hospital in the right sidebar for emergency alerts.</li>
+              <li><strong>Connect to Doctors:</strong> Click "👨‍⚕️ Connect to Doctors" to see available professionals and initiate consultations.</li>
+              <li><strong>Emergency:</strong> Press the red "🚨 Emergency SOS" button to send instant SOS to your configured hospital.</li>
             </ol>
-            
-            <h3 style="color: #1f2937; margin: 0 0 8px 0; font-size: 1.05rem;">For Doctors:</h3>
-            <ol style="color: #4b5563; line-height: 1.7; padding-left: 20px; font-size: 0.92rem; margin: 0;">
-              <li style="margin: 5px 0;"><strong>Register:</strong> Register with your valid medical license and credentials.</li>
-              <li style="margin: 5px 0;"><strong>Login:</strong> Access your dashboard via Settings → Login.</li>
-              <li style="margin: 5px 0;"><strong>Update Status:</strong> Set your availability (Available/Engaged/Offline) so patients know when you're ready to consult.</li>
-              <li style="margin: 5px 0;"><strong>Receive Consultations:</strong> Patients can see you in the "Connect to Doctors" list and initiate calls.</li>
+
+            <h3>For Doctors:</h3>
+            <ol>
+              <li><strong>Register:</strong> Register with your valid medical license and credentials.</li>
+              <li><strong>Login:</strong> Access your dashboard via Settings → Login.</li>
+              <li><strong>Update Status:</strong> Set your availability (Available/Engaged/Offline) so patients know when you're ready to consult.</li>
+              <li><strong>Receive Consultations:</strong> Patients can see you in the "Connect to Doctors" list and initiate calls.</li>
             </ol>
           </div>
         </section>
-        
+
         <!-- 4. Important Disclaimer -->
         <section style="margin-bottom: 28px;">
-          <div style="background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); padding: 18px; border-radius: 12px; border-left: 5px solid #dc2626;">
-            <h3 style="color: #991b1b; margin: 0 0 6px 0; font-size: 1.12rem;">⚠️ Important Disclaimer</h3>
-            <p style="color: #7f1d1d; margin: 0; line-height: 1.7; font-size: 0.92rem;">
-              NEUROBUDDYY.AI is an informational tool and <strong>NOT a replacement for professional medical advice, diagnosis, or treatment</strong>. Always consult with qualified healthcare providers for medical concerns. In case of emergency, call your local emergency services (<strong><a href="tel:108" style="color:#991b1b;text-decoration:underline;">108</a> / <a href="tel:112" style="color:#991b1b;text-decoration:underline;">112</a></strong>) immediately.
+          <div class="nb-about-card nb-about-card--red" style="margin-bottom: 0;">
+            <h3>⚠️ Important Disclaimer</h3>
+            <p style="margin: 0; line-height: 1.7;">
+              NEUROBUDDYY.AI is an informational tool and <strong>NOT a replacement for professional medical advice, diagnosis, or treatment</strong>. Always consult with qualified healthcare providers for medical concerns. In case of emergency, call your local emergency services (<strong><a href="tel:108" class="nb-about-link">108</a> / <a href="tel:112" class="nb-about-link">112</a></strong>) immediately.
             </p>
           </div>
         </section>
-        
+
         <!-- 5. Support & Contact -->
         <section style="margin-bottom: 10px;">
-          <h2 style="color: #2563eb; margin: 0 0 16px 0; font-size: 1.3rem; border-bottom: 3px solid #e0f2fe; padding-bottom: 8px;">4️⃣ Support & Contact</h2>
-          
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
+          <h2 class="nb-about-heading">4️⃣ Support & Contact</h2>
+
+          <div class="nb-about-support-grid">
             <!-- Email Support -->
-            <div style="background: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%); padding: 18px; border-radius: 12px; text-align: center;">
+            <div class="nb-about-support-card nb-about-card--violet">
               <div style="font-size: 2.2rem; margin-bottom: 6px;">✉️</div>
-              <h3 style="color: #5b21b6; margin: 0 0 6px 0; font-size: 1rem;">Email Support</h3>
-              <a href="mailto:neurobuddyyai@gmail.com" style="color: #6d28d9; text-decoration: none; font-weight: bold; font-size: 0.9rem;">neurobuddyyai@gmail.com</a>
+              <h3>Email Support</h3>
+              <a href="mailto:neurobuddyyai@gmail.com" class="nb-about-link">neurobuddyyai@gmail.com</a>
             </div>
-            
+
             <!-- Phone Support -->
-            <div style="background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); padding: 18px; border-radius: 12px; text-align: center;">
+            <div class="nb-about-support-card nb-about-card--emerald">
               <div style="font-size: 2.2rem; margin-bottom: 6px;">☎️</div>
-              <h3 style="color: #065f46; margin: 0 0 6px 0; font-size: 1rem;">Phone Support</h3>
-              <span style="color: #047857; font-weight: bold; font-size: 0.88rem;">(Currently unavailable — please use email)</span>
+              <h3>Phone Support</h3>
+              <span class="nb-about-support-note">(Currently unavailable — please use email)</span>
             </div>
-            
-            <!-- Developers -->
-            <div style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); padding: 18px; border-radius: 12px; text-align: center;">
+
+            <!-- Project Team -->
+            <div class="nb-about-support-card nb-about-support-card--team">
               <div style="font-size: 2.2rem; margin-bottom: 6px;">🖥️</div>
-              <h3 style="color: #92400e; margin: 0 0 6px 0; font-size: 1rem;">Developers</h3>
-              <p style="color: #b91c1c; margin: 0; font-weight: bold; font-size: 0.9rem;">ARIYAN ABEDIN & JYOTISHMAN SHIVAM</p>
+              <h3>Project Team</h3>
+              <div class="nb-about-team">
+                <div class="nb-about-team-member">
+                  <span class="nb-about-team-name">Ariyan Abedin</span>
+                  <span class="nb-about-role-pill nb-about-role-pill--dev">Developer</span>
+                </div>
+                <div class="nb-about-team-member">
+                  <span class="nb-about-team-name">Jyotishman Shivam</span>
+                  <span class="nb-about-role-pill nb-about-role-pill--res">Researcher</span>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -10077,11 +10327,20 @@ async function requestResetCode() {
             <div style="font-size: 1rem; font-weight: bold; color: #dc2626;">📞 Dial <a href="tel:108" style="color:#dc2626;text-decoration:underline;">108</a> / <a href="tel:112" style="color:#dc2626;text-decoration:underline;">112</a> (India)</div>
           </div>
 
-          <div style="background: #fefce8; padding: 16px; border-radius: 12px; border: 1px solid #fef08a;">
+          <div class="nb-about-support-card nb-about-support-card--team">
             <div style="font-size: 1.8rem; margin-bottom: 6px;">💻</div>
-            <h4 style="margin: 0 0 4px 0; color: #854d0e; font-size: 1rem;">Developers</h4>
-            <p style="margin: 0 0 8px 0; font-size: 0.88rem; color: #713f12;">Platform architecture & engineering:</p>
-            <div style="font-size: 0.9rem; font-weight: bold; color: #ca8a04;">Ariyan Abedin & Jyotishman Shivam</div>
+            <h4>Developers</h4>
+            <p>Platform architecture & engineering:</p>
+            <div class="nb-about-team">
+              <div class="nb-about-team-member">
+                <span class="nb-about-team-name">Ariyan Abedin</span>
+                <span class="nb-about-role-pill nb-about-role-pill--dev">Developer</span>
+              </div>
+              <div class="nb-about-team-member">
+                <span class="nb-about-team-name">Jyotishman Shivam</span>
+                <span class="nb-about-role-pill nb-about-role-pill--res">Researcher</span>
+              </div>
+            </div>
           </div>
         </div>
 
