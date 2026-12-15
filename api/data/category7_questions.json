@@ -1,0 +1,58 @@
+{
+  "questions": [
+    {
+      "id": 14591,
+      "question": "I'm feeling so lonely lately",
+      "answer": "Loneliness can feel incredibly heavy, like being alone in a crowd. It's completely valid to feel this way, and recognizing it is the first step toward feeling better. You're not alone in feeling this way, and there are small steps you can take to reconnect with yourself and others.",
+      "category": "personal_lonely"
+    },
+    {
+      "id": 14592,
+      "question": "I've been feeling really sad and down",
+      "answer": "Sadness is one of the most human experiences we have. When it lingers, it can feel like it will never lift, but emotions are temporary even when they don't feel that way in the moment. Be gentle with yourself today.",
+      "category": "personal_feeling_low"
+    },
+    {
+      "id": 14593,
+      "question": "I feel numb, like nothing matters anymore",
+      "answer": "Feeling numb is your mind's way of protecting you from overwhelming feelings. It's a common response to stress or trauma, and it doesn't mean something is 'wrong' with you — it means you're surviving as best you can. Healing comes in small, gentle waves.",
+      "category": "personal_emotional_numbness"
+    },
+    {
+      "id": 14594,
+      "question": "I'm exhausted all the time, even after resting",
+      "answer": "Constant exhaustion can be physical and emotional. When your battery feels permanently drained, it's not just 'laziness' — it's a signal that your mind and body need care, rest, and possibly support. You deserve to feel revitalized.",
+      "category": "personal_exhausted"
+    },
+    {
+      "id": 14595,
+      "question": "I'm so anxious, my heart races and I can't calm down",
+      "answer": "Anxiety can feel like a body alarm that won't turn off. It's not 'all in your head' — it's a real physiological response. The fact that you're recognizing it is powerful. There are breathable ways to gently lower that alarm.",
+      "category": "personal_mild_anxiety"
+    },
+    {
+      "id": 14596,
+      "question": "I'm bored out of my mind, nothing to do, feel restless",
+      "answer": "That restless, bored feeling where time drags and your mind keeps circling with nothing to chew on is genuinely draining. You don't need a big reason to want something more interesting — sometimes just a change of pace or a quick chat can break the loop. Want to talk about what would make this feeling lift, or brainstorm a small way to redirect your attention right now?",
+      "category": "personal_bored_chat"
+    },
+    {
+      "id": 14597,
+      "question": "I'm feeling stressed and overwhelmed, my thoughts are racing",
+      "answer": "When everything feels like it's pulling at once and your mind won't stop racing, it's easy to feel swamped even if others seem to have it together. You don't have to power through alone — small pauses, one thing at a time, can help. Is there one thing right now that's weighing most heavily, or would you just like to vent and get it off your chest?",
+      "category": "personal_overwhelmed"
+    },
+    {
+      "id": 14598,
+      "question": "I feel frustrated and nobody seems to understand me",
+      "answer": "Feeling frustrated and unseen really stings, especially when you're trying your best. You deserve to be heard and taken seriously. I'm here with full attention — what's been happening that's made you feel this way? Want to vent freely, or practice how to express it clearly to someone else?",
+      "category": "personal_unheard"
+    },
+    {
+      "id": 14599,
+      "question": "I'm having thoughts about hurting myself or ending it all",
+      "answer": "🛑 CRISIS INTENT: If you're having thoughts of self-harm or suicide, please know that your life has value and there is support available. You don't have to carry this alone. Reach out to one of these resources immediately:\n\n• **India**: Call Tele-MANAS at 14416 (24/7, free, English/Hindi/Assamese) or 1-800-891-4416, or call emergency services at 112 / 108. For confidential listening, text HOME to 741741 (Crisis Text Line) or call 988 (US/Canada).\n• **Assam & Northeast India**: Tele-MANAS at 14416 (24/7, free, supports Assamese) is the national mental health helpline; for emergencies call 112 / 108.\n• **International**: Text HOME to 741741 (Crisis Text Line) or call 988 (US/Canada)\n\nYou are important, and there are people who want to support you through this. Please reach out to a crisis line, a trusted person, or go to the nearest emergency room. Your life matters.",
+      "category": "urgent_severe_hopelessness"
+    }
+  ]
+}

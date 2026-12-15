@@ -39,7 +39,7 @@
     import { getFirestore, collection, addDoc, getDocs, getDoc, setDoc, query, where, updateDoc, doc, serverTimestamp, orderBy, limit, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
     // ✅ Firebase Authentication — includes GoogleAuthProvider for one-click Google Sign-In
-    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, updatePassword, EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, deleteUser, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, updatePassword, EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, deleteUser, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
     // Your Firebase configuration
     const firebaseConfig = {
       apiKey: "AIzaSyDnsuheauVnhqUcIhCyEXCNSNBdS1PQkII",
@@ -62,7 +62,7 @@
     window.authFunctions = {
       createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged,
       sendPasswordResetEmail, updatePassword, EmailAuthProvider, reauthenticateWithCredential,
-      reauthenticateWithPopup, deleteUser, GoogleAuthProvider, signInWithPopup
+      reauthenticateWithPopup, deleteUser, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult
     };
 
     console.log("✅ Firebase initialized successfully! GoogleAuthProvider ready.");
@@ -4363,7 +4363,7 @@ body {
         <div class="form-group">
           <label data-i18n="label_password">Password</label>
           <input type="password" id="patientLoginPassword" placeholder="Enter your password" required>
-          <p style="text-align: right; margin-top: -10px; margin-bottom: 15px;">
+          <p style="display: flex; justify-content: flex-end; margin-top: 8px; margin-bottom: 15px;">
             <a href="#" onclick="showPatientPasswordReset(); event.preventDefault();" style="color: #2563eb; font-size: 0.9rem; text-decoration: none; font-weight: 600;" data-i18n="forgot_password">
               Forgot Password?
             </a>
@@ -4389,7 +4389,19 @@ body {
     <div id="patientRegisterForm" style="display: none;">
       <h2>Patient Registration</h2>
       <p style="color: #666; margin-bottom: 20px;">Create your account</p>
-      
+
+      <!-- Google Sign-Up (pulls name/email from Google profile; age collected after sign-in) -->
+      <button class="btn-google" onclick="signInWithGoogle('patient')" id="googlePatientRegisterBtn" type="button" style="margin-top: 8px; width: 100%;">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.35-8.16 2.35-6.26 0-11.57-4.22-15.89-10.11l-7.98 6.19C7.94 35.58 15.3 48 24 48z"/>
+        </svg>
+        <span data-i18n="google_signin">Continue with Google</span>
+      </button>
+      <div class="auth-divider">or register with email</div>
+
       <form onsubmit="registerPatient(event)">
         <div class="form-group">
           <label>Full Name</label>
@@ -4419,7 +4431,7 @@ body {
         </div>
         
         <div class="form-buttons">
-          <button type="submit" class="btn-submit">
+          <button type="submit" class="btn-submit" id="patientRegisterSubmitBtn">
             <span id="patientRegBtnText">Register</span>
             <span id="patientRegBtnLoader" style="display: none;">Processing...</span>
           </button>
@@ -4443,7 +4455,10 @@ body {
         <input type="email" id="patientResetEmail" placeholder="you@example.com">
       </div>
       
-      <button class="btn-submit" onclick="sendPatientPasswordReset()">Send Reset Link</button>
+      <button class="btn-submit" id="patientResetSubmitBtn" onclick="sendPatientPasswordReset()">
+        <span id="patientResetBtnText">Send Reset Link</span>
+        <span id="patientResetBtnLoader" style="display: none;">Sending...</span>
+      </button>
       
       <p class="form-footer">
         <a href="#" onclick="showPatientLogin(); event.preventDefault();">Back to Login</a>
@@ -4506,7 +4521,7 @@ body {
       </div>
       
       <div class="form-buttons">
-        <button type="submit" class="btn-submit">
+        <button type="submit" class="btn-submit" id="doctorRegisterSubmitBtn">
           <span id="regBtnText">Register</span>
           <span id="regBtnLoader" style="display: none;">⏳ Processing...</span>
         </button>
@@ -4538,8 +4553,8 @@ body {
         <input type="password" id="loginPassword" placeholder="Enter your password" required>
 
         <!-- Forgot password link (keep only this one) -->
-        <p style="text-align: right; margin-top: -10px; margin-bottom: 15px;">
-          <a href="#" onclick="showPasswordReset(); event.preventDefault();" 
+        <p style="display: flex; justify-content: flex-end; margin-top: 8px; margin-bottom: 15px;">
+          <a href="#" onclick="showPasswordReset(); event.preventDefault();"
              style="color: #2563eb; font-size: 0.9rem; text-decoration: none; font-weight: 600;">
            🔴 Forgot Password?
           </a>
@@ -4547,7 +4562,7 @@ body {
       </div>
       
       <div class="form-buttons">
-        <button type="submit" class="btn-submit">
+        <button type="submit" class="btn-submit" id="doctorLoginSubmitBtn">
           <span id="loginBtnText">Login</span>
           <span id="loginBtnLoader" style="display: none;">⏳ Logging in...</span>
         </button>
@@ -4578,8 +4593,9 @@ body {
     </div>
     
     <div class="form-buttons">
-      <button class="btn-submit" onclick="requestResetCode()">
-        Send Reset Link
+      <button class="btn-submit" id="doctorResetSubmitBtn" onclick="requestResetCode()">
+        <span id="doctorResetBtnText">Send Reset Link</span>
+        <span id="doctorResetBtnLoader" style="display: none;">Sending...</span>
       </button>
       <button class="btn-cancel" onclick="closePasswordReset()">
         Cancel
@@ -6645,6 +6661,30 @@ async function handleSupportSubmit() {
       createdAt: serverTimestamp()
     });
 
+    // Also deliver via the backend Support Desk endpoint (email + audit log).
+    // Fire-and-forget: the Firestore ticket above is already the durable copy.
+    try {
+      const apiBase = (typeof BACKEND_URL === 'string' && BACKEND_URL) ? BACKEND_URL : '';
+      const supCtrl = ('AbortController' in window) ? new AbortController() : null;
+      const supTimer = supCtrl ? setTimeout(() => supCtrl.abort(), 8000) : null;
+      const supResp = await fetch(apiBase + '/api/support-message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name || user.displayName || 'User',
+          email: email,
+          category: (document.getElementById('supportCategoryInput')?.value || 'General'),
+          message: msg,
+          appVersion: window.NB_APP_VERSION || 'unknown'
+        }),
+        signal: supCtrl ? supCtrl.signal : undefined
+      });
+      if (supTimer) clearTimeout(supTimer);
+      if (!supResp.ok) throw new Error('HTTP ' + supResp.status);
+    } catch (supErr) {
+      console.warn('[Support] Backend delivery deferred (ticket already saved):', supErr && supErr.message);
+    }
+
     if (notice) {
       notice.textContent = '✅ Support ticket saved to Firebase. Follow-ups also work via neurobuddyyai@gmail.com.';
       notice.style.display = 'inline';
@@ -6655,9 +6695,58 @@ async function handleSupportSubmit() {
     }
   } catch (err) {
     console.error('[Support] Failed to save support ticket:', err);
-    showAppNotification('Could not save support ticket. Please email neurobuddyyai@gmail.com directly.', 'error');
+    // Offline queue: persist locally and auto-retry when back online (see nbFlushSupportQueue).
+    try {
+      const queued = JSON.parse(localStorage.getItem('support_tickets') || '[]');
+      queued.push({
+        name: name || 'User', email: email, message: msg,
+        category: (document.getElementById('supportCategoryInput')?.value || 'General'),
+        appVersion: window.NB_APP_VERSION || 'unknown',
+        queuedAt: new Date().toISOString()
+      });
+      localStorage.setItem('support_tickets', JSON.stringify(queued));
+      showAppNotification('You appear to be offline — your message was queued on this device and will send automatically when you reconnect.', 'warning');
+      if (notice) {
+        notice.textContent = '📴 Saved offline on this device. It will send automatically when you reconnect.';
+        notice.style.display = 'inline';
+        setTimeout(() => { notice.style.display = 'none'; }, 6000);
+      }
+    } catch (queueErr) {
+      showAppNotification('Could not save support ticket. Please email neurobuddyyai@gmail.com directly.', 'error');
+    }
   }
 }
+
+// ── Offline Support Queue Auto-Retry ──────────────────────────────────────
+// Flushes tickets queued in localStorage ('support_tickets') to the backend
+// Support Desk endpoint on page load and whenever connectivity returns.
+async function nbFlushSupportQueue() {
+  let queued = [];
+  try { queued = JSON.parse(localStorage.getItem('support_tickets') || '[]'); } catch (_) { return; }
+  if (!Array.isArray(queued) || queued.length === 0) return;
+  const apiBase = (typeof BACKEND_URL === 'string' && BACKEND_URL) ? BACKEND_URL : '';
+  const remaining = [];
+  for (const ticket of queued) {
+    try {
+      const ctrl = ('AbortController' in window) ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+      const resp = await fetch(apiBase + '/api/support-message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ticket),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      console.log('[Support] Retried and delivered queued support ticket');
+    } catch (flushErr) {
+      remaining.push(ticket);
+    }
+  }
+  try { localStorage.setItem('support_tickets', JSON.stringify(remaining)); } catch (_) {}
+}
+window.addEventListener('online', () => { nbFlushSupportQueue(); });
+window.addEventListener('load', () => { setTimeout(nbFlushSupportQueue, 2000); });
 
 
 // =============================================
@@ -6986,6 +7075,165 @@ function closePatientAuth() {
   document.getElementById('patientAuthModal').style.display = 'none';
 }
 
+// ── Styled dialog helpers (replace native alert/prompt/confirm in auth flows) ──
+function _nbDialogShell() {
+  const old = document.getElementById('nbDialogModal');
+  if (old) old.remove();
+  const modal = document.createElement('div');
+  modal.id = 'nbDialogModal';
+  modal.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,0.5);z-index:10000;padding:16px;box-sizing:border-box;';
+  const panel = document.createElement('div');
+  panel.style.cssText = 'background:#fff;color:#0f172a;border-radius:12px;padding:24px;width:100%;max-width:400px;box-shadow:0 8px 32px rgba(0,0,0,0.25);font-family:inherit;box-sizing:border-box;';
+  modal.appendChild(panel);
+  document.body.appendChild(modal);
+  return { modal, panel };
+}
+function nbAlert(message) {
+  return new Promise((resolve) => {
+    const { modal, panel } = _nbDialogShell();
+    const p = document.createElement('p');
+    p.style.cssText = 'margin:0 0 20px;font-size:1rem;line-height:1.5;white-space:pre-line;';
+    p.textContent = String(message || '');
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:flex-end;';
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.textContent = 'OK';
+    ok.style.cssText = 'min-height:44px;padding:10px 22px;background:#2563eb;color:#fff;border:none;border-radius:8px;font-size:0.95rem;cursor:pointer;font-family:inherit;';
+    const done = () => { modal.remove(); document.removeEventListener('keydown', onKey); resolve(); };
+    const onKey = (e) => { if (e.key === 'Enter' || e.key === 'Escape') done(); };
+    ok.onclick = done;
+    document.addEventListener('keydown', onKey);
+    row.appendChild(ok);
+    panel.appendChild(p);
+    panel.appendChild(row);
+    setTimeout(() => ok.focus(), 50);
+  });
+}
+function nbConfirm(message) {
+  return new Promise((resolve) => {
+    const { modal, panel } = _nbDialogShell();
+    const p = document.createElement('p');
+    p.style.cssText = 'margin:0 0 20px;font-size:1rem;line-height:1.5;white-space:pre-line;';
+    p.textContent = String(message || '');
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'Cancel';
+    cancel.style.cssText = 'min-height:44px;padding:10px 18px;background:#e2e8f0;color:#0f172a;border:none;border-radius:8px;font-size:0.95rem;cursor:pointer;font-family:inherit;';
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.textContent = 'OK';
+    ok.style.cssText = 'min-height:44px;padding:10px 22px;background:#2563eb;color:#fff;border:none;border-radius:8px;font-size:0.95rem;cursor:pointer;font-family:inherit;';
+    const done = (v) => { modal.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const onKey = (e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+    cancel.onclick = () => done(false);
+    ok.onclick = () => done(true);
+    document.addEventListener('keydown', onKey);
+    row.appendChild(cancel);
+    row.appendChild(ok);
+    panel.appendChild(p);
+    panel.appendChild(row);
+    setTimeout(() => ok.focus(), 50);
+  });
+}
+function nbPrompt(message, defaultValue, options) {
+  const type = (options && options.type === 'password') ? 'password' : 'text';
+  return new Promise((resolve) => {
+    const { modal, panel } = _nbDialogShell();
+    const p = document.createElement('p');
+    p.style.cssText = 'margin:0 0 14px;font-size:1rem;line-height:1.5;white-space:pre-line;';
+    p.textContent = String(message || '');
+    const input = document.createElement('input');
+    input.type = type;
+    input.id = 'nbPromptInput';
+    input.autocomplete = type === 'password' ? 'current-password' : 'off';
+    input.value = (type === 'password' || defaultValue == null) ? '' : String(defaultValue);
+    input.style.cssText = 'width:100%;min-height:44px;padding:10px;border:2px solid #cbd5e1;border-radius:8px;font-size:1rem;font-family:inherit;box-sizing:border-box;margin-bottom:12px;';
+    const hint = document.createElement('p');
+    hint.style.cssText = 'display:none;margin:0 0 12px;font-size:0.85rem;color:#dc2626;';
+    hint.textContent = 'Please enter a value.';
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'Cancel';
+    cancel.style.cssText = 'min-height:44px;padding:10px 18px;background:#e2e8f0;color:#0f172a;border:none;border-radius:8px;font-size:0.95rem;cursor:pointer;font-family:inherit;';
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.textContent = 'OK';
+    ok.style.cssText = 'min-height:44px;padding:10px 22px;background:#2563eb;color:#fff;border:none;border-radius:8px;font-size:0.95rem;cursor:pointer;font-family:inherit;';
+    const done = (v) => { modal.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const submit = () => {
+      const raw = input.value;
+      const value = (type === 'password') ? raw : raw.trim();
+      if (!value) { hint.style.display = 'block'; input.focus(); return; }
+      done(value);
+    };
+    const onKey = (e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') done(null); };
+    cancel.onclick = () => done(null);
+    ok.onclick = submit;
+    document.addEventListener('keydown', onKey);
+    row.appendChild(cancel);
+    row.appendChild(ok);
+    panel.appendChild(p);
+    panel.appendChild(input);
+    panel.appendChild(hint);
+    panel.appendChild(row);
+    setTimeout(() => { input.focus(); if (type !== 'password') input.select(); }, 50);
+  });
+}
+async function promptForAge(displayName) {
+  for (;;) {
+    const value = await nbPrompt('Welcome, ' + (displayName || 'User') + '!\n\nPlease enter your age (1-120) to complete your patient profile.');
+    if (value === null) return null;
+    const age = parseInt(value, 10);
+    if (!isNaN(age) && age >= 1 && age <= 120) return age;
+    await nbAlert('Please enter a valid age between 1 and 120.');
+  }
+}
+async function _nbChangePassword() {
+  const auth = window.firebaseAuth;
+  const user = auth && auth.currentUser;
+  if (!user) { await nbAlert('Please login first to change your password.'); return; }
+  const providers = (user.providerData || []).map((p) => p && p.providerId);
+  if (!providers.includes('password')) {
+    await nbAlert('Password change is only available for email and password accounts. You signed in with a different method (for example Google), so there is no account password to change.');
+    return;
+  }
+  const currentPassword = await nbPrompt('Enter your current password:', '', { type: 'password' });
+  if (currentPassword === null) return;
+  const newPassword = await nbPrompt('Enter your new password (minimum 6 characters):', '', { type: 'password' });
+  if (newPassword === null) return;
+  if (newPassword.length < 6) { await nbAlert('Your new password must be at least 6 characters.'); return; }
+  if (newPassword === currentPassword) { await nbAlert('Your new password must be different from your current password.'); return; }
+  try {
+    const { EmailAuthProvider, reauthenticateWithCredential, updatePassword } = window.authFunctions;
+    const credential = EmailAuthProvider.credential(user.email, currentPassword);
+    await reauthenticateWithCredential(user, credential);
+    await updatePassword(user, newPassword);
+    await nbAlert('Your password has been changed successfully.');
+  } catch (error) {
+    console.error('Password change error:', error);
+    if (error && (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential')) {
+      await nbAlert('Your current password is incorrect. Please try again.');
+    } else if (error && error.code === 'auth/requires-recent-login') {
+      await nbAlert('For your security, please logout and login again, then try changing your password.');
+    } else if (error && (error.code === 'auth/weak-password' || error.code === 'auth/invalid-password')) {
+      await nbAlert('Your new password is too weak. Please choose a stronger password.');
+    } else {
+      await nbAlert('Failed to change password. Please try again.');
+    }
+  }
+}
+async function changePatientPassword() { return _nbChangePassword(); }
+async function changeDoctorPassword() { return _nbChangePassword(); }
+function handleChangePasswordClick() {
+  if (localStorage.getItem('userMode') === 'doctor') { changeDoctorPassword(); }
+  else { changePatientPassword(); }
+}
+
 function showPatientLogin() {
   document.getElementById('patientLoginForm').style.display = 'block';
   document.getElementById('patientRegisterForm').style.display = 'none';
@@ -7002,6 +7250,9 @@ function showPatientPasswordReset() {
   document.getElementById('patientLoginForm').style.display = 'none';
   document.getElementById('patientRegisterForm').style.display = 'none';
   document.getElementById('patientPasswordResetForm').style.display = 'block';
+  const loginEmail = document.getElementById('patientLoginEmail');
+  const resetEmail = document.getElementById('patientResetEmail');
+  if (loginEmail && resetEmail && loginEmail.value.trim()) resetEmail.value = loginEmail.value.trim();
 }
 
 // ✅ PATIENT REGISTRATION
@@ -7018,8 +7269,14 @@ async function registerPatient(event) {
     showAppNotification('Please review and accept the prototype notice and Privacy Policy consent before registering.', 'warning');
     return;
   }
-  
+  if (isNaN(age) || age < 1 || age > 120) {
+    showAppNotification('Please enter a valid age between 1 and 120.', 'warning');
+    return;
+  }
+
   // Show loading
+  const regSubmitBtn = document.getElementById('patientRegisterSubmitBtn');
+  if (regSubmitBtn) regSubmitBtn.disabled = true;
   document.getElementById('patientRegBtnText').style.display = 'none';
   document.getElementById('patientRegBtnLoader').style.display = 'inline';
   
@@ -7058,15 +7315,19 @@ async function registerPatient(event) {
     
     if (error.code === 'auth/email-already-in-use') {
       showAppNotification('This email is already registered. Please login instead.', 'warning');
+    } else if (error.code === 'auth/account-exists-with-different-credential') {
+      showAppNotification('An account already exists with this email using a different sign-in method. Please login with that method first.', 'warning');
     } else if (error.code === 'auth/weak-password') {
       showAppNotification('Password should be at least 6 characters.', 'warning');
     } else {
-      showAppNotification('Registration failed: ' + error.message, 'error');
+      showAppNotification('Registration failed. Please try again.', 'error');
     }
   } finally {
     // Hide loading
     document.getElementById('patientRegBtnText').style.display = 'inline';
     document.getElementById('patientRegBtnLoader').style.display = 'none';
+    const regSubmitBtn = document.getElementById('patientRegisterSubmitBtn');
+    if (regSubmitBtn) regSubmitBtn.disabled = false;
   }
 }
 
@@ -7081,9 +7342,11 @@ async function loginPatient(event) {
   const password = document.getElementById('patientLoginPassword').value;
   
   // Show loading
+  const loginSubmitBtn = document.getElementById('patientLoginSubmitBtn');
+  if (loginSubmitBtn) loginSubmitBtn.disabled = true;
   document.getElementById('patientLoginBtnText').style.display = 'none';
   document.getElementById('patientLoginBtnLoader').style.display = 'inline';
-  
+
   try {
     const { signInWithEmailAndPassword } = window.authFunctions;
     const userCredential = await signInWithEmailAndPassword(window.firebaseAuth, email, password);
@@ -7096,24 +7359,28 @@ async function loginPatient(event) {
     
     // ✅ Wait a bit then show message and initialize
     setTimeout(() => {
-      alert('Welcome back!');
+      showAppNotification('Welcome back!', 'success');
       // Don't call initializePatientMode here - auth state listener will handle it
     }, 300);
-    
+
   } catch (error) {
     console.error('❌ Login error:', error);
-    
+
     if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
-      alert('Invalid email or password.');
+      await nbAlert('Invalid email or password.');
     } else if (error.code === 'auth/invalid-credential') {
-      alert('Invalid credentials. Please check your email and password.');
+      await nbAlert('Invalid credentials. Please check your email and password.');
+    } else if (error.code === 'auth/account-exists-with-different-credential') {
+      await nbAlert('An account already exists with this email using a different sign-in method. Please login with that method instead.');
     } else {
-      alert('Login failed: ' + error.message);
+      await nbAlert('Login failed. Please try again.');
     }
   } finally {
     // Hide loading
     document.getElementById('patientLoginBtnText').style.display = 'inline';
     document.getElementById('patientLoginBtnLoader').style.display = 'none';
+    const loginSubmitBtn = document.getElementById('patientLoginSubmitBtn');
+    if (loginSubmitBtn) loginSubmitBtn.disabled = false;
   }
 }
 
@@ -7121,47 +7388,57 @@ async function loginPatient(event) {
 // ✅ SEND PASSWORD RESET EMAIL
 async function sendPatientPasswordReset() {
   const email = document.getElementById('patientResetEmail').value.trim();
-  
+
   if (!email) {
-    alert('Please enter your email address.');
+    await nbAlert('Please enter your email address.');
     return;
   }
-  
+
+  const btn = document.getElementById('patientResetSubmitBtn');
+  const txt = document.getElementById('patientResetBtnText');
+  const loader = document.getElementById('patientResetBtnLoader');
+  if (btn) btn.disabled = true;
+  if (txt) txt.style.display = 'none';
+  if (loader) loader.style.display = 'inline';
   try {
     const { sendPasswordResetEmail } = window.authFunctions;
     await sendPasswordResetEmail(window.firebaseAuth, email);
-    
-    alert('✅ Password reset email sent! Check your inbox.');
+
+    await nbAlert('Password reset email sent! Check your inbox.');
     showPatientLogin();
-    
+
   } catch (error) {
     console.error('❗ Password reset error:', error);
-    
+
     if (error.code === 'auth/user-not-found') {
-      alert('❗ No account found with this email.');
+      await nbAlert('No account found with this email.');
     } else {
-      alert('❗ Failed to send reset email: ' + error.message);
+      await nbAlert('Failed to send reset email. Please try again.');
     }
+  } finally {
+    if (btn) btn.disabled = false;
+    if (txt) txt.style.display = 'inline';
+    if (loader) loader.style.display = 'none';
   }
 }
 
 // ✅ PATIENT LOGOUT
 async function logoutPatient() {
-  if (!confirm('Are you sure you want to logout?')) return;
-  
+  if (!(await nbConfirm('Are you sure you want to logout?'))) return;
+
   try {
     const { signOut } = window.authFunctions;
     await signOut(window.firebaseAuth);
-    
+
     console.log('✅ Patient logged out');
-    alert('✅ Logged out successfully.');
-    
+    await nbAlert('Logged out successfully.');
+
     // Reload page
     location.reload();
-    
+
   } catch (error) {
     console.error('❗ Logout error:', error);
-    alert('❗ Logout failed: ' + error.message);
+    await nbAlert('Logout failed. Please try again.');
   }
 }
 
@@ -8983,6 +9260,9 @@ function showPasswordReset() {
   if (modal) modal.style.display = 'flex';
   const step1 = document.getElementById('resetStep1');
   if (step1) step1.style.display = 'block';
+  const loginEmail = document.getElementById('loginEmail');
+  const resetEmail = document.getElementById('resetEmail');
+  if (loginEmail && resetEmail && loginEmail.value.trim()) resetEmail.value = loginEmail.value.trim();
 }
 
 // Close password reset modal
@@ -8996,37 +9276,47 @@ function closePasswordReset() {
 // ✅ SEND PASSWORD RESET EMAIL (FIREBASE AUTH)
 async function requestResetCode() {
   const email = document.getElementById('resetEmail').value.trim();
-  
+
   if (!email) {
-    alert('❗ Please enter your email address.');
+    await nbAlert('Please enter your email address.');
     return;
   }
-  
+
+  const btn = document.getElementById('doctorResetSubmitBtn');
+  const txt = document.getElementById('doctorResetBtnText');
+  const loader = document.getElementById('doctorResetBtnLoader');
+  if (btn) btn.disabled = true;
+  if (txt) txt.style.display = 'none';
+  if (loader) loader.style.display = 'inline';
   try {
     // ✅ Use Firebase Auth to send password reset email
     const { sendPasswordResetEmail } = window.authFunctions;
     await sendPasswordResetEmail(window.firebaseAuth, email);
-    
-    alert('✅ Password Reset Email Sent!\n\nPlease check your email inbox and click the reset link.\n\nAfter resetting your password, return here to login with your new password.');
-    
+
+    await nbAlert('Password Reset Email Sent!\n\nPlease check your email inbox and click the reset link.\n\nAfter resetting your password, return here to login with your new password.');
+
     console.log('✅ Password reset email sent to:', email);
-    
+
     // Close modal and show login
     closePasswordReset();
     showDoctorLogin();
-    
+
   } catch (error) {
     console.error('❗ Password reset error:', error);
-    
+
     if (error.code === 'auth/user-not-found') {
-      alert('❗ No doctor account found with this email.\n\nPlease check your email or register a new account.');
+      await nbAlert('No doctor account found with this email.\n\nPlease check your email or register a new account.');
     } else if (error.code === 'auth/invalid-email') {
-      alert('❗ Invalid email address format.');
+      await nbAlert('Invalid email address format.');
     } else if (error.code === 'auth/too-many-requests') {
-      alert('❗ Too many reset attempts. Please wait a few minutes and try again.');
+      await nbAlert('Too many reset attempts. Please wait a few minutes and try again.');
     } else {
-      alert('❗ Failed to send reset email: ' + error.message);
+      await nbAlert('Failed to send reset email. Please try again.');
     }
+  } finally {
+    if (btn) btn.disabled = false;
+    if (txt) txt.style.display = 'inline';
+    if (loader) loader.style.display = 'none';
   }
 }
 
@@ -9130,6 +9420,11 @@ async function requestResetCode() {
             <!-- 7. MY PROFILE -->
             <li id="myProfileBtn" onclick="openUserProfile()" style="display: none; font-size: 0.9rem; color: #2563eb; font-weight: bold; border-top: 1px solid #e2e8f0; margin-top: 6px; padding-top: 8px;" data-i18n="menu_profile" role="button" tabindex="0">
               👤 My Profile
+            </li>
+
+            <!-- CHANGE PASSWORD (authenticated email/password users only; shown when logged in) -->
+            <li id="changePasswordBtn" onclick="handleChangePasswordClick(); event.preventDefault();" style="display: none; font-size: 0.9rem; color: #2563eb; font-weight: bold; border-top: 1px solid #e2e8f0; margin-top: 6px; padding-top: 8px;" data-i18n="menu_change_password" role="button" tabindex="0">
+              🔑 Change Password
             </li>
             
             <!-- 8. LOGIN / LOGOUT -->
@@ -10812,6 +11107,40 @@ function toggleMicrophone() {
   }
   window.formatBotMarkdown = formatBotMarkdown;
 
+  // ── Category7 Well-Being Follow-Up Chips ────────────────────────────────
+  // Gentle next-step suggestions shown after a Tier 1 local well-being reply.
+  function nbShowWellbeingFollowUps(category) {
+    const followUps = {
+      personal_lonely: ['I feel lonely even around people', 'How can I meet new people?', 'Just talk with me for a while'],
+      personal_feeling_low: ['I have been sad for weeks', 'What helps when you feel low?', 'Just listen to me'],
+      personal_emotional_numbness: ['I feel empty inside', 'Why do I feel numb?', 'Just talk with me'],
+      personal_exhausted: ['I am tired all the time', 'How do I rest properly?', 'I need a slow breathing reset'],
+      personal_mild_anxiety: ['My heart is racing', 'Guide me through breathing', 'Help me calm down'],
+      personal_bored_chat: ['I am bored, let us chat', 'Tell me something interesting', 'Suggest a small activity'],
+      personal_overwhelmed: ['I feel overwhelmed', 'My thoughts will not stop racing', 'Help me slow down'],
+      personal_unheard: ['Nobody understands me', 'I just need to vent', 'Help me explain how I feel']
+    };
+    const suggestions = followUps[category];
+    if (!suggestions || !chatWindow) return;
+    const wrap = document.createElement("div");
+    wrap.className = "bot-msg suggestion-box";
+    wrap.style.cssText = "margin-top:8px; padding:10px; display:flex; flex-wrap:wrap; gap:6px;";
+    suggestions.forEach(function(sug) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.textContent = sug;
+      chip.style.cssText = "display:inline-flex; align-items:center; min-height:44px; padding:8px 14px; background:#fff; border:1px solid #2563eb; color:#2563eb; border-radius:99px; font-size:0.85rem; cursor:pointer;";
+      chip.onclick = function() {
+        userInputField.value = sug;
+        wrap.remove();
+        sendMessage();
+      };
+      wrap.appendChild(chip);
+    });
+    chatWindow.appendChild(wrap);
+  }
+  window.nbShowWellbeingFollowUps = nbShowWellbeingFollowUps;
+
   async function sendMessage() {
     if (window._isSendingMessage) {
       console.warn('[Chat] Debounced duplicate send submission.');
@@ -10869,6 +11198,35 @@ function toggleMicrophone() {
       chatWindow.scrollTop = chatWindow.scrollHeight;
       window._isSendingMessage = false;
       return;
+    }
+
+    // ── Tier 1 Local Category7 Matcher (Personal & Emotional Well-Being) ────
+    // Runs before LoopTriage/backend: crisis phrasing matches at confidence 1.0
+    // inside the matcher (crisis-first), so severe distress never falls through
+    // to casual flows. Confidence >= 0.70 → instant offline reply (sub-10ms);
+    // below threshold → fall through to LoopTriage + /api/chat (30s abort there).
+    try {
+      const cat7Matcher = window.category7Matcher;
+      if (cat7Matcher && typeof cat7Matcher.match === 'function') {
+        const cat7Result = cat7Matcher.match(userText);
+        if (cat7Result && cat7Result.confidence >= 0.70 && cat7Result.bestMatch) {
+          const cat7Msg = document.createElement("div");
+          cat7Msg.className = "bot-msg";
+          const cat7Answer = cat7Result.bestMatch.answer || '';
+          cat7Msg.innerHTML = (typeof formatBotMarkdown === 'function')
+            ? formatBotMarkdown(cat7Answer)
+            : cat7Answer.replace(/\n/g, '<br>');
+          chatWindow.appendChild(cat7Msg);
+          if (typeof nbShowWellbeingFollowUps === 'function') {
+            nbShowWellbeingFollowUps(cat7Result.bestMatch.category);
+          }
+          chatWindow.scrollTop = chatWindow.scrollHeight;
+          window._isSendingMessage = false;
+          return;
+        }
+      }
+    } catch (cat7Err) {
+      console.warn('[Category7] Tier 1 local match failed, falling through to backend:', cat7Err && cat7Err.message);
     }
 
     if (window.LoopTriage && typeof window.LoopTriage.onChatSubmit === 'function') {
@@ -12357,11 +12715,13 @@ async function registerDoctor(event) {
   const license = document.getElementById('docLicense').value.trim();
   const docConsent = document.getElementById('doctorConsentCheckbox');
   if (docConsent && !docConsent.checked) {
-    alert('Please confirm the prototype clinician disclosure and Privacy Policy checkbox.');
+    await nbAlert('Please confirm the prototype clinician disclosure and Privacy Policy checkbox.');
     return;
   }
-  
+
   // Show loading
+  const docRegBtn = document.getElementById('doctorRegisterSubmitBtn');
+  if (docRegBtn) docRegBtn.disabled = true;
   document.getElementById('regBtnText').style.display = 'none';
   document.getElementById('regBtnLoader').style.display = 'inline';
   
@@ -12389,7 +12749,7 @@ async function registerDoctor(event) {
     });
     
     console.log('✅ Doctor registered:', user.uid);
-    alert('✅ Registration successful! You are now logged in (Demo / Test Clinician).');
+    showAppNotification('Registration successful! You are now logged in (Demo / Test Clinician).', 'success');
     
     // Save session and initialize
     const doctorData = {
@@ -12416,16 +12776,20 @@ async function registerDoctor(event) {
     console.error('❗ Registration error:', error);
     
     if (error.code === 'auth/email-already-in-use') {
-      alert('❗ This email is already registered. Please login instead.');
+      await nbAlert('This email is already registered. Please login instead.');
+    } else if (error.code === 'auth/account-exists-with-different-credential') {
+      await nbAlert('An account already exists with this email using a different sign-in method. Please login with that method first.');
     } else if (error.code === 'auth/weak-password') {
-      alert('❗ Password should be at least 6 characters.');
+      await nbAlert('Password should be at least 6 characters.');
     } else {
-      alert('❗ Registration failed: ' + error.message);
+      await nbAlert('Registration failed. Please try again.');
     }
   } finally {
     // Hide loading
     document.getElementById('regBtnText').style.display = 'inline';
     document.getElementById('regBtnLoader').style.display = 'none';
+    const docRegBtn = document.getElementById('doctorRegisterSubmitBtn');
+    if (docRegBtn) docRegBtn.disabled = false;
   }
 }
 
@@ -12438,9 +12802,11 @@ async function loginDoctor(event) {
   const password = document.getElementById('loginPassword').value;
   
   // Show loading
+  const docLoginBtn = document.getElementById('doctorLoginSubmitBtn');
+  if (docLoginBtn) docLoginBtn.disabled = true;
   document.getElementById('loginBtnText').style.display = 'none';
   document.getElementById('loginBtnLoader').style.display = 'inline';
-  
+
   try {
     // ✅ Sign in with Firebase Auth
     const { signInWithEmailAndPassword } = window.authFunctions;
@@ -12451,13 +12817,13 @@ async function loginDoctor(event) {
     const doctorData = await getDoctorData(user.uid);
     
     if (!doctorData) {
-      alert('❗ No doctor account found. Please register first.');
+      await nbAlert('No doctor account found. Please register first.');
       await window.authFunctions.signOut(window.firebaseAuth);
       return;
     }
-    
+
    console.log('✅ Doctor logged in:', doctorData.id);
-alert('✅ Welcome back, Dr. ' + doctorData.name + '!');
+showAppNotification('Welcome back, Dr. ' + doctorData.name + '!', 'success');
 
 // ✅ FIX: Save to BOTH localStorage AND sessionStorage with correct keys
 localStorage.setItem('doctorId', doctorData.id);
@@ -12478,16 +12844,20 @@ initializeDoctorMode();
     console.error('❗ Login error:', error);
     
     if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
-      alert('❗ Invalid email or password.');
+      await nbAlert('Invalid email or password.');
     } else if (error.code === 'auth/invalid-credential') {
-      alert('❗ Invalid credentials. Please check your email and password.');
+      await nbAlert('Invalid credentials. Please check your email and password.');
+    } else if (error.code === 'auth/account-exists-with-different-credential') {
+      await nbAlert('An account already exists with this email using a different sign-in method. Please login with that method instead.');
     } else {
-      alert('❗ Login failed: ' + error.message);
+      await nbAlert('Login failed. Please try again.');
     }
   } finally {
     // Hide loading
     document.getElementById('loginBtnText').style.display = 'inline';
     document.getElementById('loginBtnLoader').style.display = 'none';
+    const docLoginBtn = document.getElementById('doctorLoginSubmitBtn');
+    if (docLoginBtn) docLoginBtn.disabled = false;
   }
 }
 
@@ -12942,11 +13312,13 @@ const authCheckInterval = setInterval(() => {
     // Now it is safe to call
     window.authFunctions.onAuthStateChanged(window.firebaseAuth, (user) => {
       const profileBtn = document.getElementById('myProfileBtn');
+      const changePasswordBtn = document.getElementById('changePasswordBtn');
       const authBtn = document.getElementById('authBtn');
-      
+
       if (user) {
         // Logged In
-        if (profileBtn) profileBtn.style.display = 'block'; 
+        if (profileBtn) profileBtn.style.display = 'block';
+        if (changePasswordBtn) changePasswordBtn.style.display = 'block';
         if (authBtn) {
           authBtn.innerHTML = '🚪 Logout';
           authBtn.style.color = '#dc2626';
@@ -12954,6 +13326,7 @@ const authCheckInterval = setInterval(() => {
       } else {
         // Guest
         if (profileBtn) profileBtn.style.display = 'none';
+        if (changePasswordBtn) changePasswordBtn.style.display = 'none';
         if (authBtn) {
           authBtn.innerHTML = '🔐 Login';
           authBtn.style.color = '#333';
@@ -13632,6 +14005,8 @@ window.addEventListener('online', () => {
 // ═══════════════════════════════════════════════════════════
 async function signInWithGoogle(role) {
   console.log(`🔵 Google Sign-In initiated — role: ${role}`);
+  const googleBtns = document.querySelectorAll('.btn-google');
+  googleBtns.forEach((b) => { b.disabled = true; });
 
   try {
     // Wait for Firebase module script to initialize (it's type="module")
@@ -13649,8 +14024,22 @@ async function signInWithGoogle(role) {
     const provider = new GoogleAuthProvider();
     provider.addScope('email');
     provider.addScope('profile');
+    provider.setCustomParameters({ prompt: 'select_account' });
 
-    const result = await signInWithPopup(window.firebaseAuth, provider);
+    let result;
+    try {
+      result = await signInWithPopup(window.firebaseAuth, provider);
+    } catch (popupErr) {
+      // Mobile WebViews / in-app browsers often block popups — fall back to redirect auth.
+      const redirectCodes = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/internal-error'];
+      if (redirectCodes.includes(popupErr.code) && window.authFunctions.signInWithRedirect) {
+        console.warn('[GoogleAuth] Popup unavailable (' + popupErr.code + ') — falling back to redirect flow.');
+        localStorage.setItem('pendingGoogleRole', role === 'doctor' ? 'doctor' : 'patient');
+        await window.authFunctions.signInWithRedirect(window.firebaseAuth, provider);
+        return; // page navigates away; result handled on load via getRedirectResult
+      }
+      throw popupErr;
+    }
     const user   = result.user;
     console.log('✅ Google Sign-In success:', user.displayName, user.email);
 
@@ -13667,12 +14056,15 @@ async function signInWithGoogle(role) {
         const { doc, setDoc, updateDoc, serverTimestamp } = window.firestoreFunctions;
         const owned = await nbFetchOwnedPatientDoc(user.uid);
         if (!owned) {
+          const googleAge = (typeof promptForAge === 'function')
+            ? await promptForAge(user.displayName || (user.email && user.email.split('@')[0]) || 'User')
+            : null;
           await setDoc(doc(window.firebaseDB, 'patients', user.uid), {
             userId: user.uid,
             name: user.displayName || 'Patient',
             email: user.email,
             photoURL: user.photoURL || '',
-            age: '',
+            age: (googleAge === null || googleAge === undefined) ? '' : googleAge,
             role: 'patient',
             registeredAt: serverTimestamp(),
             authProvider: 'google',
@@ -13681,11 +14073,16 @@ async function signInWithGoogle(role) {
           }, { merge: true });
           console.log('✅ New patient profile created (Google) at patients/{uid}');
         } else {
-          await updateDoc(doc(window.firebaseDB, 'patients', owned.id), {
+          const profileUpdate = {
             lastLogin: serverTimestamp(),
             email: user.email,
             name: user.displayName || owned.data.name
-          });
+          };
+          if (!owned.data.age && typeof promptForAge === 'function') {
+            const existingAge = await promptForAge(user.displayName || (user.email && user.email.split('@')[0]) || 'User');
+            if (existingAge !== null && existingAge !== undefined) profileUpdate.age = existingAge;
+          }
+          await updateDoc(doc(window.firebaseDB, 'patients', owned.id), profileUpdate);
           console.log('✅ Existing patient profile updated (Google)');
         }
       } catch(fsErr) {
@@ -13743,14 +14140,108 @@ async function signInWithGoogle(role) {
 
   } catch(error) {
     console.error('❌ Google Sign-In error:', error);
-    if (error.code === 'auth/popup-closed-by-user') return;
+    if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') return;
     if (error.code === 'auth/popup-blocked') {
-      alert('❗ Popup blocked. Please allow popups for this site and try again.');
+      await nbAlert('Popup blocked. Please allow popups for this site and try again.');
       return;
     }
-    alert('❗ Google Sign-In failed: ' + (error.message || 'Unknown error'));
+    if (error.code === 'auth/account-exists-with-different-credential') {
+      await nbAlert('An account already exists with this email using a different sign-in method. Please login with that original method instead.');
+      return;
+    }
+    await nbAlert('Google Sign-In failed. Please try again.');
+  } finally {
+    googleBtns.forEach((b) => { b.disabled = false; });
   }
 }
+
+// ── Google Redirect Auth Result (mobile fallback completion) ─────────────
+// When the popup flow fell back to signInWithRedirect, Firebase returns the
+// user here on page load. Restore the pending role and refresh the session UI.
+(async function handleGoogleRedirectResult() {
+  try {
+    let attempts = 0;
+    while ((!window.authFunctions || !window.authFunctions.getRedirectResult) && attempts < 40) {
+      await new Promise(r => setTimeout(r, 100));
+      attempts++;
+    }
+    if (!window.authFunctions?.getRedirectResult || !window.firebaseAuth) return;
+    const redirect = await window.authFunctions.getRedirectResult(window.firebaseAuth);
+    if (!redirect || !redirect.user) return;
+    const pendingRole = localStorage.getItem('pendingGoogleRole') || 'patient';
+    localStorage.removeItem('pendingGoogleRole');
+    localStorage.setItem('userMode', pendingRole === 'doctor' ? 'doctor' : 'patient');
+    const redirectUser = redirect.user;
+    console.log('✅ Google redirect sign-in completed:', redirectUser.email, 'role:', pendingRole);
+    // Complete the profile for redirect sign-ins (mirrors the popup path):
+    // verify/create patients/{uid} (collecting age for new patients), or doctors/{uid}.
+    if (window.firebaseDB && window.firestoreFunctions) {
+      try {
+        const { doc, setDoc, updateDoc, serverTimestamp } = window.firestoreFunctions;
+        if (pendingRole !== 'doctor') {
+          const owned = (typeof nbFetchOwnedPatientDoc === 'function') ? await nbFetchOwnedPatientDoc(redirectUser.uid) : null;
+          if (!owned) {
+            const redirectAge = (typeof promptForAge === 'function')
+              ? await promptForAge(redirectUser.displayName || (redirectUser.email && redirectUser.email.split('@')[0]) || 'User')
+              : null;
+            await setDoc(doc(window.firebaseDB, 'patients', redirectUser.uid), {
+              userId: redirectUser.uid,
+              name: redirectUser.displayName || 'Patient',
+              email: redirectUser.email,
+              photoURL: redirectUser.photoURL || '',
+              age: (redirectAge === null || redirectAge === undefined) ? '' : redirectAge,
+              role: 'patient',
+              registeredAt: serverTimestamp(),
+              authProvider: 'google',
+              consentVersion: '2026-12-p1',
+              acceptedAt: new Date().toISOString()
+            }, { merge: true });
+          } else {
+            const redirectUpdate = {
+              lastLogin: serverTimestamp(),
+              email: redirectUser.email,
+              name: redirectUser.displayName || owned.data.name
+            };
+            if (!owned.data.age && typeof promptForAge === 'function') {
+              const existingRedirectAge = await promptForAge(redirectUser.displayName || (redirectUser.email && redirectUser.email.split('@')[0]) || 'User');
+              if (existingRedirectAge !== null && existingRedirectAge !== undefined) redirectUpdate.age = existingRedirectAge;
+            }
+            await updateDoc(doc(window.firebaseDB, 'patients', owned.id), redirectUpdate);
+          }
+        } else {
+          const existingDoctor = (typeof getDoctorData === 'function') ? await getDoctorData(redirectUser.uid) : null;
+          if (!existingDoctor) {
+            await setDoc(doc(window.firebaseDB, 'doctors', redirectUser.uid), {
+              userId: redirectUser.uid,
+              name: redirectUser.displayName || 'Demo Clinician',
+              email: redirectUser.email,
+              specialty: 'General',
+              phone: '',
+              license: 'DEMO-GOOGLE',
+              status: 'available',
+              registeredAt: serverTimestamp(),
+              verified: false,
+              role: 'doctor',
+              consentVersion: '2026-12-p1',
+              acceptedAt: new Date().toISOString()
+            }, { merge: true });
+          }
+          localStorage.setItem('doctorId', redirectUser.uid);
+        }
+      } catch (profileErr) {
+        console.warn('[GoogleAuth] Redirect profile completion failed (non-critical):', profileErr && profileErr.message);
+      }
+    }
+    // Reload once so role-gated UI (doctor panel / patient mode) initializes correctly.
+    // getRedirectResult returns null on the next load, so this cannot loop.
+    setTimeout(() => location.reload(), 400);
+  } catch (redirErr) {
+    console.warn('[GoogleAuth] Redirect result handling failed:', redirErr && redirErr.message);
+    if (redirErr && redirErr.code === 'auth/account-exists-with-different-credential' && typeof nbAlert === 'function') {
+      await nbAlert('An account already exists with this email using a different sign-in method. Please login with that original method instead.');
+    }
+  }
+})();
 
 
 // ═══════════════════════════════════════════════════════════
@@ -14656,6 +15147,23 @@ window.toggleHospitalModalMobileSafe = function() {
 };
 
 </script>
+<script>
+  // Tier 1 Local Matcher — Category7 (Personal & Emotional Well-Being) questions, embedded for offline use.
+  // Loads BEFORE category7-matcher.js below so Tier 1 works with zero network dependency.
+  window.category7Questions = [
+    {"id":14591,"question":"I'm feeling so lonely lately","answer":"Loneliness can feel incredibly heavy, like being alone in a crowd. It's completely valid to feel this way, and recognizing it is the first step toward feeling better. You're not alone in feeling this way, and there are small steps you can take to reconnect with yourself and others.","category":"personal_lonely"},
+    {"id":14592,"question":"I've been feeling really sad and down","answer":"Sadness is one of the most human experiences we have. When it lingers, it can feel like it will never lift, but emotions are temporary even when they don't feel that way in the moment. Be gentle with yourself today.","category":"personal_feeling_low"},
+    {"id":14593,"question":"I feel numb, like nothing matters anymore","answer":"Feeling numb is your mind's way of protecting you from overwhelming feelings. It's a common response to stress or trauma, and it doesn't mean something is 'wrong' with you — it means you're surviving as best you can. Healing comes in small, gentle waves.","category":"personal_emotional_numbness"},
+    {"id":14594,"question":"I'm exhausted all the time, even after resting","answer":"Constant exhaustion can be physical and emotional. When your battery feels permanently drained, it's not just 'laziness' — it's a signal that your mind and body need care, rest, and possibly support. You deserve to feel revitalized.","category":"personal_exhausted"},
+    {"id":14595,"question":"I'm so anxious, my heart races and I can't calm down","answer":"Anxiety can feel like a body alarm that won't turn off. It's not 'all in your head' — it's a real physiological response. The fact that you're recognizing it is powerful. There are breathable ways to gently lower that alarm.","category":"personal_mild_anxiety"},
+    {"id":14596,"question":"I'm bored out of my mind, nothing to do, feel restless","answer":"That restless, bored feeling where time drags and your mind keeps circling with nothing to chew on is genuinely draining. You don't need a big reason to want something more interesting — sometimes just a change of pace or a quick chat can break the loop. Want to talk about what would make this feeling lift, or brainstorm a small way to redirect your attention right now?","category":"personal_bored_chat"},
+    {"id":14597,"question":"I'm feeling stressed and overwhelmed, my thoughts are racing","answer":"When everything feels like it's pulling at once and your mind won't stop racing, it's easy to feel swamped even if others seem to have it together. You don't have to power through alone — small pauses, one thing at a time, can help. Is there one thing right now that's weighing most heavily, or would you just like to vent and get it off your chest?","category":"personal_overwhelmed"},
+    {"id":14598,"question":"I feel frustrated and nobody seems to understand me","answer":"Feeling frustrated and unseen really stings, especially when you're trying your best. You deserve to be heard and taken seriously. I'm here with full attention — what's been happening that's made you feel this way? Want to vent freely, or practice how to express it clearly to someone else?","category":"personal_unheard"},
+    {"id":14599,"question":"I'm having thoughts about hurting myself or ending it all","answer":"🛑 CRISIS INTENT: If you're having thoughts of self-harm or suicide, please know that your life has value and there is support available. You don't have to carry this alone. Reach out to one of these resources immediately:\n\n• **India**: Call Tele-MANAS at 14416 (24/7, free, English/Hindi/Assamese) or 1-800-891-4416, or call emergency services at 112 / 108. For confidential listening, text HOME to 741741 (Crisis Text Line) or call 988 (US/Canada).\n• **Assam & Northeast India**: Tele-MANAS at 14416 (24/7, free, supports Assamese) is the national mental health helpline; for emergencies call 112 / 108.\n• **International**: Text HOME to 741741 (Crisis Text Line) or call 988 (US/Canada)\n\nYou are important, and there are people who want to support you through this. Please reach out to a crisis line, a trusted person, or go to the nearest emergency room. Your life matters.","category":"urgent_severe_hopelessness"}
+  ];
+  window.category5Questions = window.category7Questions; // legacy alias
+</script>
+<script src="/js/category7-matcher.js"></script>
 <script src="/js/symptoms_gallery.js"></script>
 <script src="/js/ocr_report.js"></script>
 <script src="/js/loop_triage.js"></script>

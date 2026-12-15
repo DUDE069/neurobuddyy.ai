@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg width="48" height="48" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+  <title>Shortness of Breath</title>
+  <path fill="#64748b" d="M24 2C12.955 2 2 12.955 2 24s10.955 22 24 22S46 35.045 46 24 35.045 2 24 2zm0 28c4.324 0 8-3.308 8-7.336v-6.664C32 8.308 28 5 24 5s-8 3.308-8 7.336v6.664c0 4.028 3.308 7.336 8 7.336zM2 24h4v16H2V24zm22 0h4v16h-4V24zM6 24v12h4V24H6zm14 0v12h6v-6H20V24h6v6zm0-14v6h4v-6H6v-6h4zm16 0v6h4v-6h-4v-6h4z"/>
+  <path fill="#1e293b" d="M24 8c-3.309 0-6 2.69-6 6v8h12V14c0-3.309-2.69-6-6-6zM24 0C11.955 0 2 11.955 2 24s9.955 24 22 24s22-11.955 22-24S36.045 0 24 0z"/>
+</svg>

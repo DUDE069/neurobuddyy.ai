@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg width="48" height="48" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+  <title>Memory Loss</title>
+  <path fill="#64748b" d="M24 2C12.955 2 2 12.955 2 24s10.955 22 24 22S46 35.045 46 24 35.045 2 24 2zm0 28c-4.97 0-9-3.01-9-6.5S19.03 17.5 24 17.5s9 3.03 9 6.5s-4.03 6.5-9 6.5zM24 12a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"/>
+  <path fill="#1e293b" d="M24 20v8h4v4h-4v-4h-4v-4h4V20H24zM12 20v4H8v-4h4zM36 20v4h4v-4h-4z"/>
+</svg>

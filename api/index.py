@@ -572,6 +572,7 @@ def calculate_neuroscore(responses):
 
 GMAIL_SENDER       = os.getenv("GMAIL_SENDER", "")
 GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD", "")
+SUPPORT_RECEIVER_EMAIL = os.getenv("SUPPORT_RECEIVER_EMAIL", "neurobuddyyai@gmail.com")
 FAST2SMS_API_KEY   = os.getenv("FAST2SMS_API_KEY", "")
 ENABLE_SMS         = os.getenv("ENABLE_SMS", "False").lower() == "true"
 
@@ -1549,6 +1550,110 @@ def send_emergency_email(recipient_email, hospital_name, patient_location, conta
         return {'status': 'success'}
     except Exception:
         return {'status': 'failed'}
+
+
+# ========================================
+# SUPPORT MESSAGE — Save & Deliver (Support Desk)
+# ========================================
+@app.route('/api/support-message', methods=['POST'])
+@limiter.limit("10 per hour")
+def support_message():
+    """Receive a Support Desk message, email it to the support inbox when
+    Gmail is configured, and append it to the local JSONL audit log.
+    Never fails hard on email errors — the ticket is still logged."""
+    try:
+        import uuid as _uuid
+
+        data = request.get_json(silent=True) or {}
+
+        def _clean(v, default=''):
+            return str(v or default).strip().replace('\r', '').replace('\n', '')
+
+        name = _clean(data.get('name'), 'Anonymous') or 'Anonymous'
+        email = _clean(data.get('email'))
+        category = _clean(data.get('category'), 'General') or 'General'
+        message = str(data.get('message') or '').strip()
+        app_version = _clean(data.get('appVersion'), 'unknown') or 'unknown'
+        device_id = _clean(data.get('deviceId'))
+
+        if not email or '@' not in email:
+            return jsonify({'success': False, 'error': 'Please enter a valid email address.'}), 400
+        if not message:
+            return jsonify({'success': False, 'error': 'Message body cannot be empty.'}), 400
+        if len(message) > 2000:
+            return jsonify({'success': False, 'error': 'Message is too long (max 2000 characters).'}), 400
+
+        valid_categories = ['Bug Report', 'Account Help', 'Medical Info Feedback', 'General']
+        if category not in valid_categories:
+            category = 'General'
+
+        ticket_id = f"NB-{_uuid.uuid4().hex[:6].upper()}"
+        payload = {
+            'ticketId': ticket_id,
+            'name': name,
+            'email': email,
+            'category': category,
+            'message': message,
+            'appVersion': app_version,
+            'deviceId': device_id,
+            'timestamp': datetime.now(timezone.utc).isoformat(),
+        }
+
+        def _esc(s):
+            return (str(s).replace('&', '&amp;').replace('<', '&lt;')
+                    .replace('>', '&gt;').replace('"', '&quot;'))
+
+        email_result = {'status': 'skipped', 'error': None}
+        if GMAIL_SENDER and GMAIL_APP_PASSWORD:
+            try:
+                msg = MIMEMultipart('alternative')
+                msg['From'] = GMAIL_SENDER
+                msg['To'] = SUPPORT_RECEIVER_EMAIL
+                msg['Reply-To'] = email
+                msg['Subject'] = f'NEUROBUDDYY.AI Support Ticket {ticket_id}: {category}'
+                html_body = f"""
+                <html><body style="font-family: Arial, sans-serif; margin: 20px;">
+                    <h3 style="color: #1e3a8a;">New NEUROBUDDYY.AI Support Ticket</h3>
+                    <p><strong>Ticket ID:</strong> {_esc(ticket_id)}</p>
+                    <p><strong>Category:</strong> {_esc(category)}</p>
+                    <p><strong>Name:</strong> {_esc(name)}</p>
+                    <p><strong>Email:</strong> {_esc(email)}</p>
+                    <p><strong>App Version:</strong> {_esc(app_version)}</p>
+                    <p><strong>Submitted:</strong> {_esc(payload['timestamp'])}</p>
+                    <p><strong>Message:</strong></p>
+                    <p style="white-space: pre-wrap; background: #f8fafc; padding: 12px; border-radius: 8px;">{_esc(message)}</p>
+                    <p style="color: #64748b; font-size: 0.85rem;">Reply directly to this email to respond to the sender.</p>
+                </body></html>
+                """
+                msg.attach(MIMEText(html_body, 'html'))
+                with smtplib.SMTP('smtp.gmail.com', 587, timeout=10) as server:
+                    server.starttls()
+                    server.login(GMAIL_SENDER, GMAIL_APP_PASSWORD)
+                    server.send_message(msg)
+                email_result = {'status': 'success', 'error': None}
+            except Exception as exc:
+                email_result = {'status': 'failed', 'error': str(exc)}
+
+        # Local JSONL audit trail (ephemeral on Render; Firestore tickets are the durable copy)
+        try:
+            log_entry = json.dumps({**payload, 'emailStatus': email_result['status'],
+                                    'emailError': email_result['error']})
+            with open(os.path.join(_REPO_ROOT, 'support_log.jsonl'), 'a', encoding='utf-8') as log_file:
+                log_file.write(log_entry + '\n')
+        except Exception:
+            pass
+
+        return jsonify({
+            'success': True,
+            'ticketId': ticket_id,
+            'message': 'Message received and delivered.',
+            'savedTo': 'smtp' if email_result['status'] == 'success' else 'local-log',
+            'emailStatus': email_result['status'],
+        }), 200
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        return jsonify({'success': False, 'error': 'An unexpected error occurred. Please try again later.'}), 500
 
 
 def build_emergency_sms_text(hospital_name, patient_location, vitals_summary=None):
