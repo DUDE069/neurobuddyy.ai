@@ -7691,9 +7691,7 @@ async function logoutPatient() {
 // DOCTOR CONNECTION CONFIRMATION MODAL
 // ============================================
 function showDoctorConnectionModal(doctor) {
-  const verificationBadge = doctor.verified === true
-    ? '<span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.75rem;font-weight:700;">Verified Clinician</span>'
-    : '<span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:0.75rem;font-weight:700;">Demo / Test Clinician (Unverified)</span>';
+  const verificationBadge = nbDoctorBadgeHtml(doctor);
   const modalHTML = `
     <div id="doctorConnectionModal" class="modal-overlay" style="display: flex;">
       <div class="modal-content" style="max-width: 450px;">
@@ -9096,6 +9094,38 @@ function sendConsultationMessage() {
 // 2. DOCTOR PORTAL FUNCTION (canonical definition below)
 // ============================================
 
+// ── Doctor badge helpers: Official·Owner vs Verified vs Demo ──
+// Owner = real non-seeded account matching the official owner profile
+// (name "Ariyan Abedin" or explicit official/owner flags). Seeded demo
+// accounts (isDemoSeed) and unverified non-owner accounts stay Demo.
+function nbT(key, fallback) {
+  try {
+    const v = window.NBI18n && typeof window.NBI18n.t === 'function' ? window.NBI18n.t(key) : null;
+    return (v && v !== key) ? v : fallback;
+  } catch (_) { return fallback; }
+}
+window.nbT = nbT;
+function nbIsOfficialOwnerDoctor(d) {
+  if (!d || typeof d !== 'object') return false;
+  if (d.isDemoSeed === true || d.isDemo === true || d.demoMode === true) return false;
+  if (d.official === true || d.isOfficial === true || d.owner === true || d.isOwner === true) return true;
+  return String(d.name || '').trim().toLowerCase() === 'ariyan abedin';
+}
+window.nbIsOfficialOwnerDoctor = nbIsOfficialOwnerDoctor;
+function nbDoctorBadgeHtml(doctor, small) {
+  const pad = small ? '1px 6px' : '2px 8px';
+  const fs = small ? '0.68rem' : '0.75rem';
+  const base = 'display:inline-block;margin-left:4px;padding:' + pad + ';border-radius:999px;font-size:' + fs + ';font-weight:700;';
+  if (nbIsOfficialOwnerDoctor(doctor)) {
+    return '<span style="' + base + 'background:#2563eb;color:#ffffff;">' + nbT('doctor_badge_official', 'Official · Owner') + '</span>';
+  }
+  if (doctor && doctor.verified === true) {
+    return '<span style="' + base + 'background:#dcfce7;color:#166534;">' + nbT('doctor_badge_verified', 'Verified Clinician') + '</span>';
+  }
+  return '<span style="' + base + 'background:#fef3c7;color:#92400e;">' + nbT('doctor_badge_demo', 'Demo · Test Clinician') + '</span>';
+}
+window.nbDoctorBadgeHtml = nbDoctorBadgeHtml;
+
 // ============================================
 // DOCTOR CONNECTION CONFIRMATION MODAL (FIXED)
 // ============================================
@@ -9109,21 +9139,40 @@ function showDoctorConnectionModal(doctor) {
   modalDiv.id = 'doctorConnectionModal';
   modalDiv.className = 'modal-overlay';
   modalDiv.style.display = 'flex';
-  
+
+  const _isDemoDoc = !nbIsOfficialOwnerDoctor(doctor) && !(doctor && doctor.verified === true);
+  const _isGuest = !(window.firebaseAuth && window.firebaseAuth.currentUser);
+  window._nbConsultDoctor = doctor;
+  const _stepsHtml = `
+      <div class="nb-consult-steps">
+        <div class="nb-consult-steps-title">${nbT('consult_steps_title', 'Consultation Steps')}</div>
+        <ol>
+          <li>${nbT('consult_step1', 'Step 1: Review the doctor details and prepare your symptoms')}</li>
+          <li>${_isGuest ? nbT('consult_step2_guest', 'Step 2: Sign in to consult this doctor') : nbT('consult_step2_signed_in', 'Step 2: You are signed in — continue to connect')}</li>
+          <li>${nbT('consult_step3', 'Step 3: Send the consultation request / connect directly')}</li>
+        </ol>
+      </div>
+      ${_isDemoDoc
+        ? `<div class="nb-consult-notice nb-consult-notice--demo">${nbT('consult_demo_notice', 'This is a demonstration profile and is not available for real consultations.')}</div>`
+        : (_isGuest
+          ? `<div class="nb-consult-notice nb-consult-notice--guest">${nbT('consult_guest_notice', 'You are browsing as a guest. Sign in to send a consultation request.')}<br><button type="button" class="nb-back-btn" id="connSignInBtn">${nbT('btn_signin_to_consult', 'Sign In to Consult')}</button></div>`
+          : '')}`;
+
   // Set innerHTML
   modalDiv.innerHTML = `
     <div class="modal-content" style="max-width: 450px;">
-      <button class="modal-close" id="closeConnModalBtn">❌</button>
-      
+      <button type="button" class="nb-back-btn" id="backConnBtn" data-i18n-aria="back_to_doctors" data-i18n-title="back_to_doctors" aria-label="Back to Doctors" title="Back to Doctors">${nbT('btn_back_short', '← Back')}</button>
+      <button class="modal-close" id="closeConnModalBtn" data-i18n-aria="generic_close" data-i18n-title="generic_close" aria-label="Close" title="Close">❌</button>
+
       <div style="text-align: center; padding: 20px 0;">
         <div style="font-size: 4rem; margin-bottom: 15px;">👨‍⚕️</div>
-        <h2 style="color: #2563eb; margin: 0 0 10px 0;">Connect to Doctor?</h2>
+        <h2 style="color: #2563eb; margin: 0 0 10px 0;">${nbT('doctor_details_title', 'Doctor Details')}</h2>
       </div>
       
       <div style="background: #f9fafb; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
         <div style="margin-bottom: 15px;">
           <p style="font-size: 0.85rem; color: #666; margin: 0 0 5px 0;">Clinician Name</p>
-          <p style="font-size: 1.1rem; font-weight: bold; color: #333; margin: 0;">${sanitizeHTML(doctor.name || 'Unknown')} ${doctor.verified === true ? '<span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.75rem;font-weight:700;">Verified Clinician</span>' : '<span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:0.75rem;font-weight:700;">Demo / Test Clinician (Unverified)</span>'}</p>
+          <p style="font-size: 1.1rem; font-weight: bold; color: #333; margin: 0;">${sanitizeHTML(doctor.name || 'Unknown')} ${nbDoctorBadgeHtml(doctor)}</p>
         </div>
         
         <div style="margin-bottom: 15px;">
@@ -9144,15 +9193,17 @@ function showDoctorConnectionModal(doctor) {
         </div>
       </div>
       
+      ${_stepsHtml}
+
       ${getDoctorWarningMessage(doctor.status)}
-      
+
       <div style="display: flex; gap: 10px;">
-        <button id="cancelConnBtn" 
+        <button id="cancelConnBtn"
                 style="flex: 1; padding: 14px; background: #6b7280; color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer;">
           Cancel
         </button>
-        <button id="confirmConnBtn" 
-                style="flex: 1; padding: 14px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer;">
+        <button id="confirmConnBtn"
+                style="flex: 1; padding: 14px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer;${_isDemoDoc ? 'display:none;' : ''}">
           🔗 Connect Now
         </button>
       </div>
@@ -9165,6 +9216,13 @@ function showDoctorConnectionModal(doctor) {
   // ✅ ATTACH EVENT LISTENERS (NOT INLINE ONCLICK)
   document.getElementById('closeConnModalBtn').onclick = closeDoctorConnectionModal;
   document.getElementById('cancelConnBtn').onclick = closeDoctorConnectionModal;
+  const _backBtn = document.getElementById('backConnBtn');
+  if (_backBtn) _backBtn.onclick = closeDoctorConnectionModal;
+  const _signInBtn = document.getElementById('connSignInBtn');
+  if (_signInBtn) _signInBtn.onclick = function() {
+    closeDoctorConnectionModal();
+    if (typeof showPatientLogin === 'function') showPatientLogin();
+  };
   document.getElementById('confirmConnBtn').onclick = function() {
     confirmDoctorConnection(doctor.id, doctor.name, doctor.specialty, doctor.userId || doctor.id);
   };
@@ -9435,9 +9493,7 @@ function displayDoctors(doctors) {
                        doctor.status === 'engaged' ? 'status-engaged' : 'status-offline';
     const statusText = doctor.status === 'available' ? '✅ Available' :
                       doctor.status === 'engaged' ? '🔴 Busy' : '🔘 Offline';
-    const roleLabel = doctor.verified === true
-      ? '<span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.68rem;font-weight:700;">Verified Clinician</span>'
-      : '<span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:0.68rem;font-weight:700;">Demo Test Account — Not Clinically Verified</span>';
+    const roleLabel = nbDoctorBadgeHtml(doctor, true);
 
     const card = document.createElement('div');
     card.className = 'doctor-card';
@@ -9947,6 +10003,10 @@ async function requestResetCode() {
 
       
       <div id="doctorListContainer">
+        <div class="nb-panel-header">
+          <span class="nb-panel-title" data-i18n="menu_connect_doctor">👤 Connect Doctor</span>
+          <button type="button" class="nb-panel-close-btn" data-i18n-aria="generic_close" data-i18n-title="generic_close" aria-label="Close" title="Close" onclick="closeMobilePanels()">✕</button>
+        </div>
         <div id="doctorList">
           <p class="loading-doctors" data-i18n="loading_doctors">Loading doctors...</p>
         </div>
@@ -9954,7 +10014,10 @@ async function requestResetCode() {
 
       <!-- HOSPITAL LOCATION SECTION -->
       <div class="hospital-section">
-        <h2 class="location-title" id="hospitalSectionTitle" data-i18n="hospital_setup_title">🏥 Setup Nearest Hospital</h2>
+        <div class="nb-panel-header">
+          <h2 class="location-title" id="hospitalSectionTitle" data-i18n="hospital_setup_title">🏥 Setup Nearest Hospital</h2>
+          <button type="button" class="nb-panel-close-btn" data-i18n-aria="generic_close" data-i18n-title="generic_close" aria-label="Close" title="Close" onclick="closeMobilePanels()">✕</button>
+        </div>
 
         <div id="rightbarEmergencyContactCard" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:0.82rem; color:#1e3a8a;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -15332,6 +15395,126 @@ console.log(
   }
 }
 
+/* ── Doctor/Hospital panel headers + consultation modal layering ── */
+/* Consultation modal must sit strictly above the reparented doctor panel
+   (active-modal z-index 99995) so card clicks are never hidden behind it. */
+#doctorConnectionModal { z-index: 100000 !important; }
+#doctorConnectionModal .modal-close { min-width: 44px; min-height: 44px; }
+.nb-panel-header {
+  display: none;
+}
+#doctorListContainer.active-modal .nb-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--nb-modal-bg, #ffffff);
+  padding: 2px 0 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--nb-border, #e2e8f0);
+}
+.hospital-section .nb-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nb-panel-title {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--nb-text-primary, #0f172a);
+}
+.nb-panel-close-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--nb-border-strong, #cbd5e1);
+  background: var(--nb-bg-secondary, #ffffff);
+  color: var(--nb-text-primary, #0f172a);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+#doctorListContainer.active-modal .nb-panel-close-btn,
+.hospital-section.active-modal .nb-panel-close-btn {
+  display: inline-flex;
+}
+.nb-panel-close-btn:hover { border-color: var(--nb-accent, #2563eb); color: var(--nb-accent, #2563eb); }
+.nb-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--nb-border-strong, #cbd5e1);
+  background: var(--nb-bg-secondary, #ffffff);
+  color: var(--nb-text-primary, #0f172a);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.nb-back-btn:hover { border-color: var(--nb-accent, #2563eb); color: var(--nb-accent, #2563eb); }
+.nb-consult-steps {
+  background: var(--nb-bg-tertiary, #f8fafc);
+  border: 1px solid var(--nb-border, #e2e8f0);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+.nb-consult-steps-title {
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--nb-text-primary, #0f172a);
+  margin-bottom: 6px;
+}
+.nb-consult-steps ol { margin: 0; padding-left: 20px; }
+.nb-consult-steps li {
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--nb-text-secondary, #475569);
+  margin: 3px 0;
+}
+.nb-consult-notice {
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+.nb-consult-notice--demo {
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+.nb-consult-notice--guest {
+  background: var(--nb-accent-light, #eff6ff);
+  border: 1px solid var(--nb-border-strong, #bfdbfe);
+  color: var(--nb-text-primary, #1e3a8a);
+}
+.nb-consult-notice .nb-back-btn { margin-top: 8px; }
+[data-theme="dark"] .nb-consult-notice--demo {
+  background: rgba(146, 64, 14, 0.25);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #fde68a;
+}
+[data-theme="dark"] .nb-consult-notice--guest {
+  background: rgba(37, 99, 235, 0.18);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: #bfdbfe;
+}
+
 /* Image analysis modal hidden properly */
 #imageAnalysisModal { display:none !important; }
 #imageAnalysisModal.show { display:flex !important; }
@@ -15507,6 +15690,22 @@ window.toggleHospitalModalMobileSafe = function() {
     try { if (typeof window.closeSidebar === 'function') window.closeSidebar(); } catch (_) {}
   }
 };
+
+// Re-render doctor list / open consultation modal on language switch so
+// badges, steps and tooltips translate immediately (en/hi/as).
+try {
+  if (window.NBI18n && typeof window.NBI18n.onLanguageChange === 'function') {
+    window.NBI18n.onLanguageChange(function () {
+      try {
+        if (document.getElementById('doctorConnectionModal') && window._nbConsultDoctor && typeof window.showDoctorConnectionModal === 'function') {
+          window.showDoctorConnectionModal(window._nbConsultDoctor);
+        } else if (window._lastLoadedDoctors && document.getElementById('doctorList') && typeof window.displayDoctors === 'function') {
+          window.displayDoctors(window._lastLoadedDoctors);
+        }
+      } catch (_) {}
+    });
+  }
+} catch (_) {}
 
 </script>
 <script>

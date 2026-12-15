@@ -163,6 +163,34 @@
     return 'tier2';
   }
 
+  function nbT(key, fallback) {
+    try {
+      const v = global.NBI18n && typeof global.NBI18n.t === 'function' ? global.NBI18n.t(key) : null;
+      return (v && v !== key) ? v : fallback;
+    } catch (_) { return fallback; }
+  }
+
+  function isOfficialOwnerDoctor(d) {
+    if (!d || typeof d !== 'object') return false;
+    if (global.nbIsOfficialOwnerDoctor) { try { return !!global.nbIsOfficialOwnerDoctor(d); } catch (_) {} }
+    if (d.isDemoSeed === true || d.isDemo === true || d.demoMode === true) return false;
+    if (d.official === true || d.isOfficial === true || d.owner === true || d.isOwner === true) return true;
+    return String(d.name || '').trim().toLowerCase() === 'ariyan abedin';
+  }
+
+  function doctorBadgeHtml(doctor, small) {
+    const pad = small ? '1px 6px' : '2px 8px';
+    const fs = small ? '0.68rem' : '0.75rem';
+    const base = 'display:inline-block;margin-left:4px;padding:' + pad + ';border-radius:999px;font-size:' + fs + ';font-weight:700;';
+    if (isOfficialOwnerDoctor(doctor)) {
+      return '<span style="' + base + 'background:#2563eb;color:#ffffff;">' + esc(nbT('doctor_badge_official', 'Official · Owner')) + '</span>';
+    }
+    if (doctor && doctor.verified === true) {
+      return '<span style="' + base + 'background:#dcfce7;color:#166534;">' + esc(nbT('doctor_badge_verified', 'Verified RMP')) + '</span>';
+    }
+    return '<span style="' + base + 'background:#fef3c7;color:#92400e;">' + esc(nbT('doctor_badge_demo', 'Demo · Test Clinician')) + '</span>';
+  }
+
   function normalizeDoctorProfile(doctor) {
     const src = doctor && typeof doctor === 'object' ? doctor : {};
     const tier = inferDoctorTier(src);
@@ -171,6 +199,7 @@
     const feeInr = typeof src.feeInr === 'number' ? src.feeInr : tierMeta.feeInr;
     const feeLabel = src.feeLabel || (feeInr === 0 ? 'Free (₹0)' : tierMeta.feeLabel);
     const status = (src.status === 'available' || src.status === 'engaged') ? src.status : 'offline';
+    const officialOwner = isOfficialOwnerDoctor(src);
 
     return {
       ...src,
@@ -185,7 +214,8 @@
       rmpRegistrationNo: String(src.rmpRegistrationNo || src.medicalLicense || (isVerified ? 'NMC-VERIFIED' : 'DEMO-RMP-SEED')),
       status,
       verified: isVerified,
-      verificationBadge: isVerified ? 'Verified RMP' : 'Demo / Test Clinician',
+      officialOwner,
+      verificationBadge: officialOwner ? nbT('doctor_badge_official', 'Official · Owner') : (isVerified ? 'Verified RMP' : nbT('doctor_badge_demo', 'Demo · Test Clinician')),
       languages: Array.isArray(src.languages) ? src.languages : ['English', 'Hindi'],
       isDemoSeed: Boolean(src.isDemoSeed)
     };
@@ -959,9 +989,7 @@
         const statusText = doctor.status === 'available' ? '✅ Available' :
           doctor.status === 'engaged' ? '🔴 Busy' : '🔘 Offline';
 
-        const roleLabel = doctor.verified === true
-          ? '<span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.68rem;font-weight:700;">Verified RMP</span>'
-          : '<span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:0.68rem;font-weight:700;">Demo / Test Clinician</span>';
+        const roleLabel = doctorBadgeHtml(doctor, true);
 
         const tierBadge = `<span style="display:inline-block;padding:2px 7px;border-radius:999px;background:${tierMeta.badgeBg};color:${tierMeta.badgeColor};font-size:0.68rem;font-weight:700;">${esc(doctor.feeLabel)} • ${esc(tierMeta.pillLabel)}</span>`;
 
@@ -1034,9 +1062,25 @@
         consentGiven: false
       });
 
-      const badgeHtml = doctor.verified === true
-        ? '<span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:0.75rem;font-weight:700;">Verified RMP</span>'
-        : '<span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:0.75rem;font-weight:700;">Demo Test Account — Not Clinically Verified</span>';
+      const badgeHtml = doctorBadgeHtml(doctor);
+
+      const isDemoDoctor = !doctor.officialOwner && doctor.verified !== true;
+      const isGuestUser = !authUser;
+      global._nbConsultDoctor = doctor;
+      const stepsHtml = `
+          <div class="nb-consult-steps">
+            <div class="nb-consult-steps-title">${esc(nbT('consult_steps_title', 'Consultation Steps'))}</div>
+            <ol>
+              <li>${esc(nbT('consult_step1', 'Step 1: Review the doctor details and prepare your symptoms'))}</li>
+              <li>${esc(isGuestUser ? nbT('consult_step2_guest', 'Step 2: Sign in to consult this doctor') : nbT('consult_step2_signed_in', 'Step 2: You are signed in — continue to connect'))}</li>
+              <li>${esc(nbT('consult_step3', 'Step 3: Send the consultation request / connect directly'))}</li>
+            </ol>
+          </div>
+          ${isDemoDoctor
+            ? `<div class="nb-consult-notice nb-consult-notice--demo">${esc(nbT('consult_demo_notice', 'This is a demonstration profile and is not available for real consultations.'))}</div>`
+            : (isGuestUser
+              ? `<div class="nb-consult-notice nb-consult-notice--guest">${esc(nbT('consult_guest_notice', 'You are browsing as a guest. Sign in to send a consultation request.'))}<br><button type="button" class="nb-back-btn" id="connSignInBtn">${esc(nbT('btn_signin_to_consult', 'Sign In to Consult'))}</button></div>`
+              : '')}`;
 
       const modalDiv = document.createElement('div');
       modalDiv.id = 'doctorConnectionModal';
@@ -1044,7 +1088,8 @@
       modalDiv.style.display = 'flex';
       modalDiv.innerHTML = `
         <div class="modal-content" style="max-width: 500px; max-height: 92vh; overflow-y: auto;">
-          <button class="modal-close" id="closeConnModalBtn" type="button" aria-label="Close modal">❌</button>
+          <button type="button" class="nb-back-btn" id="backConnBtn" aria-label="${esc(nbT('back_to_doctors', 'Back to Doctors'))}" title="${esc(nbT('back_to_doctors', 'Back to Doctors'))}">${esc(nbT('btn_back_short', '← Back'))}</button>
+          <button class="modal-close" id="closeConnModalBtn" type="button" aria-label="${esc(nbT('generic_close', 'Close'))}" title="${esc(nbT('generic_close', 'Close'))}">❌</button>
           <div style="text-align: center; padding: 8px 0 12px;">
             <div style="font-size: 2.5rem; margin-bottom: 6px;">👨‍⚕️</div>
             <h2 style="color: #2563eb; margin: 0;">MoHFW Teleconsultation Setup</h2>
@@ -1055,6 +1100,8 @@
             <div style="font-weight:700;color:#0f172a;font-size:1rem;">${esc(doctor.name)} ${badgeHtml}</div>
             <div style="font-size:0.84rem;color:#475569;margin-top:3px;">${esc(doctor.qualification)} • Reg: ${esc(doctor.rmpRegistrationNo)}</div>
           </div>
+
+          ${stepsHtml}
 
           <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;">
             <div style="font-weight:700;font-size:0.86rem;color:#1e3a8a;margin-bottom:8px;">🪪 Patient Identification & MoHFW Consent</div>
@@ -1132,6 +1179,17 @@
 
       document.getElementById('closeConnModalBtn').onclick = () => modalDiv.remove();
       document.getElementById('cancelConnBtn').onclick = () => modalDiv.remove();
+      const backBtn = modalDiv.querySelector('#backConnBtn');
+      if (backBtn) backBtn.onclick = () => modalDiv.remove();
+      const signInBtn = modalDiv.querySelector('#connSignInBtn');
+      if (signInBtn) signInBtn.onclick = () => {
+        modalDiv.remove();
+        if (typeof global.showPatientLogin === 'function') global.showPatientLogin();
+      };
+      if (isDemoDoctor) {
+        const cb = document.getElementById('confirmConnBtn');
+        if (cb) { cb.disabled = true; cb.style.opacity = '0.55'; cb.style.cursor = 'not-allowed'; }
+      }
       document.getElementById('confirmConnBtn').onclick = () => {
         const check = validateMoHFWConsent({
           patientName: document.getElementById('nbMohfwPatientName')?.value,
