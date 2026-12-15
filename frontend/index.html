@@ -14006,7 +14006,12 @@ window.addEventListener('online', () => {
 async function signInWithGoogle(role) {
   console.log(`🔵 Google Sign-In initiated — role: ${role}`);
   const googleBtns = document.querySelectorAll('.btn-google');
-  googleBtns.forEach((b) => { b.disabled = true; });
+  const googleBtnState = new Map();
+  googleBtns.forEach((b) => {
+    googleBtnState.set(b, b.innerHTML);
+    b.disabled = true;
+    b.innerHTML = 'Signing in…';
+  });
 
   try {
     // Wait for Firebase module script to initialize (it's type="module")
@@ -14017,7 +14022,9 @@ async function signInWithGoogle(role) {
     }
 
     if (!window.authFunctions?.GoogleAuthProvider) {
-      throw new Error('Firebase not ready. Please wait a moment and try again.');
+      const notReadyErr = new Error('Firebase Auth is still loading.');
+      notReadyErr.code = 'auth/firebase-not-ready';
+      throw notReadyErr;
     }
 
     const { GoogleAuthProvider, signInWithPopup } = window.authFunctions;
@@ -14139,19 +14146,44 @@ async function signInWithGoogle(role) {
     setTimeout(() => location.reload(), 800);
 
   } catch(error) {
-    console.error('❌ Google Sign-In error:', error);
-    if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') return;
+    // Always surface the real Firebase code in DevTools for instant diagnosis.
+    console.error('[Google Auth Error]', error && error.code, error && error.message);
+    const hostname = window.location.hostname;
+    if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
+      await nbAlert('Sign-in cancelled. Click Continue with Google to try again.');
+      return;
+    }
     if (error.code === 'auth/popup-blocked') {
-      await nbAlert('Popup blocked. Please allow popups for this site and try again.');
+      await nbAlert('Popup blocked. Please allow popups for this site and try again — or use a browser that supports sign-in redirects.');
+      return;
+    }
+    if (error.code === 'auth/unauthorized-domain') {
+      console.error('[Google Auth Error] Unauthorized domain:', hostname, '— add this host to Firebase Authentication → Authorized domains.');
+      await nbAlert(`Google sign-in isn't enabled for the domain "${hostname}" yet. Please add "${hostname}" to Firebase Authorized Domains, then try again.`);
+      return;
+    }
+    if (error.code === 'auth/operation-not-allowed') {
+      await nbAlert('Google sign-in needs to be enabled first. Please enable the Google provider in Firebase Authentication settings, then try again.');
       return;
     }
     if (error.code === 'auth/account-exists-with-different-credential') {
       await nbAlert('An account already exists with this email using a different sign-in method. Please login with that original method instead.');
       return;
     }
-    await nbAlert('Google Sign-In failed. Please try again.');
+    if (error.code === 'auth/firebase-not-ready') {
+      await nbAlert('Sign-in is still loading. Please wait a moment and try again.');
+      return;
+    }
+    if (error.code === 'auth/network-request-failed') {
+      await nbAlert('Network error while signing in. Check your connection and try again. (auth/network-request-failed)');
+      return;
+    }
+    await nbAlert(`Google sign-in failed (${error.code || 'unknown error'}). Please try again.`);
   } finally {
-    googleBtns.forEach((b) => { b.disabled = false; });
+    googleBtns.forEach((b) => {
+      b.disabled = false;
+      if (googleBtnState.has(b)) b.innerHTML = googleBtnState.get(b);
+    });
   }
 }
 
@@ -14236,9 +14268,21 @@ async function signInWithGoogle(role) {
     // getRedirectResult returns null on the next load, so this cannot loop.
     setTimeout(() => location.reload(), 400);
   } catch (redirErr) {
-    console.warn('[GoogleAuth] Redirect result handling failed:', redirErr && redirErr.message);
-    if (redirErr && redirErr.code === 'auth/account-exists-with-different-credential' && typeof nbAlert === 'function') {
-      await nbAlert('An account already exists with this email using a different sign-in method. Please login with that original method instead.');
+    console.error('[Google Auth Error] Redirect:', redirErr && redirErr.code, redirErr && redirErr.message);
+    if (typeof nbAlert === 'function') {
+      const redirHostname = window.location.hostname;
+      if (redirErr && redirErr.code === 'auth/account-exists-with-different-credential') {
+        await nbAlert('An account already exists with this email using a different sign-in method. Please login with that original method instead.');
+      } else if (redirErr && redirErr.code === 'auth/unauthorized-domain') {
+        console.error('[Google Auth Error] Unauthorized domain:', redirHostname, '— add this host to Firebase Authentication → Authorized domains.');
+        await nbAlert(`Google sign-in isn't enabled for the domain "${redirHostname}" yet. Please add "${redirHostname}" to Firebase Authorized Domains, then try again.`);
+      } else if (redirErr && redirErr.code === 'auth/operation-not-allowed') {
+        await nbAlert('Google sign-in needs to be enabled first. Please enable the Google provider in Firebase Authentication settings, then try again.');
+      } else if (redirErr && (redirErr.code === 'auth/popup-closed-by-user' || redirErr.code === 'auth/cancelled-popup-request')) {
+        await nbAlert('Sign-in cancelled. Click Continue with Google to try again.');
+      } else if (redirErr && redirErr.code) {
+        await nbAlert(`Google sign-in failed (${redirErr.code}). Please try again.`);
+      }
     }
   }
 })();
