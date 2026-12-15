@@ -572,7 +572,7 @@ def calculate_neuroscore(responses):
 
 GMAIL_SENDER       = os.getenv("GMAIL_SENDER", "")
 GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD", "")
-SUPPORT_RECEIVER_EMAIL = os.getenv("SUPPORT_RECEIVER_EMAIL", "neurobuddyyai@gmail.com")
+SUPPORT_RECEIVER_EMAIL = os.getenv("SUPPORT_RECEIVER_EMAIL", "neurobuddyyai17@gmail.com")
 FAST2SMS_API_KEY   = os.getenv("FAST2SMS_API_KEY", "")
 ENABLE_SMS         = os.getenv("ENABLE_SMS", "False").lower() == "true"
 
