@@ -768,7 +768,7 @@ def load_questions():
 
     qa_store.load_from_paths(
         files,
-        on_file_loaded=lambda path, count: print(f"✅ Loaded {count} questions from {os.path.basename(path)}"),
+        on_file_loaded=lambda path, count: print(f"Loaded {count} questions from {os.path.basename(path)}"),
         on_file_error=lambda path, exc: print(f"⚠️ Error loading {path}: {exc}"),
     )
     print(f"📊 TOTAL: {len(qa_store)} questions loaded from all categories")
@@ -2855,6 +2855,79 @@ def get_suggestions():
         return jsonify(qa_search_engine.get_suggestions(raw_query, limit=limit_int))
     except Exception:
         return jsonify({'query': '', 'suggestions': [], 'matches': [], 'latency_ms': 0.0})
+
+
+# ── NEW: /api/suggestions — Lightweight suggestion engine endpoint ────────────
+@app.route('/api/suggestions', methods=['GET'])
+@limiter.limit("300 per minute")
+def api_suggestions():
+    """Lightweight suggestions endpoint for the smart-suggestions.js frontend.
+
+    GET /api/suggestions?q=<query>&lang=<en|hi|as>
+    Returns a JSON list of up to 8 high-relevance question suggestions,
+    deduplicated with category tags.
+    """
+    raw_query = ''
+    try:
+        raw_query = (request.args.get('q') or '').strip()
+        lang = request.args.get('lang')  # optional: en, hi, as
+
+        if not raw_query:
+            return jsonify({
+                'query': '',
+                'suggestions': [],
+                'matches': [],
+                'latency_ms': 0.0
+            })
+
+        # Normalize language safely (accepts en/hi/as and variants like as-IN).
+        normalized_lang = normalize_target_lang(lang, None) if lang else 'en'
+
+        try:
+            max_items = int(request.args.get('limit', 6))
+        except (TypeError, ValueError):
+            max_items = 6
+        max_items = max(1, min(8, max_items))
+
+        # Use the QASearchEngine for rich, deduplicated suggestions
+        # with category tags and relevance scoring.
+        suggestions_data = qa_search_engine.get_suggestions(raw_query, limit=max_items)
+
+        formatted = []
+        seen_questions = set()
+        for match in (suggestions_data.get('matches') or [])[:max_items]:
+            q = match.get('question', '') if isinstance(match, dict) else str(match)
+            if q and q.lower() not in seen_questions:
+                seen_questions.add(q.lower())
+                formatted.append({
+                    'question': q,
+                    'category': (match.get('category', 'Medical') if isinstance(match, dict) else 'Medical'),
+                    'score': (match.get('score', 0.0) if isinstance(match, dict) else 0.0)
+                })
+
+        # Plain suggestion strings (matches may be absent for some engines).
+        for q in (suggestions_data.get('suggestions') or []):
+            if len(formatted) >= max_items:
+                break
+            if q and q.lower() not in seen_questions:
+                seen_questions.add(q.lower())
+                formatted.append({'question': q, 'category': 'Medical', 'score': 0.0})
+
+        return jsonify({
+            'query': raw_query,
+            'lang': normalized_lang,
+            'suggestions': [item['question'] for item in formatted],
+            'matches': formatted,
+            'latency_ms': suggestions_data.get('latency_ms', 0.0)
+        })
+    except Exception as e:
+        logging.warning('[api_suggestions] Error: %s', type(e).__name__)
+        return jsonify({
+            'query': raw_query,
+            'suggestions': [],
+            'matches': [],
+            'latency_ms': 0.0
+        })
 
 
 @app.route('/api/get-answer', methods=['GET', 'POST'])

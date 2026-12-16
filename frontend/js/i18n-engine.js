@@ -88,6 +88,16 @@ var TRANSLATIONS = {
   user_status: { en: 'User', hi: 'उपयोगकर्ता', as: 'ব্যৱহাৰকাৰী' },
   generic_loading: { en: 'Loading...', hi: 'लोड हो रहा है...', as: 'ল’ড হৈছে...' },
   generic_close: { en: 'Close', hi: 'बंद करें', as: 'বন্ধ কৰক' },
+  /* ── Mobile chat viewport: status strip minimize / suggestions ── */
+  nb_status_minimize: { en: 'Minimize status bar', hi: 'स्थिति बार छोटा करें', as: 'অৱস্থা বাৰ সৰু কৰক' },
+  nb_status_expand: { en: 'Expand status & consultation bar', hi: 'स्थिति और परामर्श बार फैलाएं', as: 'অৱস্থা আৰু পৰামৰ্শ বাৰ বিস্তাৰ কৰক' },
+  nb_suggestions: { en: 'Suggestions', hi: 'सुझाव', as: 'পৰামৰ্শ' },
+  nb_status_label: { en: 'Status', hi: 'स्थिति', as: 'অৱস্থা' },
+  nb_suggestions_dismiss: { en: 'Dismiss suggestions', hi: 'सुझाव हटाएं', as: 'পৰামৰ্শ আঁতৰাওক' },
+  nb_sug_cat_medical: { en: 'Medical', hi: 'चिकित्सा', as: 'চিকিৎসা' },
+  nb_sug_cat_wellbeing: { en: 'Well-Being', hi: 'कल्याण', as: 'সুস্থতা' },
+  nb_sug_cat_about: { en: 'About', hi: 'जानकारी', as: 'সম্পৰ্কে' },
+  nb_sug_cat_emergency: { en: 'Emergency', hi: 'आपातकाल', as: 'জৰুৰীকালীন' },
   /* ── Doctor badges / consultation steps (Connect Doctor) ── */
   doctor_badge_official: { en: 'Official · Owner', hi: 'आधिकारिक · स्वामी', as: 'আধিকাৰিক · স্বত্বাধিকাৰী' },
   doctor_badge_demo: { en: 'Demo · Test Clinician', hi: 'डेमो · टेस्ट क्लीनिशियन', as: 'ডেমো · টেষ্ট চিকিৎসক' },
@@ -584,6 +594,9 @@ var EXTRA_PHRASES = {
   "Available Now": { hi: 'अभी उपलब्ध', as: 'এতিয়া উপলব্ধ' },
   "Currently Engaged": { hi: 'अभी व्यस्त', as: 'এতিয়া ব্যস্ত' },
   "Offline": { hi: 'ऑफ़लाइन', as: 'অফলাইন' },
+  "Minimize status bar": { hi: 'स्थिति बार छोटा करें', as: 'অৱস্থা বাৰ সৰু কৰক' },
+  "Expand status & consultation bar": { hi: 'स्थिति और परामर्श बार फैलाएं', as: 'অৱস্থা আৰু পৰামৰ্শ বাৰ বিস্তাৰ কৰক' },
+  "Dismiss suggestions": { hi: 'सुझाव हटाएं', as: 'পৰামৰ্শ আঁতৰাওক' },
   /* 1 FAST Stroke Signs */
   "FAST Stroke Signs": { hi: 'FAST स्ट्रोक संकेत', as: 'FAST ষ্ট্ৰ’ক সংকেত' },
   "Sudden face drooping, arm weakness, or slurred speech.": { hi: 'चेहरे का अचानक लटकना, हाथ की कमज़ोरी, या अस्पष्ट बोलना।', as: 'মুখৰ হঠাৎ বেঁকা হোৱা, হাতৰ দুৰ্বলতা, নাইবা অস্পষ্ট কথা।' },

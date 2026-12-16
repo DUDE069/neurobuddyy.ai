@@ -9933,7 +9933,10 @@ async function requestResetCode() {
       </div>
 
       <div class="suggestions-box" id="suggestionsBox">
-        <div class="suggestions-title" data-i18n="suggestions_title">💡 Related Questions (tap or press Enter to ask):</div>
+        <div class="nb-sug-head">
+          <div class="suggestions-title" data-i18n="suggestions_title">💡 Related Questions (tap or press Enter to ask):</div>
+          <button type="button" id="suggestionsDismissBtn" data-i18n-aria="nb_suggestions_dismiss" data-i18n-title="nb_suggestions_dismiss" aria-label="Dismiss suggestions" title="Dismiss suggestions" onclick="window.NBChatViewport&&window.NBChatViewport.dismissSuggestions&&window.NBChatViewport.dismissSuggestions()">✕</button>
+        </div>
         <div id="suggestionsList" role="listbox" aria-label="Question suggestions" data-i18n-aria="chat_suggestions_aria"></div>
       </div>
 
@@ -11097,7 +11100,24 @@ window.returnToMainView = returnToMainView;
           ...queryWords,
           ...((matchMeta && Array.isArray(matchMeta.matched_terms)) ? matchMeta.matched_terms : [])
         ]));
-        appendHighlightedQuestion(div, question, terms);
+
+        // Category badge (Medical / Well-Being / About) — lightweight heuristic.
+        const qLower = String(question || '').toLowerCase();
+        const isAbout = /\b(about|neurobudd|who are you|what is this|platform|feature|contact|privacy|policy|how to use|language|app)\b/.test(qLower);
+        const isWellbeing = /\b(stress|anxiety|depress|sleep|insomnia|mental|wellbeing|well-being|mindful|meditat|relax|mood|lonely|burnout|breath|yoga|exercise|diet|nutrition)\b/.test(qLower);
+        const catKey = isAbout ? 'nb_sug_cat_about' : (isWellbeing ? 'nb_sug_cat_wellbeing' : 'nb_sug_cat_medical');
+        const catFallback = isAbout ? 'About' : (isWellbeing ? 'Well-Being' : 'Medical');
+        const catLabel = (window.NBI18n && typeof window.NBI18n.t === 'function' && window.NBI18n.t(catKey)) || catFallback;
+        const badge = document.createElement('span');
+        badge.className = 'nb-sug-cat';
+        badge.textContent = catLabel;
+        badge.setAttribute('aria-hidden', 'true');
+        div.appendChild(badge);
+
+        const textWrap = document.createElement('span');
+        textWrap.className = 'nb-sug-text';
+        appendHighlightedQuestion(textWrap, question, terms);
+        div.appendChild(textWrap);
 
         div.addEventListener('click', function() {
           selectSuggestion(question, true);
@@ -11503,6 +11523,35 @@ function toggleMicrophone() {
     chatWindow.appendChild(userMsg);
     chatWindow.scrollTop = chatWindow.scrollHeight;
     userInputField.value = '';
+
+    // ── Smart Intent Router (Tier 1 crisis → Tier 2 identity → … → AI) ──
+    // Runs before greeting/Category-7/backend so crisis and self-identity
+    // answers are instant and localized; all other intents fall through
+    // unchanged to the existing legacy pipeline.
+    if (window.NBChatRouter && typeof window.NBChatRouter.classify === 'function') {
+      try {
+        const _routerLang = (window.NBLanguage && typeof window.NBLanguage.getUiLang === 'function')
+          ? window.NBLanguage.getUiLang()
+          : (window.currentLang || 'en');
+        const _route = window.NBChatRouter.classify(userText, _routerLang);
+        if (_route && (_route.priority === 'crisis' || _route.priority === 'identity') && _route.response) {
+          const _routerMsg = document.createElement("div");
+          _routerMsg.className = "bot-msg";
+          _routerMsg.innerHTML = (typeof formatBotMarkdown === 'function')
+            ? formatBotMarkdown(_route.response)
+            : String(_route.response).replace(/\n/g, '<br>');
+          if (_route.priority === 'crisis') {
+            _routerMsg.style.cssText = "border-left: 4px solid #ef4444; background: #fff5f5; color: #7f1d1d; padding: 12px 14px; border-radius: 10px;";
+          }
+          chatWindow.appendChild(_routerMsg);
+          chatWindow.scrollTop = chatWindow.scrollHeight;
+          window._isSendingMessage = false;
+          return;
+        }
+      } catch (_routerErr) {
+        console.warn('[NBChatRouter] classify failed, continuing legacy flow:', _routerErr && _routerErr.message);
+      }
+    }
 
     // Word-boundary based greeting detection (never misclassifies symptoms like 'mor jor uthi ase')
     const lowerText = userText.toLowerCase().trim();
@@ -15348,6 +15397,12 @@ console.log(
 </div>
 
 <!-- ── MOBILE PANEL OVERLAY (dark backdrop for mobile modals) ── -->
+<!-- Mobile chat: corner status/consultation strip toggle (mobile-chat-viewport.js) -->
+<button type="button" id="nbChatStripToggle" class="nb-chat-strip-toggle" aria-label="Minimize status bar" title="Minimize status bar" data-i18n-aria="nb_status_minimize" data-i18n-title="nb_status_minimize" aria-expanded="true" aria-controls="vitalsDashboard chatToolbarBar">
+  <span class="nb-chat-strip-dot" id="nbChatStripDot" aria-hidden="true"></span>
+  <span class="nb-chat-strip-arrow" id="nbChatStripArrow" aria-hidden="true">⌃</span>
+</button>
+
 <div id="mobilePanelOverlay" onclick="closeMobilePanels()" style="
   display:none; position:fixed; inset:0; z-index:9990;
   background:rgba(0,0,0,0.55); backdrop-filter:blur(4px);"></div>
@@ -15513,6 +15568,177 @@ console.log(
   background: rgba(37, 99, 235, 0.18);
   border-color: rgba(96, 165, 250, 0.4);
   color: #bfdbfe;
+}
+
+/* ── Mobile anti-squeeze chat viewport (mobile-chat-viewport.js) ──
+   --nb-vvh mirrors visualViewport height (controller-synced); --vvh is
+   the legacy alias kept for existing calc() rules. */
+:root { --nb-vvh: 100dvh; }
+.nb-chat-strip-toggle { display: none; }
+.chat-section .suggestions-box {
+  border: 1px solid var(--nb-border, #e2e8f0) !important;
+  border-radius: 12px !important;
+  margin: 6px 10px 0;
+  padding: 8px 10px 10px;
+  background: var(--nb-bg-secondary, #ffffff) !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+  max-height: clamp(140px, 34dvh, 260px);
+  overflow: hidden;
+}
+.chat-section .suggestions-box.active {
+  display: flex !important;
+  flex-direction: column;
+}
+.chat-section .nb-sug-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.chat-section .suggestions-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--nb-text-secondary, #475569);
+  margin: 0;
+  min-width: 0;
+}
+.chat-section #suggestionsDismissBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--nb-border, #e2e8f0);
+  background: var(--nb-bg-tertiary, #f8fafc);
+  color: var(--nb-text-secondary, #475569);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.chat-section #suggestionsList {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-right: 2px;
+}
+.chat-section .suggestion-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--nb-border, #e2e8f0) !important;
+  border-radius: 12px !important;
+  background: var(--nb-bg-tertiary, #f8fafc) !important;
+  color: var(--nb-text-primary, #0f172a) !important;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chat-section .suggestion-item:hover,
+.chat-section .suggestion-item.is-active,
+.chat-section .suggestion-item[aria-selected="true"] {
+  background: var(--nb-accent, #2563eb) !important;
+  color: #ffffff !important;
+  transform: none;
+}
+.nb-sug-cat {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--nb-border-strong, #cbd5e1);
+  background: var(--nb-accent-light, #dbeafe);
+  color: var(--nb-accent, #2563eb);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.chat-section .suggestion-item:hover .nb-sug-cat,
+.chat-section .suggestion-item.is-active .nb-sug-cat {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+@media (max-width: 768px) {
+  /* Keyboard open: keep suggestions readable within the visible area. */
+  html.nb-kbd-open .chat-section .suggestions-box {
+    max-height: clamp(120px, calc(var(--nb-vvh, 34dvh) * 0.34), 220px);
+  }
+  /* Minimized status strip: vitals + toolbar collapse to the corner pill. */
+  #vitalsDashboard,
+  #chatToolbarBar {
+    transition: max-height 0.22s ease, opacity 0.18s ease, margin 0.22s ease, padding 0.22s ease, border-width 0.22s ease;
+    max-height: 800px;
+  }
+  html.nb-status-minimized #vitalsDashboard,
+  html.nb-status-minimized #chatToolbarBar {
+    max-height: 0 !important;
+    opacity: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    border-width: 0 !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
+  }
+  /* Corner toggle pill: always available on mobile (manual toggle anytime).
+     Compact footprint (<=10% viewport). */
+  .nb-chat-strip-toggle {
+    position: fixed;
+    top: calc(58px + env(safe-area-inset-top, 0px) + 6px);
+    right: 10px;
+    z-index: 850;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 40px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--nb-border-strong, #cbd5e1);
+    background: var(--nb-glass-bg, rgba(255, 255, 255, 0.88));
+    backdrop-filter: blur(var(--nb-glass-blur, 12px));
+    -webkit-backdrop-filter: blur(var(--nb-glass-blur, 12px));
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    color: var(--nb-text-primary, #0f172a);
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .nb-chat-strip-toggle:focus-visible {
+    outline: 2px solid var(--nb-accent, #2563eb);
+    outline-offset: 2px;
+  }
+  .nb-chat-strip-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #94a3b8;
+    flex-shrink: 0;
+  }
+  .nb-chat-strip-dot.is-online { background: #16a34a; }
+  .nb-chat-strip-dot.is-offline { background: #dc2626; }
+  .nb-chat-strip-arrow { font-size: 1rem; line-height: 1; }
 }
 
 /* Image analysis modal hidden properly */
@@ -15725,6 +15951,24 @@ try {
   window.category5Questions = window.category7Questions; // legacy alias
 </script>
 <script src="/js/category7-matcher.js"></script>
+<script src="/js/chatbot-router.js"></script>
+<script src="/js/smart-suggestions.js"></script>
+<script src="/js/mobile-chat-viewport.js"></script>
+<script>
+  (function () {
+    function nbInitSmartSuggestions() {
+      var input = document.getElementById('userInput');
+      if (!input || !window.NBSmartSuggestions || typeof window.NBSmartSuggestions.init !== 'function') return;
+      var lang = (window.NBLanguage && typeof window.NBLanguage.getUiLang === 'function') ? window.NBLanguage.getUiLang() : 'en';
+      window.NBSmartSuggestions.init(input, { lang: lang });
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', nbInitSmartSuggestions, { once: true });
+    } else {
+      nbInitSmartSuggestions();
+    }
+  })();
+</script>
 <script src="/js/symptoms_gallery.js"></script>
 <script src="/js/ocr_report.js"></script>
 <script src="/js/loop_triage.js"></script>

@@ -202,7 +202,7 @@ const OCR = require({OCR_JS!r});
 
         self.assertEqual(sw, sw2, "sw.js and service-worker.js must remain byte-identical")
         self.assertRegex(sw, r"CACHE_VERSION = '3\.2\.\d+'")
-        self.assertIn("CACHE_VERSION = '3.2.8'", sw)
+        self.assertIn("CACHE_VERSION = '3.2.9'", sw)
         self.assertIn("'/js/symptoms_gallery.js'", sw)
         self.assertIn('/js/symptoms_gallery.js', html)
         self.assertIn('id="ocrGateResultCard"', html)
