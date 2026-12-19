@@ -94,26 +94,42 @@ window.NBSmartSuggestions = {
     var list = document.getElementById('suggestionsList');
     if (!list) return this;
     if (this._decorating) return this;
+    var self = this;
+    var wasObserving = Boolean(this._observer);
+    if (wasObserving) {
+      this._observer.disconnect();
+    }
     this._decorating = true;
     try {
-      var self = this;
       var items = list.querySelectorAll('.suggestion-item');
       Array.prototype.forEach.call(items, function (item) {
-        var kind = self.classify(item.textContent || '');
+        var textWrap = item.querySelector('.nb-sug-text');
+        var kind = self.classify((textWrap ? textWrap.textContent : item.textContent) || '');
+        var label = self.badgeLabel(kind);
+        var nextBadgeClass = 'nb-sug-cat' + (kind === 'emergency' ? ' is-emergency' : '');
         var badge = item.querySelector('.nb-sug-cat');
         if (!badge) {
           badge = document.createElement('span');
-          badge.className = 'nb-sug-cat';
+          badge.className = nextBadgeClass;
           badge.setAttribute('aria-hidden', 'true');
+          badge.setAttribute('data-nb-kind', kind);
+          badge.textContent = label;
           item.appendChild(badge);
+        } else {
+          if (badge.textContent !== label) badge.textContent = label;
+          if (badge.getAttribute('data-nb-kind') !== kind) badge.setAttribute('data-nb-kind', kind);
+          if (badge.className !== nextBadgeClass) badge.className = nextBadgeClass;
         }
-        badge.textContent = self.badgeLabel(kind);
-        badge.setAttribute('data-nb-kind', kind);
-        badge.className = 'nb-sug-cat' + (kind === 'emergency' ? ' is-emergency' : '');
-        item.setAttribute('data-nb-kind', kind);
+        if (item.getAttribute('data-nb-kind') !== kind) {
+          item.setAttribute('data-nb-kind', kind);
+        }
       });
     } finally {
       this._decorating = false;
+      if (wasObserving && this._observer) {
+        if (typeof this._observer.takeRecords === 'function') this._observer.takeRecords();
+        this._observer.observe(list, { childList: true });
+      }
     }
     return this;
   },
@@ -126,11 +142,11 @@ window.NBSmartSuggestions = {
   },
 
   _onInput: function _onInput() {
+    if (!this._standalone) return;
     var self = this;
     clearTimeout(this._debounceTimer);
     this._debounceTimer = setTimeout(function () {
-      if (self._standalone) self._fetchSuggestions();
-      else self.evaluate();
+      self._fetchSuggestions();
     }, 120);
   },
 
@@ -245,6 +261,10 @@ window.NBSmartSuggestions = {
     return this;
   },
 
+  dismiss: function dismiss() {
+    return this.hide();
+  },
+
   setLang: function setLang(lang) {
     if (!lang || lang === 'auto') lang = 'en';
     this._lang = lang;
@@ -261,7 +281,7 @@ window.NBSmartSuggestions = {
       if (self._decorating) return;
       self.evaluate();
     });
-    this._observer.observe(list, { childList: true, subtree: true });
+    this._observer.observe(list, { childList: true });
   },
 
   escapeHtml: function escapeHtml(unsafe) {

@@ -31,7 +31,8 @@
     userPinnedMin: false,
     userPinnedExpanded: false,
     blurTimer: null,
-    maxSeenHeight: 0
+    maxSeenHeight: 0,
+    lastVvhPx: ''
   };
 
   function $(id) { return document.getElementById(id); }
@@ -51,8 +52,11 @@
     var h = getViewportHeight();
     if (h > 0) {
       var px = h + 'px';
-      root.style.setProperty('--nb-vvh', px);
-      root.style.setProperty('--vvh', px); // keep legacy consumers in sync
+      if (px !== state.lastVvhPx) {
+        state.lastVvhPx = px;
+        root.style.setProperty('--nb-vvh', px);
+        root.style.setProperty('--vvh', px); // keep legacy consumers in sync
+      }
       if (h > state.maxSeenHeight) state.maxSeenHeight = h;
     }
     return h;
@@ -84,7 +88,11 @@
   }
 
   function setMinimized(minimized, reason) {
-    state.minimized = !!minimized;
+    var next = !!minimized;
+    if (state.minimized === next && root.classList.contains('nb-status-minimized') === next) {
+      return;
+    }
+    state.minimized = next;
     root.classList.toggle('nb-status-minimized', state.minimized);
     // The pill is the manual toggle; keep it visible on mobile at all times (CSS).
     updatePill();
@@ -171,7 +179,7 @@
       state.keyboardOpen = measureKeyboardOpen() || true; // typing implies active keyboard intent
       root.classList.add('nb-kbd-open');
     }
-    if (!state.userPinnedExpanded) {
+    if (!state.userPinnedExpanded && !state.minimized) {
       minimize(false);
     }
   }
@@ -202,14 +210,18 @@
     var pill = $(PILL_ID);
     var dot = $(DOT_ID);
     var arrow = $(ARROW_ID);
-    if (arrow) arrow.textContent = state.minimized ? '⌄' : '⌃';
+    var nextArrow = state.minimized ? '⌄' : '⌃';
+    if (arrow && arrow.textContent !== nextArrow) arrow.textContent = nextArrow;
 
     if (pill) {
-      pill.setAttribute('aria-expanded', state.minimized ? 'false' : 'true');
+      var expandedStr = state.minimized ? 'false' : 'true';
+      if (pill.getAttribute('aria-expanded') !== expandedStr) {
+        pill.setAttribute('aria-expanded', expandedStr);
+      }
       var t = getI18n(state.minimized ? 'nb_status_expand' : 'nb_status_minimize',
         state.minimized ? 'Expand status & consultation bar' : 'Minimize status bar');
-      pill.setAttribute('aria-label', t);
-      pill.setAttribute('title', t);
+      if (pill.getAttribute('aria-label') !== t) pill.setAttribute('aria-label', t);
+      if (pill.getAttribute('title') !== t) pill.setAttribute('title', t);
     }
 
     if (dot) {

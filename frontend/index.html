@@ -1641,7 +1641,7 @@ body.sidebar-open #sidebarOverlay {
 }
 @media (max-width: 768px) and (max-height: 560px) {
   .suggestions-box {
-    max-height: 96px !important;
+    max-height: clamp(120px, calc(var(--nb-vvh, 34dvh) * 0.38), 180px) !important;
     padding: 6px 10px !important;
   }
   .vitals-dashboard[data-vitals-mode="pinned_slider"] {
@@ -9925,7 +9925,7 @@ async function requestResetCode() {
 
       <div class="top-typing-box" id="topTypingBox">
         <div class="typing-title" data-i18n="chat_typing">✍️ You're typing...</div>
-        <div id="topTypingContent"></div>
+        <div id="topTypingContent" data-no-translate="true"></div>
       </div>
 
       <div class="chat-window" id="chatWindow" role="log" aria-live="polite" aria-label="Chat conversation" data-i18n-aria="chat_conversation_aria">
@@ -9937,7 +9937,7 @@ async function requestResetCode() {
           <div class="suggestions-title" data-i18n="suggestions_title">💡 Related Questions (tap or press Enter to ask):</div>
           <button type="button" id="suggestionsDismissBtn" data-i18n-aria="nb_suggestions_dismiss" data-i18n-title="nb_suggestions_dismiss" aria-label="Dismiss suggestions" title="Dismiss suggestions" onclick="window.NBChatViewport&&window.NBChatViewport.dismissSuggestions&&window.NBChatViewport.dismissSuggestions()">✕</button>
         </div>
-        <div id="suggestionsList" role="listbox" aria-label="Question suggestions" data-i18n-aria="chat_suggestions_aria"></div>
+        <div id="suggestionsList" role="listbox" aria-label="Question suggestions" data-i18n-aria="chat_suggestions_aria" data-no-translate="true"></div>
       </div>
 
       <!-- Decluttered Chat Control Toolbar (Unified Top-Right Language Switcher replaces bottom Bridge bar) -->
@@ -10916,10 +10916,11 @@ window.returnToMainView = returnToMainView;
     const text = userInputField.value.trim();
 
     if (text.length > 0) {
-      topTypingBox.classList.add('active');
-      topTypingContent.textContent = text;
+      if (!topTypingBox.classList.contains('active')) topTypingBox.classList.add('active');
+      if (topTypingContent.textContent !== text) topTypingContent.textContent = text;
     } else {
       topTypingBox.classList.remove('active');
+      if (topTypingContent.textContent !== '') topTypingContent.textContent = '';
       if (suggestionAbortController) suggestionAbortController.abort();
       closeSuggestionsDropdown();
       return;
@@ -11035,8 +11036,21 @@ window.returnToMainView = returnToMainView;
     suggestionAbortController = new AbortController();
     const signal = suggestionAbortController.signal;
 
+    let showedInstant = false;
+    const readyEngine = (window.OfflineEngine && typeof window.OfflineEngine.getStatus === 'function' && window.OfflineEngine.getStatus().ready)
+      ? window.OfflineEngine
+      : null;
+    if (readyEngine) {
+      const instantRes = readyEngine.suggest(text, 6);
+      if (instantRes && Array.isArray(instantRes.suggestions) && instantRes.suggestions.length > 0) {
+        showSuggestions(instantRes.suggestions, text, instantRes.matches || []);
+        showedInstant = true;
+      }
+    }
+
     if (!navigator.onLine) {
       updateAiStatusPill('offline');
+      if (showedInstant) return;
       const engine = await ensureOfflineEngineReady();
       if (signal.aborted) return;
       if (engine) {
@@ -11048,9 +11062,11 @@ window.returnToMainView = returnToMainView;
 
     try {
       const url = `${BACKEND_URL}/api/get-suggestions?q=${encodeURIComponent(text)}&limit=6`;
+      const headers = await nbGetAuthHeaders({ 'Accept': 'application/json' });
+      if (signal.aborted) return;
       const response = await fetchWithTimeout(url, {
         method: 'GET',
-        headers: await nbGetAuthHeaders({ 'Accept': 'application/json' }),
+        headers,
         signal
       }, BACKEND_TIMEOUT_MS);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -11062,6 +11078,7 @@ window.returnToMainView = returnToMainView;
       if (signal.aborted) return;
       console.warn('[Suggestions] Backend unreachable or >2.5s, routing to OfflineEngine:', error && error.message ? error.message : error);
       updateAiStatusPill('offline');
+      if (showedInstant) return;
       const engine = await ensureOfflineEngineReady();
       if (signal.aborted) return;
       if (engine) {

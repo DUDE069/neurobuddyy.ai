@@ -1243,9 +1243,11 @@ function localizeChip(text, lang) {
 var currentLang = 'en';
 var _callbacks = [];
 var _isTranslating = false;
+var _hasNonEnApplied = false;
 var observer = null;
 var debounceTimer = null;
-var SKIP_SELECTOR = 'script, style, textarea, code, pre, .no-translate, [data-no-translate], .user-msg, .bot-msg, .translation-transparency-pill, input, select, option, [data-i18n], [data-i18n-html]';
+var _pendingRoots = [];
+var SKIP_SELECTOR = 'script, style, textarea, code, pre, .no-translate, [data-no-translate], .user-msg, .bot-msg, .translation-transparency-pill, #topTypingBox, #topTypingContent, #suggestionsList, input, select, option, [data-i18n], [data-i18n-html]';
 
 function normalizeLang(code) {
   var c = String(code || '').trim().toLowerCase();
@@ -1355,6 +1357,7 @@ function applyLanguage(lang, opts) {
   opts = opts || {};
   var L = normalizeLang(lang);
   currentLang = L;
+  if (L !== 'en') _hasNonEnApplied = true;
   _isTranslating = true;
   try {
     document.documentElement.lang = L;
@@ -1362,7 +1365,9 @@ function applyLanguage(lang, opts) {
     if (typeof window !== 'undefined') window.currentLang = L;
     injectStyle();
     applyAttributeKeys(L);
-    phraseTranslateSubtree(document.body || document.documentElement, L);
+    if (L !== 'en' || _hasNonEnApplied) {
+      phraseTranslateSubtree(document.body || document.documentElement, L);
+    }
     if (opts.persist !== false) {
       try {
         localStorage.setItem('nb_lang', L);
@@ -1371,35 +1376,72 @@ function applyLanguage(lang, opts) {
       } catch (_) {}
     }
   } finally {
+    if (observer && typeof observer.takeRecords === 'function') observer.takeRecords();
     _isTranslating = false;
   }
   _callbacks.slice().forEach(function (fn) { try { fn(L); } catch (e) { /* callback errors must not break i18n */ } });
   try { window.dispatchEvent(new CustomEvent('nb:i18n-applied', { detail: { lang: L } })); } catch (_) {}
   return L;
 }
+function isSkippedNode(node) {
+  if (!node) return true;
+  var el = node.nodeType === 1 ? node : node.parentElement;
+  if (!el) return true;
+  if (el.closest && el.closest(SKIP_SELECTOR)) return true;
+  return false;
+}
 function scheduleTranslateSubtree(root) {
-  if (_isTranslating) return;
+  if (_isTranslating || (currentLang === 'en' && !_hasNonEnApplied)) return;
+  if (root && isSkippedNode(root)) return;
+  var targetRoot = (root && root.nodeType === 1) ? root : (root && root.parentElement ? root.parentElement : null);
+  if (!targetRoot) return;
+  if (_pendingRoots.indexOf(document.body) === -1) {
+    if (targetRoot === document.body || _pendingRoots.length >= 20) {
+      _pendingRoots = [document.body];
+    } else if (_pendingRoots.indexOf(targetRoot) === -1) {
+      _pendingRoots.push(targetRoot);
+    }
+  }
   if (debounceTimer) clearTimeout(debounceTimer);
   debounceTimer = setTimeout(function () {
-    if (_isTranslating || !document.body) return;
+    debounceTimer = null;
+    if (_isTranslating || !document.body) { _pendingRoots = []; return; }
+    if (currentLang === 'en' && !_hasNonEnApplied) { _pendingRoots = []; return; }
+    var roots = _pendingRoots.slice();
+    _pendingRoots = [];
     _isTranslating = true;
-    try { phraseTranslateSubtree(root && root.isConnected !== false ? root : document.body, currentLang); }
-    finally { _isTranslating = false; }
+    try {
+      for (var i = 0; i < roots.length; i++) {
+        var r = roots[i];
+        if (r && r.isConnected !== false && !isSkippedNode(r)) {
+          phraseTranslateSubtree(r, currentLang);
+        }
+      }
+    } finally {
+      if (observer && typeof observer.takeRecords === 'function') observer.takeRecords();
+      _isTranslating = false;
+    }
   }, 150);
 }
 function startObserver() {
   if (observer || typeof MutationObserver === 'undefined' || !document.body) return;
   observer = new MutationObserver(function (mutations) {
-    if (_isTranslating) return;
+    if (_isTranslating || (currentLang === 'en' && !_hasNonEnApplied)) return;
     for (var i = 0; i < mutations.length; i++) {
       var m = mutations[i];
       if (m.type === 'childList') {
-        m.addedNodes.forEach(function (n) {
-          if (n.nodeType === 1) scheduleTranslateSubtree(n);
-          else if (n.nodeType === 3) scheduleTranslateSubtree(document.body);
-        });
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var n = m.addedNodes[j];
+          if (n.nodeType === 1) {
+            if (!isSkippedNode(n)) scheduleTranslateSubtree(n);
+          } else if (n.nodeType === 3 && m.target && !isSkippedNode(m.target)) {
+            scheduleTranslateSubtree(m.target);
+          }
+        }
       } else if (m.type === 'characterData') {
-        scheduleTranslateSubtree(document.body);
+        if (m.target && !isSkippedNode(m.target)) {
+          scheduleTranslateSubtree(m.target);
+        }
       }
     }
   });
